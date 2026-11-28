@@ -1,154 +1,169 @@
-# Mi-Stat_Max @ 哥哥科技
+# Mi-Stat_Max@Bro-Tech|哥哥科技
 
-[![Version](https://img.shields.io/badge/version-5.9.9.Y-orange.svg?logo=github&logoColor=white)](https://github.com/ucxn/Mi-Stat_Max)&emsp;&nbsp;
-[![License: SUL-1.0](https://img.shields.io/badge/License-SUL--1.0+哥哥科技署名-EA4B71.svg?logo=n8n&logoColor=white&labelColor=040506)](https://github.com/ucxn/Mi-Stat_Max/blob/main/LICENSE.md)</br>
-[![Platform](https://img.shields.io/badge/平台-Web-green.svg?logo=javascript&logoColor=white)](https://scriptcat.org/zh-CN)&nbsp;&emsp;
-[![Integration](https://img.shields.io/badge/集成-Home_Assistant-41BDF5.svg?logo=homeassistant&logoColor=white)](https://github.com/ucxn/ZTE-Stat_HA)&nbsp;&emsp;[![BroWare](.github/哥哥软件.svg)](https://github.com/ucxn/Brotech)
+[![Version](https://img.shields.io/badge/version-6-orange.svg?logo=github&logoColor=white)](https://github.com/ucxn/Mi-Stat_Max)&emsp;&nbsp;
+[![License: BroWare](https://img.shields.io/badge/SUL--1.0-+哥哥科技_Attribution-EA4B71.svg?logo=n8n&logoColor=white&labelColor=040506)](https://github.com/ucxn/Mi-Stat_Max/blob/main/LICENSE.md)
 
-[English](README.md) | **简体中文**
+[![Platform](https://img.shields.io/badge/platform-Web-green.svg?logo=javascript&logoColor=white)](https://scriptcat.org/zh-CN)&nbsp;
+[![Integration](https://img.shields.io/badge/Integration-Home_Assistant-41BDF5.svg?logo=homeassistant&logoColor=white)](https://github.com/ucxn/ZTE-Stat_HA)&emsp;[![BroWare](.github/哥哥软件.svg)](https://github.com/ucxn/Brotech)
 
-**Mi-Stat_Max**是 **Bro-Stat 系列**最重要的分支之一，一款专为小米路由器 Web 管理后台定制的 “油猴” 增强脚本插件 + HA 全屋智能家居接入集成，作者：*哥哥科技* ！
+**English** | [简体中文](README_zh-Hans.md)
 
-目前已经有集成入[安卓APP（点我下载）](https://github.com/ucxn/Bro-Stat/blob/main/.github/Install.md#安卓客户端)，使用起来非常方便，无需配置复杂的脚本环境！
+**Mi-Stat_Max** (Author: *Brother Tech* / *哥哥科技*) is one of the most important branches of the Bro-Stat series — a xMonkey Script enhancement plugin built specifically for the Xiaomi router Web management dashboard, paired with a dedicated **Home Assistant integration** for smart home connectivity.
 
-支持 MiRD 现代智能路由器，小米BE3600、BE6500（含Pro）、万兆、BE5000、BE7000、AX6000等各型号！
+Now it's also avaliable in a [Mobile Phone App](https://github.com/ucxn/Bro-Stat/blob/main/.github/Install.md#app)!
 
-理论上支持所有 Wi-Fi 5/6/7 系列和小米原厂固件，AX 以上几乎都能获得全面数据，ISP 定制机可能只能获得部分数据，但依然具有广泛的兼容性。
+Covers the full MiRD router lineup, including the Xiaomi BE3600, BE6500 (including Pro), 10 Gigabit, BE5000, BE7000, AX6000, and more!
 
-这不仅是一个 UI 增强插件，通过*哥哥科技* 的精妙算法，对原始的动态、离散分立数据进行全面的处理，并尽量使用最逼近真值的数据，校正原厂的伪 WAN 口速率（因为公网永远比内网重要），正确分析各设备占比，将微积分和信号处理融入到脚本当中，唯有阅读源码，才能感受到其精妙；若想大致有趣一览，[可看架构](https://github.com/UCXN/BroTech)。
+Theoretically supports all Wi-Fi 5/6/7 routers running Xiaomi's stock firmware. Nearly all AX-series and newer models deliver comprehensive data. ISP-customized models may only return partial data, but broad compatibility is maintained throughout.
 
-![预览](./.github/me.png)
-**支持检测**：WAN口总流量（3s刷新）、各设备速率（3s）、各设备开机以来官方流量小计，随时读档。双网默认为加和，并非有意设计。</br>
-**支持计算**：WAN口速率（从流量微分求导）、各设备流量（∫积分）+官方统计双轨制对比！即开即用！</br>
-**统计口径**：同时支持对比：官方值（只含本次接入）、当前在线、网页打开以来的总计。</br>
-**特色功能**：内外网比，3数据源综合裁决；事件驱动流量计算；更快地显示WAN真值速率；单位换算&统一；打开就有统计数据，无需挂机监控。</br>
-**视觉UI**：含设备名、在线时间、IPv4、接入端口，高精上下行和比例（双色雷达），历史上行、本次下行占全家比例（独立红蓝进度条），网速赛跑条。
+This is far more than a UI enhancement plugin. Driven by *Brother Tech*'s carefully crafted algorithms, it thoroughly processes the raw, dynamic, discrete data the router exposes — producing values as close to ground truth as possible. It corrects the firmware's fake/misleading WAN speed figures (which are actually aggregated from LAN-side MAC statistics rather than measured at the WAN port directly — and the public network always matters more than the internal one), accurately attributes per-device traffic share, and weaves calculus and signal processing directly into the script's logic. Only by reading the source code can you truly appreciate the ingenuity. For a broader and more accessible overview, see the [Design Blueprint](https://github.com/ucxn/BroTech/blob/Brother/README_EN.md).
 
-本脚本通过自建面板重构了“组网管理”与“接入设备”页面的 UI 布局。引入了梯形积分算法、异常流量雷达以及双轨制流量对齐显示，为网络工程人员和进阶玩家提供。理论支持小米全系 WiFi6/7 路由器。
-
-路由器Web UI增强 × 米家探测联动接入，Home Assistant 插件集成、UI增强，米家伴侣，支持全系MiWiFi！统计流量，查看占比速率、上下行比值，打击P2P偷上行，支持1000/1024进制，支持Mbps/GiB，可统计内网和公网作对比！设备列表平铺化，大屏可视化一点通，你所要的，都在这里，无需频繁切换页面…
-
-## [点击一键安装](https://github.com/ucxn/Mi-Stat_Max/blob/main/README_zh-Hans.md#%E8%84%9A%E6%9C%AC%E5%AE%89%E8%A3%85)&emsp;&nbsp;&emsp;[![Bilibili](https://img.shields.io/badge/Bilibili-观看演示视频-FF8EB3?style=for-the-badge&logo=bilibili&logoColor=white)](https://www.bilibili.com/video/BV1LZ6yBXESq)
 ![logo](/logo.png)
-[**国内用户**](https://scriptcat.org/zh-CN/script-show-page/6592)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;**[国际用户](https://greasyfork.org/zh-CN/scripts/598324)**
 
-官方 Web 后台虽然稳定，但在数据展示的交互设计上存在一些不便。例如，实时的网速数据和设备历史累积流量被隐藏在了二级菜单中，需要频繁点击具体设备才能查看，无法在全局列表形成直观的对比。本插件的核心目的就是“拍平”这些层级。将单台设备的上下行网速、本次在线期间的积分流量，以及底层的累积总吞吐量，全部提取并前置到主设备列表中，无需任何多余的操作，所有设备的网络吞吐状态一目了然。
+### [点击一键安装 Quick Install OnLine (Click)](https://github.com/ucxn/Mi-Stat_Max/#script-installation)&nbsp;&emsp;&nbsp;[![Bilibili](https://img.shields.io/badge/Bilibili-VIDEO-FF8EB3?style=for-the-badge&logo=bilibili&logoColor=white)](https://www.bilibili.com/video/BV1LZ6yBXESq)
 
-## ✨ 功能特性 (Features)
+[**Domestic**](https://scriptcat.org/zh-CN/script-show-page/6592)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;**[International](https://greasyfork.org/zh-CN/scripts/598324)**
 
-* **🏠 联动 Home Assistant**：搭配专属的 哥哥科技 中枢集成，支持通过 Webhook 将状态实时推送到 HACS 插件。避免Web只能单端接入，实现多端并发观测。详见兄弟项目（通用）：[Mi-Stat_HA](https://github.com/ucxn/ZTE-Stat_HA)
-* **流量与占比统计**：分别统计单设备的上下行流量，实时查看流量占比速率及上下行、内外网比值。
-* **异常上传监控**：支持检测上下行比例，直观标记异常上传，打击 PCDN / P2P 偷跑上行。
-* **精准单位换算**：严格区分网络传输速率与存储容量，支持 1000/1024 双进制，支持 Mbps / GiB 显示。
-* **全局数据对比**：支持内网（局域网代数和）与公网（WAN口）数据大盘统计与直观对比。
-* **高精流量计数器 ⏱️  UI 栅格重构 🖥️**：完美支持手机端
+![Preview](./.github/me.png)
 
-* **事件驱动和组时间**：当上下行任意方向速度变化瞬间，认定为新采样，避免错误的读到缓存值。此举有效缓解了不同接口刷新时间不同，更是解决了当轮询频率高于刷新频率时，越高频、越不准的谬误；此外，Group Time 机制使得网速上下帧撞车的概率大大降低。
-* **双轨制流量统计对比**：除展示路由器接口自带的历史总吞吐量外，还会在页面前端独立进行高频的数据采样，统计设备在当前页面打开期间的真实流量消耗。两者并排显示，互为参考。单位统一成本次，注重变化的观察。特别说明：这里的高精流量源自于官方的逐 Mac 累计计数器，用于统计每台设备的流量，但是校准了官方的回流、归零等问题，有别于 APP 周报，区分了上下行。前端是为了避免抽风时，连个大概的流量数据都看不了而进行的独立参照，微积分频率本身并不影响“高精”数值。
-* **自定义支持**：尊重网络工程习惯，支持通过脚本变量自定义 1000 进制 Mbps、1024 进制 MiB/s 显示逻辑。
-* **🛡️ 隐私保护、UI 优化**：
-  * DOM 原地突变（Mutation）渲染时，自动覆写敏感的 MAC 地址与 IPv6 临时地址，确保在录屏、截屏及分享网络状态时的安全。
-  * 无痕注入，不破坏原生 Vue 状态机，保障浏览器运行性能。
-* **:rainbow: 事件驱动**：优化微积分算法，避免采样时间不对齐或相位差导致误算流量面积。以网络速率变化为采样区间基准。
+**Real-time Monitoring**: Total WAN traffic (3s refresh), per-device speeds (3s interval), and official per-device traffic subtotals since boot — with historical records accessible at any time. *Note: Dual-WAN mode defaults to an aggregated sum, a current limitation rather than a deliberate design choice.*</br>
+**Calculus Engine**: True WAN throughput (derived via differentiation) and per-device traffic (via ∫ integration), shown in a dual-track display alongside official router stats — works right when you open the page, no setup needed.</br>
+**Data Scopes**: Simultaneously tracks and compares: Official hardware readings (current session only), live device data, and cumulative totals since the page was opened.</br>
+**Core Features**: WAN/LAN Ratio with 3-source smart arbitration; event-driven traffic calculation; faster true WAN speed display; unified unit conversion; statistics ready the moment you open the page — no background monitoring session required.</br>
+**Dashboard UI**: Shows device name, uptime, IPv4, and connected interface. High-precision upload/download speeds and ratios (dual-color indicators), per-device upload history and current-session download share against total household traffic (independent red/blue progress bars), and live speed bars.
 
-## 📸 界面预览 (Screenshots)
+This script rebuilds the UI layout of the "Network Management" and "Connected Devices" pages through a self-contained panel. It introduces trapezoidal integration algorithms, an anomalous traffic radar, and a dual-track traffic alignment display — a purpose-built dashboard for network engineers and power users. Theoretically supports the full Xiaomi Wi-Fi 6/7 router lineup.
 
-| 小米普通插件|中兴插件参考 | 本插件 |
+Router Web UI Enhancement × Mi Home integration linkage (by *Bro-Tech / 哥哥科技*). Home Assistant plugin integration & UI enhancement, Mi Home companion — full MiWiFi series supported! Separately tracks uplink and downlink traffic per device, displays traffic ratios and upload/download proportions, and actively fights P2P/PCDN upstream leeching. Supports both 1000/1024 base systems and Mbps/GiB units. Enables side-by-side LAN and WAN traffic comparison at the global level. Flat device list for instant big-screen visualization. Everything you need right here — no more jumping between menus...
+
+## ✨ Features
+
+* **🏠 Home Assistant Integration**: Works with the dedicated Brother Tech hub integration to push real-time status updates via Webhooks — cleanly sidestepping the web UI's single-session constraint and enabling stable concurrent monitoring across multiple endpoints. See the brother project (universal): [Mi-Stat_HA](https://github.com/ucxn/ZTE-Stat_HA).
+* **Traffic & Ratio Statistics**: Tracks the uplink and downlink traffic of individual devices separately, allowing you to view real-time traffic ratio rates and up/down proportions. Adding LAN/WAN Ratio, etc.
+* **Abnormal Upload Monitoring**: Detects unusual upload/download ratios and visually flags abnormal uploads, helping pinpoint devices potentially involved in PCDN/P2P upload bandwidth theft.
+* **Precise Unit Conversion**: Strictly differentiates between transfer rates and data volumes. Supports both decimal (1000-based) and binary (1024-based) units, including Mbps and GiB.
+* **Global Data Comparison**: Supports aggregate statistics and intuitive comparison between the internal network (LAN algebraic sum) and the public network (WAN port).
+* **High-Precision Traffic Counting ⏱️ & UI Grid Refactoring 🖥️**：Fully mobile-friendly
+* **Dual-Track Traffic Comparison**: In addition to displaying the cumulative traffic totals reported by the router, the frontend independently samples transfer rates at high frequency to estimate traffic usage while the page is open. Both metrics are displayed side-by-side for reference. Units are unified to the current session, focusing on the observability of changes. Special Note: The “high-precision” traffic data here is derived from the official per-MAC cumulative counter, which tracks traffic for each device. However, it has been calibrated to account for issues such as official data rollover and reset, and—unlike the app’s weekly reports—distinguishes between upload and download traffic. The front-end sampling serves as an independent reference to ensure that even during system glitches, users can still view approximate traffic data; the sampling frequency itself does not affect the “high-precision” values.
+
+* **Event-Driven and Group Time**: A new sample is recorded whenever a change is detected in either upload or download speed, so cached readings aren't mistaken for fresh samples. This approach effectively mitigates the issue of varying refresh times across different interfaces and resolves the fallacy that higher polling frequencies lead to less accurate readings when the polling frequency exceeds the refresh frequency. Additionally, the Group Time mechanism significantly reduces the chance of overlap between upload and download sampling frames.
+* **Customization Support**: Supports configurable 1000-based Mbps and 1024-based MiB/s displays through script variables, in line with common networking conventions.
+* **🛡️ Privacy Protection & UI Optimization**:
+  * Automatically masks sensitive MAC addresses and temporary IPv6 addresses during in-place DOM mutation rendering, ensuring safety when screen recording, capturing, or sharing network status.
+  * Trace-less injection. Does not break the native Vue state machine, ensuring browser rendering performance.
+* **:rainbow: Event-driven**: Optimizes the integration algorithm to prevent miscalculations of flow area caused by misaligned sampling times or phase differences. Uses changes in network speed as the basis for the sampling interval.
+
+## 🔗 Symlinks
+
+[![Anti P2P Steal](https://img.shields.io/badge/GitHub-Ban--PCDN__Anti--P2P-000000?style=for-the-badge&logo=github&logoColor=white)](https://github.com/ucxn/Ban-PCDN_Anti-P2P)
+[![ZTE HACS](https://img.shields.io/badge/HACS-ZTE%20Stat%20HA-41BDF5?style=for-the-badge&logo=homeassistant&logoColor=white)](https://github.com/ucxn/ZTE-Stat_HA)
+
+
+## 🚀 Installation Guide
+
+<a href="https://www.bilibili.com/video/BV1LZ6yBXESq" target="_blank">
+  <img src="https://img.shields.io/badge/Bilibili-Video-FF8EB3?style=for-the-badge&logo=bilibili&logoColor=white" height="72">
+</a>
+
+### Requirements
+Before using this script, make sure your browser has a userscript manager extension installed, such as:
+* **[Tampermonkey](https://www.tampermonkey.net/)** (Recommended — supports Chrome, Edge, Firefox, Safari)
+* **[Violentmonkey](https://violentmonkey.github.io/)**
+* **[Greasemonkey](https://www.greasespot.net/)**
+
+### Script Installation
+1.  Click here to install the full version of *Mi-Stat_Max*:
+   
+    **[Install from GitHub](https://github.com/ucxn/Mi-Stat_Max/releases/latest)**&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;**[Install via Greasy Fork](https://greasyfork.org/zh-CN/scripts/598324)**
+
+    [*Install from **ScriptCat** (recommended for China — no VPN required)*](https://scriptcat.org/zh-CN/script-show-page/6592)
+ 
+ 
+ Brother project fully upgraded with smart integration&nbsp;⇨&nbsp;<a href="https://github.com/ucxn/ZTE-Stat_HA" target="_blank"><img src="https://img.shields.io/badge/HACS-ZTE--Stat__Home%20Assistant-41BDF5?style=for-the-badge&logo=homeassistant&logoColor=white" alt="ZTE HACS"></a>
+    
+2. Click **"Install"** or **"Update"** in the Tampermonkey popup.
+3. Log into your Xiaomi router's web management dashboard, enter the admin password, then **refresh the page** after logging in and navigate to the **BroTech Panel (哥哥科技面板)**. The script activates automatically.
+
+
+> [!IMPORTANT]
+> **Alternative entry point**: If it isn't working, check the **left sidebar navigation** for **🚀 哥哥科技面板 (BroTech Panel)** and open it from there — functionality is essentially identical.<br> <br>Make sure the **Tampermonkey** extension is running correctly. The extension icon in your browser should show a number. See the image below for how to enable userscript injection.
+
+> [!NOTE]
+> **Via Browser (mobile)**: Script/plugin features *not working*?
+> <details>
+> <summary>👉 Click to view the fix</summary>
+> <br>Due to limitations in Via Browser's rendering engine, the default `document-idle` injection timing may fail to trigger correctly.<br>
+> <br>Open Via's script management page and change the execution timing to either `document-start` or `document-end`.<br>
+>
+> ![Screenshot](./.github/Via.png)
+> </details>
+ 
+> [!TIP]
+> If the script still isn't taking effect, refer to the graphic tutorial below:
+> ![Graphic Tutorial](https://github.com/ucxn/Bro-Stat/raw/main/.github/Installation.jpg)
+
+## 📸 Screenshots
+
+| Normal Xiaomi Plugin | ZTE Plugin Reference | This Plugin |
 | :---: | :---: | :---: |
 | ![小米插件](./.github/Mi.png) | ![原生界面](./.github/ZTE.png) | ![增强界面](./.github/me.png) |
 
+## ⚙️ Configuration
 
-## 🚀 安装指南 (Installation)
-
-### 环境要求
-在使用本脚本之前，请确保您的浏览器已安装用户脚本管理器扩展，例如：
-* **篡改猴   [Tampermonkey](https://www.tampermonkey.net)**  (推荐, 支持 Chrome, Edge, Firefox, Safari)
-* **暴力猴   [Violentmonkey](https://violentmonkey.github.io)**
-* **油猴子   [Greasemonkey](https://www.greasespot.net)**
-
-### 脚本安装
-1.  点击此处安装全面版Mi-Stat_Max：
-
-    [从GitHub安装](https://github.com/ucxn/Mi-Stat_Max/releases/latest)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[从GreasyFork安装](https://greasyfork.org/zh-CN/scripts/598324)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-    [直接安装测试版](https://github.com/ucxn/Bro-Stat/raw/main/Mi-WiFi_RD.user.js)
-
-    [通过 ScriptCat 脚本猫 安装（直连推荐：**无需科学上网**）](https://scriptcat.org/zh-CN/script-show-page/6592)更新推送
-
-全面更新兄弟项目，接入智能集成&nbsp;⇨&nbsp;<a href="https://github.com/ucxn/ZTE-Stat_HA" target="_blank"><img src="https://img.shields.io/badge/HACS-ZTE--Stat__Home%20Assistant-41BDF5?style=for-the-badge&logo=homeassistant&logoColor=white" alt="ZTE HACS"></a>&nbsp;&nbsp;&nbsp;<a href="https://www.bilibili.com/video/BV1LZ6yBXESq" target="_blank"><img src="https://img.shields.io/badge/Bilibili-%E8%A7%82%E7%9C%8B%E6%BC%94%E7%A4%BA%E8%A7%86%E9%A2%91-FF8EB3?style=for-the-badge&logo=bilibili&logoColor=white" alt="Bilibili Video"></a>
-    
-2.  在弹出的安装界面中点击 **“安装”** 或 **“更新”**。
-3.  登录您的小米路由器 Web 管理后台，*输入管理员密码*，登录成功后 *刷新网页* ,进入“哥哥科技面板”界面，脚本将自动生效。
-    
-> [!IMPORTANT]
- *备用唤醒入口*：若不生效，请检查**左侧工具边栏导航**，找到 **🚀 哥哥科技面板** 点开进行使用，效果基本一致。<br><br>请确保 **篡改猴** 插件运行正常！！也就是 浏览器 拓展图标这里，正常显示数字！允许用户脚本注入教程如下图。
-
-> [!NOTE]
-> 移动端  **Via** 浏览器 脚本/插件 *功能无法生效*？
-> <details>
-> <summary>👉 点此展开查看解决办法</summary>
-> <br>由于 Via 浏览器的内核机制限制，默认的 `document-idle` 无法成功注入。<br>
-> <br>请进入 Via 的脚本管理界面，将运行时期修改为 `document-start`或`document-end` 均可。<br>
-> 
-> ![操作截图](./.github/Via.png)
-> </details>
-
-> [!TIP]
-> 若脚本仍未生效，请使用如下教程：
-![图文教程](./.github/Install.png)
-
-#### 🔗 Symlinks 友情链接
-
-[![ZTE HACS](https://img.shields.io/badge/哥哥科技-Stat__HA路由器集成-41BDF5?style=for-the-badge&logo=homeassistant&logoColor=white)](https://github.com/ucxn/ZTE-Stat_HA)
-[![Anti PCDN](https://img.shields.io/badge/Network-打击PCDN偷上行-FF4C00?style=for-the-badge&logo=github&logoColor=white)](https://github.com/ucxn/Ban-PCDN_Anti-P2P)
-
-## ⚙️ 个性化配置 (Configuration)
-
-脚本顶部暴露了全局环境变量 `CONFIG` 对象，支持用户根据自身网络环境进行微调：
+The script exposes a global `CONFIG` object at the top for fine-tuning based on your network environment:
 
 ```javascript
 const CONFIG = {
-    readSaveData: 1, // 【历史记录】 1: 从路由器后台读档（继承基线） | 0: 新局模式 | 2: 从本地长期历史读档 [自动保存！]
-    calcMode: 1,            // 1: 绝对倍数模式 (上行/下行), 0: 传统占比模式
-    lanRefreshInterval: 3, // LAN口刷新时间(秒)，同时部分场景下用于补偿评估0到唤醒期间的流量
-    wanRefreshInterval: 3, // 【外网】WAN口刷新时间(秒)，通常为程序主时钟周期
-    ratioExtremeUp: 10,     // 极端上传触发阈值 (默认 1000%，触发红色⚠️告警)
-    ratioWarnUp: 0.12,      // 重度上传触发阈值 (默认 12%，触发红色高亮)
-    ratioExtremeDown: 0.01, // 极端下载触发阈值 (默认 1%，触发蓝色下载倍数显示)
-    周期类型: 'W', // 'M'(每月), 'W'(每周), 'D'(固定天数)； 其它任意字符：不开启周期重置+自动导出功能
-    周_天设置: 5, // M: 1~31号; W: 0~6(周日~周六); D: 间隔天数(如 7)
-    基准日期: '2026-09-30', // 原点时间(仅 D 模式有效) 任意一个历史周期的零点
-    报告时间: 720, // 提示时间：相对周期0点的偏移分钟数（如 -4320 代表提前 3 天）设置相对指定日期的下个周期起点的时间偏移量
-    自动导出: +1020, // 强制导出：相对周期0点的偏移分钟数（如 W模式+锚点6(周六)+偏移-180 = 周五 21:00 强制导出清零）
-    时区补偿: 28800000, // 默认 UTC+8 时区补偿量。
+    readSaveData: 1, // [History] 1: load from router backend (inherit baseline) | 0: fresh start | 2: load from local long-term history [auto-saved!] 
+    calcMode: 1, // 1: Absolute multiplier mode (Upload/Download ratio), 0: Traditional percentage mode
+    ratioExtremeUp: 10,     // Extreme upload threshold (default > 1000% — triggers red ⚠️ alert)
+    ratioWarnUp: 0.12,      // Heavy upload threshold (default > 12% — triggers red highlight)
+    ratioExtremeDown: 0.01, // Extreme download threshold (default < 1% — triggers blue download multiplier display)
+    lanRefreshInterval: 3, // LAN refresh interval (seconds). Also used in some cases to compensate for traffic between the evaluation point (0) and wake-up
+    wanRefreshInterval: 3, // [WAN] refresh interval (seconds). Usually the program's main clock cycle
+    周期类型: 'W', // （cycleType）'M' (monthly), 'W' (weekly), 'D' (every N days). Any other value disables periodic reset + auto export
+    周_天设置: 5, //（cycleDay/Date） M: day of month (1-31); W: day of week (0-6, Sun-Sat); D: interval in days (e.g. 7)
+    基准日期: '2026-09-30', // Anchor date (D mode only): midnight of any past cycle start
+    报告时间: 720, // Reminder time: offset in minutes from the cycle start (e.g. -4320 = 3 days early). Relative to the next cycle start after the given date
+    自动导出: +1020, // Forced export: offset in minutes from the cycle start (e.g. W mode + day 6 (Sat) + -180 = force export and reset on Friday 21:00)
+    时区补偿: 28800000, // Timezone offset in ms. Defaults to UTC+8
     portMap: {
-        "eth1": "端口 1",
-        "eth2": "端口 2",
-        "eth3": "端口 3",
-        "eth4": "端口 4",
-        "wl0":  "Wi-Fi 2.4G",
-        "wl1":  "Wi-Fi 5.2G",
-        "wl2":  "Wi-Fi 5.8G"
+        "eth1": "Port 1",
+        "eth2": "Port 2",
+        "eth3": "Port 3",
+        "eth4": "Port 4",
+        "wl0":  "Wi-Fi 2.4 GHz",
+        "wl1":  "Wi-Fi 5.2 GHz",
+        "wl2":  "Wi-Fi 5.8 GHz"
     }
 };
 ```
 
-## ⚠️ 注意事项 (Notes)
+## ⚠️ Notes
 
-* 本脚本仅在前端对获取到的 API 数据进行重新排版与计算，不会修改路由器的核心配置。
-* 本脚本属于纯前端数据重组工具，不涉及对小米路由器固件的修改。
+This is a pure frontend data reorganization tool — it does not touch the Xiaomi router's underlying firmware or core configuration.
 
-## © 哥哥科技 版权所有
-**声明**：“哥哥软件”和勋章软件有一定的相似之处，*但并非完全相同*：“徽章软件”通常要求在集成时显著追加相应的标识，且显示在作品的每一个界面；“哥哥软件”并不一定更严格：他更类似于一个完整的免费软件，而非“底层基础设施”、“框架”、“开源项目”或“库”，因此代码界限可以非常明晰：在主要使用我的作品构成的界面当中，所有的我的名字，无论是否为法律意义上的署名必须要完全得以保留，不能有任何篡改。这在技术上也是最自然的选择。
-我不要求在更大的作品中依然要在每个页面中显示或喧宾夺主。
+Running under Tampermonkey, the script deriving precise, real-time traffic figures. All UI changes are applied via DOM Mutation on top of the original CSS framework — native feel, no compatibility compromises.
 
-为免歧义，可以理解为：
-1. 如果框架大体相同，页面设计能够得以保留，**则必须原样保留署名**；
-2. 实在无法保留之时，不要过度地进行重新设计，应当尽量的等价的保留，***且显著程度不能有任何的降低***；
-3. 只要使用了我的代码，则您的作品最终用户界面中出现“哥哥科技”的次数不能比我的原始完整作品更少，*且您至少应当在最少一个页面中署名；*
-4. 如果有多个主要使用我代码的地方，则应当保留或者追加署名多次，上限不做限制；
-5. ***署名不得藏在用户日常不会使用的深层菜单当中***，必须要放在主要使用我代码的“界面、框架、模块、区域”附近且容易被看到（或者不会比我的原设计更不容易被看到）的位置当中。
-6. 更多请参见[双语版说明](https://github.com/ucxn/Mi-Stat_Max#-copyright-%E5%93%A5%E5%93%A5%E7%A7%91%E6%8A%80)
+## © Copyright 哥哥科技
+**Statement:** “Bro Software” and badgeware share certain similarities, **but they are not the same thing.** Badgeware generally requires an appropriate attribution mark to be added prominently when the software is integrated, often with that mark appearing throughout every interface of the resulting work.
 
+“Bro Software” is not necessarily more restrictive. He is closer in nature to a complete, standalone piece of free software than to underlying infrastructure, a framework, an open-source project, or a reusable library. This distinction allows the relevant portion of the work to be identified much more clearly: within interfaces substantially built from or primarily powered by my work, all references to my name must be fully retained, regardless of whether any particular reference technically constitutes “attribution” in the legal sense, and no such reference may be altered or tampered with in any manner. That said, I have no interest in hijacking your project or plastering my name across every page — strong as these requirements are, they do not bleed into every corner of a larger work. However, once a given page is primarily built on my code, I am effectively its principal author: attribution must appear there no fewer times than it does in the original work, and must be present in every page where my work is the predominant substance.
+
+For the avoidance of doubt, the intended implementation may be understood as follows:
+
+1. Where the overall framework remains substantially the same and the original page design can reasonably be preserved, the **attribution must be retained in its original form.**
+
+2. Where preserving the original presentation is genuinely impracticable, the attribution should not be subjected to unnecessary or excessive redesign. It should be retained in an equivalent manner to the greatest extent reasonably possible, and its ***prominence must not be reduced in any respect***.
+
+3. Once my code is used, the number of appearances of “哥哥科技” in the end-user interface of your work must NOT be lower than the number of appearances in my original complete work. In all cases, *at least one page of the resulting work must contain the attribution.*
+
+4. Where my code is used in multiple distinct areas that are substantially powered by or built upon my work, the corresponding attribution should be retained or added in multiple locations as appropriate. There is no upper limit on how many times attribution may be required.
+
+5. ***Attribution must not be hidden away solely in deep or secondary menus that users rarely visit.*** It must be placed near the relevant interface, framework, module, or area that primarily uses my code, in a location that is readily visible to users, or at minimum no less readily visible than in my original design.
+
+A violation of 哥哥科技's Prominent Attribution Terms renders your license *void ab initio.*
 ---
-*Authored by 哥哥科技*
+*Authored by Bro-Tech*
+
 [![Star History](https://api.star-history.com/svg?repos=ucxn/Mi-Stat_Max&type=Date)](https://star-history.com/#ucxn/Mi-Stat_Max&Date)
