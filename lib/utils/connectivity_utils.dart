@@ -43,6 +43,7 @@ abstract final class ConnectivityUtils {
   static Timer? _networkDebounce;
   static Timer? _peakTimer;
   static NetworkProfile? _current;
+  static NetworkManagerClient? _linuxNm;
   static bool _bufferingWeak = false;
   static bool _peakActive = false;
 
@@ -239,16 +240,7 @@ abstract final class ConnectivityUtils {
       final isWindows = Platform.isWindows;
       final isAndroid = Platform.isAndroid;
       // Linux 认不出热点、USB 共享这类走手机流量的连接，按 NetworkManager 的计费标记当移动网络
-      var linuxMetered = false;
-      if (Platform.isLinux) {
-        final nm = NetworkManagerClient();
-        await nm.connect();
-        linuxMetered = switch (nm.metered) {
-          NetworkManagerMetered.yes || NetworkManagerMetered.guessYes => true,
-          _ => false,
-        };
-        await nm.close();
-      }
+      final linuxMetered = Platform.isLinux ? await _isLinuxMetered() : false;
       final windows = isWindows
           ? WindowsNetworkInfoReader.read()
           : null;
@@ -423,6 +415,28 @@ abstract final class ConnectivityUtils {
       return _current ?? _fallback;
     } catch (_) {
       return _current ?? _fallback;
+    }
+  }
+
+  static Future<bool> _isLinuxMetered() async {
+    try {
+      var nm = _linuxNm;
+      if (nm == null) {
+        nm = NetworkManagerClient();
+        await nm.connect();
+        _linuxNm = nm;
+      }
+      return switch (nm.metered) {
+        NetworkManagerMetered.yes || NetworkManagerMetered.guessYes => true,
+        _ => false,
+      };
+    } catch (_) {
+      final stale = _linuxNm;
+      _linuxNm = null;
+      if (stale != null) {
+        unawaited(stale.close().catchError((_) {}));
+      }
+      return false;
     }
   }
 
