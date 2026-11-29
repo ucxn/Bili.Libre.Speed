@@ -37,6 +37,7 @@ final class NetworkProfile {
     this.validated,
     this.internet,
     this.vpn,
+    this.systemVpn,
     this.roaming,
     this.weakHint = false,
   });
@@ -66,6 +67,7 @@ final class NetworkProfile {
   final bool? validated;
   final bool? internet;
   final bool? vpn;
+  final bool? systemVpn;
   final bool? roaming;
   final bool weakHint;
 

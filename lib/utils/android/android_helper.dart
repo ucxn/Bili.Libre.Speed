@@ -27,6 +27,7 @@ abstract final class PiliAndroidHelper {
     bool validated,
     bool internet,
     bool vpn,
+    bool systemVpn,
     bool roaming,
     bool weakHint,
   })? networkInfo() {
@@ -49,6 +50,7 @@ abstract final class PiliAndroidHelper {
         validated: flags & 16 != 0,
         internet: flags & 32 != 0,
         vpn: flags & 64 != 0,
+        systemVpn: flags & 256 != 0,
         roaming: flags & 128 != 0,
         weakHint: flags & 14 != 0,
       );

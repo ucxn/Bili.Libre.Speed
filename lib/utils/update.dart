@@ -1,26 +1,89 @@
 import 'dart:ffi' show Abi;
-import 'dart:io' show Platform;
+import 'dart:io' show Directory, File, Platform, Process, ProcessStartMode;
+import 'dart:isolate' show Isolate;
 
 import 'package:PiliBro/build_config.dart';
 import 'package:PiliBro/common/constants.dart';
 import 'package:PiliBro/http/api.dart';
 import 'package:PiliBro/http/browser_ua.dart';
 import 'package:PiliBro/http/init.dart';
+import 'package:PiliBro/http/member.dart';
 import 'package:PiliBro/pages/setting/pc_check.dart';
 import 'package:PiliBro/services/brotech_scripts.dart';
 import 'package:PiliBro/services/daily_checkin.dart';
+import 'package:PiliBro/utils/accounts.dart';
 import 'package:PiliBro/utils/accounts/account.dart';
+import 'package:PiliBro/utils/android/android_helper.dart';
+import 'package:PiliBro/utils/connectivity_utils.dart';
 import 'package:PiliBro/utils/page_utils.dart';
+import 'package:PiliBro/utils/share_utils.dart';
 import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/storage_key.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+
+Future<String> _sha256File(String path) async =>
+    (await sha256.bind(File(path).openRead()).first).toString();
 
 abstract final class Update {
+  static const _deviceChannel = MethodChannel('pilibro/device');
+
+  static const List<({String label, String prefix})> _mirrors = [
+    (label: 'GHFast 加速', prefix: 'https://ghfast.top/'),
+    (label: 'GH-Proxy 加速', prefix: 'https://gh-proxy.com/'),
+    (label: '直连 GitHub', prefix: ''),
+  ];
+
+  static const Set<String> _mainlandProvinces = {
+    '北京', '天津', '河北', '山西', '内蒙古', '辽宁', '吉林', '黑龙江',
+    '上海', '江苏', '浙江', '安徽', '福建', '江西', '山东', '河南',
+    '湖北', '湖南', '广东', '广西', '海南', '重庆', '四川', '贵州',
+    '云南', '西藏', '陕西', '甘肃', '青海', '宁夏', '新疆',
+  };
+
+  static ({bool systemVpn, bool appVpn}) _readAndroidVpn() {
+    if (!Platform.isAndroid) return (systemVpn: false, appVpn: false);
+    final info = AndroidHelper.networkInfo();
+    if (info != null) {
+      return (systemVpn: info.systemVpn, appVpn: info.vpn);
+    }
+    final cur = ConnectivityUtils.current;
+    return (systemVpn: cur?.systemVpn ?? false, appVpn: cur?.vpn ?? false);
+  }
+
+  /// 仅在更新弹窗准备弹出时调用一次：优先读已登录主账号主页的 IP 属地判断是否中国大陆，
+  /// 未登录或接口超时/失败时回退到设备 UTC+8 时区判断。
+  static Future<bool> _isMainlandChina() async {
+    try {
+      final account = Accounts.main;
+      if (account.isLogin && account.mid > 0) {
+        final res = await MemberHttp.space(mid: account.mid)
+            .timeout(const Duration(seconds: 3));
+        final tags = res.dataOrNull?.card?.spaceTag;
+        if (tags != null) {
+          for (final tag in tags) {
+            if (tag.type == 'location' && tag.title != null) {
+              final loc =
+                  tag.title!.replaceFirst(RegExp(r'^IP属地[：:]\s*'), '').trim();
+              if (loc.isNotEmpty) {
+                return _mainlandProvinces.any(loc.startsWith);
+              }
+            }
+          }
+        }
+      }
+    } catch (_) {}
+    return DateTime.now().timeZoneOffset == const Duration(hours: 8);
+  }
+
   static void onLaunch() {
     final cache = GStorage.localCache;
     final n = BroTechScripts.list.length + 1;
@@ -104,99 +167,190 @@ abstract final class Update {
           SmartDialog.showToast('已是最新版本');
         }
       } else {
+        final isMainland = await _isMainlandChina();
+        final initialVpn = _readAndroidVpn();
+        // 系统开着 VPN 但本软件被分应用绕过时，默认交给走梯子的浏览器直连 GitHub
+        var inAppUpdate =
+            !(Platform.isAndroid && initialVpn.systemVpn && !initialVpn.appVpn);
+        String pickMirror(bool inApp) {
+          if (!inApp) return '';
+          final vpn = _readAndroidVpn();
+          if (Platform.isAndroid && vpn.appVpn) return '';
+          return isMainland ? _mirrors.first.prefix : '';
+        }
+        var mirrorPrefix = pickMirror(inAppUpdate);
+
         SmartDialog.show(
           useSystem: true,
           animationType: SmartAnimationType.centerFade_otherSlide,
           builder: (context) {
             final colorScheme = ColorScheme.of(context);
-            Widget downloadBtn(String text, {String? ext}) => TextButton(
-              autofocus: ext == null,
-              onPressed: () => onDownload(data, ext: ext),
-              child: Text(text),
-            );
-            return AlertDialog(
-              title: const Text('🎉 发现新版本 '),
-              content: SizedBox(
-                height: 280,
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${data['tag_name']}',
-                        style: const TextStyle(fontSize: 20),
-                      ),
-                      const SizedBox(height: 8),
-                      // 发布正文从设备徽标那块 HTML 起是给网页看的，只留前面的说明
-                      Text(
-                        '${data['body']}'
-                            .split('<div align="center">')
-                            .first
-                            .trim(),
+            return StatefulBuilder(
+              builder: (context, setDialogState) {
+                Widget downloadBtn(String text, {String? ext}) => TextButton(
+                  autofocus: ext == null,
+                  onPressed: () => onDownload(
+                    data,
+                    ext: ext,
+                    mirrorPrefix: mirrorPrefix,
+                    inApp: inAppUpdate,
+                  ),
+                  child: Text(text),
+                );
+                return AlertDialog(
+                  title: const Text('🎉 发现新版本 '),
+                  content: SizedBox(
+                    height: 310,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: SingleChildScrollView(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${data['tag_name']}',
+                                  style: const TextStyle(fontSize: 20),
+                                ),
+                                const SizedBox(height: 8),
+                                // 发布正文从设备徽标那块 HTML 起是给网页看的，只留前面的说明
+                                Text(
+                                  '${data['body']}'
+                                      .split('<div align="center">')
+                                      .first
+                                      .trim(),
+                                ),
+                                TextButton(
+                                  onPressed: () => PageUtils.launchURL(
+                                    '${Constants.sourceCodeUrl}/commits/${Constants.sourceBranch}',
+                                  ),
+                                  child: Text(
+                                    "点此查看完整更新(即commit)内容",
+                                    style: TextStyle(color: colorScheme.primary),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            DropdownButton<String>(
+                              value: mirrorPrefix,
+                              isDense: true,
+                              underline: const SizedBox.shrink(),
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: colorScheme.onSurface,
+                              ),
+                              items: [
+                                for (final m in _mirrors)
+                                  DropdownMenuItem(
+                                    value: m.prefix,
+                                    child: Text(m.label),
+                                  ),
+                              ],
+                              onChanged: (v) {
+                                if (v != null) {
+                                  setDialogState(() => mirrorPrefix = v);
+                                }
+                              },
+                            ),
+                            InkWell(
+                              borderRadius: BorderRadius.circular(4),
+                              onTap: () => setDialogState(() {
+                                inAppUpdate = !inAppUpdate;
+                                mirrorPrefix = pickMirror(inAppUpdate);
+                              }),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SizedBox(
+                                    width: 24,
+                                    height: 24,
+                                    child: Checkbox(
+                                      value: inAppUpdate,
+                                      onChanged: (v) => setDialogState(() {
+                                        inAppUpdate = v ?? false;
+                                        mirrorPrefix = pickMirror(inAppUpdate);
+                                      }),
+                                      materialTapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '应用内更新',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: colorScheme.onSurface,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  actions: [
+                    if (isAuto) ...[
+                      TextButton(
+                        onPressed: () async {
+                          await GStorage.localCache.put(
+                            LocalCacheKey.updateIgnore,
+                            {
+                              'version': version,
+                              'temporary': false,
+                            },
+                          );
+                          SmartDialog.dismiss();
+                        },
+                        child: Text(
+                          '忽略本版',
+                          style: TextStyle(color: colorScheme.outline),
+                        ),
                       ),
                       TextButton(
-                        onPressed: () => PageUtils.launchURL(
-                          '${Constants.sourceCodeUrl}/commits/${Constants.sourceBranch}',
-                        ),
+                        onPressed: () async {
+                          await GStorage.localCache.put(
+                            LocalCacheKey.updateIgnore,
+                            {
+                              'version': version,
+                              'temporary': true,
+                            },
+                          );
+                          SmartDialog.dismiss();
+                        },
                         child: Text(
-                          "点此查看完整更新(即commit)内容",
-                          style: TextStyle(color: colorScheme.primary),
+                          '忽略几天',
+                          style: TextStyle(color: colorScheme.outline),
                         ),
                       ),
                     ],
-                  ),
-                ),
-              ),
-              actions: [
-                if (isAuto) ...[
-                  TextButton(
-                    onPressed: () async {
-                      await GStorage.localCache.put(
-                        LocalCacheKey.updateIgnore,
-                        {
-                          'version': version,
-                          'temporary': false,
-                        },
-                      );
-                      SmartDialog.dismiss();
-                    },
-                    child: Text(
-                      '忽略本版',
-                      style: TextStyle(color: colorScheme.outline),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () async {
-                      await GStorage.localCache.put(
-                        LocalCacheKey.updateIgnore,
-                        {
-                          'version': version,
-                          'temporary': true,
-                        },
-                      );
-                      SmartDialog.dismiss();
-                    },
-                    child: Text(
-                      '忽略几天',
-                      style: TextStyle(color: colorScheme.outline),
-                    ),
-                  ),
-                ],
-                // 发行仓：64 位便携包是 rar，32 位是 7z，32 位没有安装包
-                if (Platform.isWindows) ...[
-                  if (Abi.current() == Abi.windowsIA32)
-                    downloadBtn('7z', ext: '7z')
-                  else ...[
-                    downloadBtn('rar', ext: 'rar'),
-                    downloadBtn('exe', ext: 'exe'),
+                    // 发行仓：64 位便携包是 rar，32 位是 7z，32 位没有安装包
+                    if (Platform.isWindows) ...[
+                      if (Abi.current() == Abi.windowsIA32)
+                        downloadBtn('7z', ext: '7z')
+                      else ...[
+                        downloadBtn('rar', ext: 'rar'),
+                        downloadBtn('exe', ext: 'exe'),
+                      ],
+                    ] else if (Platform.isLinux) ...[
+                      downloadBtn('rpm', ext: 'rpm'),
+                      downloadBtn('deb', ext: 'deb'),
+                      downloadBtn('targz', ext: 'tar.gz'),
+                    ] else
+                      downloadBtn('更新'),
                   ],
-                ] else if (Platform.isLinux) ...[
-                  downloadBtn('rpm', ext: 'rpm'),
-                  downloadBtn('deb', ext: 'deb'),
-                  downloadBtn('targz', ext: 'tar.gz'),
-                ] else
-                  downloadBtn('更新'),
-              ],
+                );
+              },
             );
           },
         );
@@ -206,35 +360,248 @@ abstract final class Update {
     }
   }
 
-  // 下载适用于当前系统的安装包
-  static Future<void> onDownload(Map data, {String? ext}) async {
-    SmartDialog.dismiss();
-    try {
-      void download(String plat) {
-        if (data['assets'].isNotEmpty) {
-          for (Map<String, dynamic> i in data['assets']) {
-            final String name = i['name'];
-            if (name.contains(plat) &&
-                (ext == null || ext.isEmpty || name.endsWith(ext))) {
-              PageUtils.launchURL(i['browser_download_url']);
-              return;
-            }
-          }
-          throw UnsupportedError('platform not found: $plat');
+  static Future<({String url, String name, String? sha256})> _resolveAsset(
+    Map data, {
+    String? ext,
+  }) async {
+    final String plat;
+    if (Platform.isAndroid) {
+      final androidInfo = await DeviceInfoPlugin().androidInfo;
+      plat = androidInfo.supportedAbis.first;
+    } else {
+      plat = Platform.operatingSystem;
+    }
+    final assets = data['assets'];
+    if (assets is List && assets.isNotEmpty) {
+      for (final i in assets) {
+        final String name = i['name'];
+        if (name.contains(plat) &&
+            (ext == null || ext.isEmpty || name.endsWith(ext))) {
+          final rawDigest = i['digest']?.toString();
+          final expected = rawDigest != null && rawDigest.startsWith('sha256:')
+              ? rawDigest.substring(7).toLowerCase()
+              : null;
+          return (
+            url: i['browser_download_url'] as String,
+            name: name,
+            sha256: expected,
+          );
         }
       }
+    }
+    throw UnsupportedError('platform not found: $plat');
+  }
 
-      if (Platform.isAndroid) {
-        // 获取设备信息
-        AndroidDeviceInfo androidInfo = await DeviceInfoPlugin().androidInfo;
-        // [arm64-v8a]
-        download(androidInfo.supportedAbis.first);
-      } else {
-        download(Platform.operatingSystem);
+  // 下载适用于当前系统的安装包
+  static Future<void> onDownload(
+    Map data, {
+    String? ext,
+    String mirrorPrefix = '',
+    bool inApp = false,
+  }) async {
+    SmartDialog.dismiss();
+    try {
+      final asset = await _resolveAsset(data, ext: ext);
+      final targetUrl =
+          mirrorPrefix.isEmpty ? asset.url : '$mirrorPrefix${asset.url}';
+      if (!inApp) {
+        PageUtils.launchURL(targetUrl);
+        return;
       }
+      await _downloadAndInstall(
+        rawUrl: asset.url,
+        mirrorPrefix: mirrorPrefix,
+        fileName: asset.name,
+        expectedSha256: asset.sha256,
+      );
     } catch (e) {
       if (kDebugMode) debugPrint('download error: $e');
       PageUtils.launchURL('${Constants.sourceCodeUrl}/releases/latest');
+    }
+  }
+
+  static Future<String> _resolveSavePath(String fileName) async {
+    if (Platform.isAndroid) {
+      final tmp = await getTemporaryDirectory();
+      final dir = Directory('${tmp.path}/installer');
+      if (!await dir.exists()) await dir.create(recursive: true);
+      return '${dir.path}/update.apk';
+    }
+    final isExeInstaller = Platform.isWindows && fileName.endsWith('.exe');
+    final baseDir = isExeInstaller || Platform.isIOS
+        ? await getTemporaryDirectory()
+        : (await getDownloadsDirectory()) ?? await getTemporaryDirectory();
+    final dir = isExeInstaller || Platform.isIOS
+        ? Directory('${baseDir.path}/installer')
+        : baseDir;
+    if (!await dir.exists()) await dir.create(recursive: true);
+    return '${dir.path}${Platform.pathSeparator}$fileName';
+  }
+
+  static Future<void> _openDownloadedFile(String savePath) async {
+    if (Platform.isAndroid) {
+      await _deviceChannel.invokeMethod('installApk', {'path': savePath});
+    } else if (Platform.isWindows) {
+      if (savePath.toLowerCase().endsWith('.exe')) {
+        await Process.start(savePath, const [], mode: ProcessStartMode.detached);
+      } else {
+        await Process.start(
+          'explorer.exe',
+          ['/select,', savePath],
+          mode: ProcessStartMode.detached,
+        );
+      }
+    } else if (Platform.isMacOS) {
+      await Process.start('open', [savePath], mode: ProcessStartMode.detached);
+    } else if (Platform.isLinux) {
+      await Process.start(
+        'xdg-open',
+        [savePath],
+        mode: ProcessStartMode.detached,
+      );
+    } else if (Platform.isIOS) {
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(savePath)],
+          sharePositionOrigin: await ShareUtils.sharePositionOrigin,
+        ),
+      );
+    }
+  }
+
+  static Future<void> _downloadAndInstall({
+    required String rawUrl,
+    required String mirrorPrefix,
+    required String fileName,
+    String? expectedSha256,
+  }) async {
+    final savePath = await _resolveSavePath(fileName);
+    final file = File(savePath);
+    if (await file.exists()) {
+      await file.delete();
+    }
+
+    final cancelToken = CancelToken();
+    final progress = ValueNotifier<({int received, int total, String stage})>((
+      received: 0,
+      total: -1,
+      stage: mirrorPrefix.isEmpty ? '正在直连下载...' : '正在通过加速源下载...',
+    ));
+
+    SmartDialog.show(
+      backType: SmartBackType.block,
+      clickMaskDismiss: false,
+      builder: (_) => AlertDialog(
+        title: const Text('下载更新'),
+        content: ValueListenableBuilder(
+          valueListenable: progress,
+          builder: (_, p, _) {
+            final hasTotal = p.total > 0;
+            final ratio =
+                hasTotal ? (p.received / p.total).clamp(0.0, 1.0) : null;
+            final recMiB = (p.received / 0x100000).toStringAsFixed(1);
+            final totMiB =
+                hasTotal ? (p.total / 0x100000).toStringAsFixed(1) : '?';
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(p.stage),
+                const SizedBox(height: 12),
+                LinearProgressIndicator(value: ratio),
+                const SizedBox(height: 8),
+                Text(
+                  hasTotal
+                      ? '$recMiB / $totMiB MiB (${(ratio! * 100).round()}%)'
+                      : '$recMiB MiB',
+                ),
+              ],
+            );
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              cancelToken.cancel();
+              SmartDialog.dismiss();
+            },
+            child: const Text('取消'),
+          ),
+        ],
+      ),
+    );
+
+    final dio = Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 15),
+        receiveTimeout: const Duration(minutes: 10),
+        headers: {'user-agent': BrowserUa.mob},
+      ),
+    );
+
+    Future<void> fetchAndVerify(String url) async {
+      await dio.download(
+        url,
+        savePath,
+        cancelToken: cancelToken,
+        onReceiveProgress: (r, t) {
+          progress.value = (
+            received: r,
+            total: t,
+            stage: progress.value.stage,
+          );
+        },
+      );
+      if (expectedSha256 != null) {
+        progress.value = (
+          received: progress.value.received,
+          total: -1,
+          stage: '正在校验 SHA-256...',
+        );
+        final actual = await Isolate.run(() => _sha256File(savePath));
+        if (actual != expectedSha256) {
+          if (await file.exists()) await file.delete();
+          throw StateError('SHA-256 mismatch');
+        }
+      }
+    }
+
+    try {
+      if (mirrorPrefix.isNotEmpty) {
+        try {
+          await fetchAndVerify('$mirrorPrefix$rawUrl');
+        } catch (e) {
+          if (cancelToken.isCancelled) rethrow;
+          progress.value = (
+            received: 0,
+            total: -1,
+            stage: e is StateError
+                ? '加速源校验未通过，自动回退直连 GitHub...'
+                : '加速源失败，自动回退直连 GitHub...',
+          );
+          await fetchAndVerify(rawUrl);
+        }
+      } else {
+        await fetchAndVerify(rawUrl);
+      }
+
+      SmartDialog.dismiss();
+      await _openDownloadedFile(savePath);
+    } catch (e) {
+      SmartDialog.dismiss();
+      if (!cancelToken.isCancelled) {
+        if (e is StateError) {
+          SmartDialog.showToast('安装包 SHA-256 校验失败，已中止安装');
+        } else {
+          SmartDialog.showToast('应用内下载失败，已改用浏览器打开');
+          PageUtils.launchURL(
+            mirrorPrefix.isEmpty ? rawUrl : '$mirrorPrefix$rawUrl',
+          );
+        }
+      }
+    } finally {
+      dio.close();
+      progress.dispose();
     }
   }
 }

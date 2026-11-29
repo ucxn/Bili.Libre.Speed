@@ -306,6 +306,7 @@ abstract final class ConnectivityUtils {
           validated: android?.validated ?? false,
           internet: android?.internet ?? false,
           vpn: android?.vpn ?? false,
+          systemVpn: android?.systemVpn ?? false,
           roaming: android?.roaming ?? false,
           weakHint: weakHint,
         );
@@ -414,6 +415,7 @@ abstract final class ConnectivityUtils {
           validated: android?.validated ?? false,
           internet: android?.internet ?? false,
           vpn: android?.vpn ?? false,
+          systemVpn: android?.systemVpn ?? false,
           roaming: android?.roaming ?? false,
           weakHint: android?.weakHint ?? false,
         );
