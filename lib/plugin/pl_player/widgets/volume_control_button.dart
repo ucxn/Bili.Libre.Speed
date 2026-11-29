@@ -8,7 +8,7 @@ import 'package:get/get.dart';
 
 /// 播放器底部栏悬浮音量控制：
 /// - 左键单击：静音 / 恢复原音量
-/// - 右键单击：一键归位 100%
+/// - 右键单击：在当前音量与上次音量之间来回切换
 /// - 滚轮滚动：直接按 5% 步进微调（按住 Shift 为 1%）
 /// - 悬停 / 长按：弹出竖向双段增益胶囊（100% 刻度磁吸 + 超 100% 琥珀色增益提示）
 class VolumeControlButton extends StatefulWidget {
@@ -38,6 +38,8 @@ class _VolumeControlButtonState extends State<VolumeControlButton> {
   Timer? _hideTimer;
 
   double _lastNonZero = 1.0;
+  double _prevVolume = 1.0;
+  Duration _lastScrollStamp = Duration.zero;
   bool _hoverIcon = false;
   bool _hoverCapsule = false;
   bool _dragging = false;
@@ -50,6 +52,7 @@ class _VolumeControlButtonState extends State<VolumeControlButton> {
     super.initState();
     final v = _ctr.volume.value;
     if (v > 0.001) _lastNonZero = v;
+    _prevVolume = (v - 1.0).abs() > 0.01 ? 1.0 : 0.5;
   }
 
   @override
@@ -92,14 +95,35 @@ class _VolumeControlButtonState extends State<VolumeControlButton> {
     }
   }
 
+  void _snapshotPrev() {
+    final cur = _ctr.volume.value;
+    if ((cur - _prevVolume).abs() > 0.005) {
+      _prevVolume = cur;
+    }
+  }
+
   void _resetTo100() {
+    _snapshotPrev();
     _applyVolume(1.0.clamp(0.0, _maxVol));
+  }
+
+  void _togglePrevVolume() {
+    final cur = _ctr.volume.value;
+    final target = _prevVolume.clamp(0.0, _maxVol);
+    if ((cur - target).abs() <= 0.005) return;
+    _prevVolume = cur;
+    _applyVolume(target, showIndicator: !_portal.isShowing);
   }
 
   void _onPointerSignal(PointerSignalEvent event) {
     if (event is! PointerScrollEvent) return;
     final dy = event.scrollDelta.dy;
     if (dy == 0) return;
+    // 同一波连续滚轮只记开头那一次，避免右键只在相邻 5% 之间来回跳
+    if (event.timeStamp - _lastScrollStamp > const Duration(milliseconds: 600)) {
+      _snapshotPrev();
+    }
+    _lastScrollStamp = event.timeStamp;
     final step = HardwareKeyboard.instance.isShiftPressed ? 0.01 : 0.05;
     final delta = dy < 0 ? step : -step;
     _applyVolume(_ctr.volume.value + delta, showIndicator: !_portal.isShowing);
@@ -140,8 +164,11 @@ class _VolumeControlButtonState extends State<VolumeControlButton> {
     final hasBoost = maxVol > 1.01;
     final unitRatio = hasBoost ? (1.0 / maxVol) : 1.0;
 
-    return CompositedTransformFollower(
-      link: _link,
+    return Positioned(
+      left: 0,
+      top: 0,
+      child: CompositedTransformFollower(
+        link: _link,
       showWhenUnlinked: false,
       targetAnchor: Alignment.topCenter,
       followerAnchor: Alignment.bottomCenter,
@@ -205,9 +232,12 @@ class _VolumeControlButtonState extends State<VolumeControlButton> {
                       const SizedBox(height: 8),
                       GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTapDown: (d) =>
-                            _updateFromLocalDy(d.localPosition.dy),
+                        onTapDown: (d) {
+                          _snapshotPrev();
+                          _updateFromLocalDy(d.localPosition.dy);
+                        },
                         onVerticalDragStart: (d) {
+                          _snapshotPrev();
                           setState(() => _dragging = true);
                           _updateFromLocalDy(d.localPosition.dy);
                         },
@@ -263,6 +293,7 @@ class _VolumeControlButtonState extends State<VolumeControlButton> {
           ),
         ),
       ),
+      ),
     );
   }
 
@@ -286,12 +317,12 @@ class _VolumeControlButtonState extends State<VolumeControlButton> {
           child: Listener(
             onPointerSignal: _onPointerSignal,
             child: Tooltip(
-              message: '静音 / 滚轮调音量 / 右键归位100%',
+              message: '静音 / 滚轮调音量 / 右键切换上次音量',
               waitDuration: const Duration(milliseconds: 600),
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: _toggleMute,
-                onSecondaryTap: _resetTo100,
+                onSecondaryTap: _togglePrevVolume,
                 onLongPress: () {
                   if (_portal.isShowing) {
                     _portal.hide();
