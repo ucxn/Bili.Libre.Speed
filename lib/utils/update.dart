@@ -28,16 +28,19 @@ abstract final class Update {
     final now = DateTime.now().subtract(const Duration(hours: 4));
     final today = now.year * 10000 + now.month * 100 + now.day;
     final stamp = cache.get(LocalCacheKey.launchDay, defaultValue: 0) as int;
-    if (today != stamp ~/ 1000) {
+    final last = stamp ~/ 1000;
+    if (today != last) {
       slot %= n;
       final year = stamp ~/ 10000000;
-      if (now.year != year && stamp != 0) {
+      if (now.year > year && stamp != 0) {
         cache.put(LocalCacheKey.launchYears, {
           ...?cache.get(LocalCacheKey.launchYears) as Map?,
           '$year': stamp % 1000,
         });
       }
-      final day = now.year == year ? stamp % 1000 + 1 : 1;
+      final day = now.year > year
+          ? 1
+          : stamp % 1000 + (today > last ? 1 : 0);
       cache.put(LocalCacheKey.launchDay, today * 1000 + day);
       DailyCheckin.onNewDay(day);
     }
