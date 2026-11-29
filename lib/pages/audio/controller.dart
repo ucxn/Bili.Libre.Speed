@@ -486,22 +486,15 @@ class AudioController extends GetxController
         subId: subId,
       );
       if (res case Success(:final response)) {
-        await _onPlay(response, autoplay: autoplay);
-        return true;
+        if (await _onPlay(response, autoplay: autoplay)) return true;
+        if (isUgc && await _tryPrivateFallback(autoplay)) return true;
+        return false;
       } else {
-        if (res is Error && res.code == -404) {
-          final intro = await VideoHttp.videoIntro(
-            bvid: IdUtils.av2bv(oid.toInt()),
-          );
-          if (intro case Success(:final response)
-              when response.isViewSelf == true) {
-            final item = viewDetailItem(response, subId);
-            playlist = [item];
-            index = 0;
-            _web = true;
-            _updateCurrItem(item);
-            return await _queryWebPlayUrl(autoplay);
-          }
+        if (isUgc &&
+            res is Error &&
+            res.code == -404 &&
+            await _tryPrivateFallback(autoplay)) {
+          return true;
         }
         res.toast();
         return false;
@@ -513,6 +506,21 @@ class AudioController extends GetxController
         await _reloadForNetworkPolicy();
       }
     }
+  }
+
+  Future<bool> _tryPrivateFallback(bool autoplay) async {
+    final intro = await VideoHttp.videoIntro(
+      bvid: IdUtils.av2bv(oid.toInt()),
+    );
+    if (intro case Success(:final response) when response.isViewSelf == true) {
+      final item = viewDetailItem(response, subId);
+      playlist = [item];
+      index = 0;
+      _web = true;
+      _updateCurrItem(item);
+      return await _queryWebPlayUrl(autoplay);
+    }
+    return false;
   }
 
   // 私密稿件不在 gRPC Listener 的数据里，带登录态的 web playurl 能取到 dash.audio
@@ -545,7 +553,7 @@ class AudioController extends GetxController
     return false;
   }
 
-  Future<void> _onPlay(PlayURLResp data, {bool autoplay = true}) async {
+  Future<bool> _onPlay(PlayURLResp data, {bool autoplay = true}) async {
     final PlayInfo? playInfo = data.playerInfo.values.firstOrNull;
     if (playInfo != null) {
       http_model.Volume? volume;
@@ -565,7 +573,7 @@ class AudioController extends GetxController
         final playDash = playInfo.playDash;
         final audios = playDash.audio;
         if (audios.isEmpty) {
-          return;
+          return false;
         }
         if (_start == null) position.value = 0;
         final audio = audios.findTargetMedia((e) => e.id, cacheAudioQa);
@@ -574,11 +582,12 @@ class AudioController extends GetxController
           volume: volume,
           autoplay: autoplay,
         );
+        return true;
       } else if (playInfo.hasPlayUrl()) {
         final playUrl = playInfo.playUrl;
         final durls = playUrl.durl;
         if (durls.isEmpty) {
-          return;
+          return false;
         }
         final durl = durls.first;
         if (_start == null) position.value = 0;
@@ -587,8 +596,10 @@ class AudioController extends GetxController
           volume: volume,
           autoplay: autoplay,
         );
+        return true;
       }
     }
+    return false;
   }
 
   Future<void> _onOpenMedia(
