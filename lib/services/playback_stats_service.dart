@@ -2352,6 +2352,11 @@ abstract final class PlaybackStatsService {
         _liveLogRecord(DateTime.now()),
         Accounts.heartbeat.mid,
       );
+    } else if (_visit case final visit?) {
+      WatchLogService.checkpoint(
+        visit,
+        Accounts.heartbeat.mid,
+      );
     }
     if (!_dirty) return;
     _stats!['updatedAtMs'] = DateTime.now().millisecondsSinceEpoch;
