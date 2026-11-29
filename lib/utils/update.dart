@@ -1,4 +1,4 @@
-import 'dart:ffi' show Abi;
+import 'dart:ffi';
 import 'dart:io' show Directory, File, Platform, Process, ProcessStartMode;
 import 'dart:isolate' show Isolate;
 
@@ -21,6 +21,7 @@ import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/storage_key.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:crypto/crypto.dart' show sha256;
+import 'package:ffi/ffi.dart' show StringUtf16Pointer, Utf16, Utf16Pointer, calloc;
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -49,6 +50,14 @@ abstract final class Update {
     '云南', '西藏', '陕西', '甘肃', '青海', '宁夏', '新疆',
   };
 
+  static final _nonMainlandUtc8Tz = RegExp(
+    r'\b(?:HKT|SGT|MYT|PHT|AWST|WITA|ULAT|IRKT|BNT)\b|'
+    r'hong\s*kong|macau|macao|taipei|taiwan|singapore|malaysia|kuala\s*lumpur|'
+    r'manila|philippines|perth|australia|makassar|ulaanbaatar|irkutsk|brunei|'
+    r'香港|澳门|澳門|台北|臺北|台湾|臺灣|新加坡|马来西亚|馬來西亞|吉隆坡|马尼拉|菲律宾|菲律賓|珀斯|澳大利亚|澳洲|乌兰巴托|烏蘭巴托|伊尔库茨克|文莱',
+    caseSensitive: false,
+  );
+
   static ({bool systemVpn, bool appVpn}) _readAndroidVpn() {
     if (!Platform.isAndroid) return (systemVpn: false, appVpn: false);
     final info = PiliAndroidHelper.networkInfo();
@@ -57,6 +66,125 @@ abstract final class Update {
     }
     final cur = ConnectivityUtils.current;
     return (systemVpn: cur?.systemVpn ?? false, appVpn: cur?.vpn ?? false);
+  }
+
+  static bool _hasWindowsSystemProxy() {
+    try {
+      final advapi32 = DynamicLibrary.open('advapi32.dll');
+      final regGetValueW = advapi32.lookupFunction<
+        Int32 Function(
+          IntPtr,
+          Pointer<Utf16>,
+          Pointer<Utf16>,
+          Uint32,
+          Pointer<Uint32>,
+          Pointer<Void>,
+          Pointer<Uint32>,
+        ),
+        int Function(
+          int,
+          Pointer<Utf16>,
+          Pointer<Utf16>,
+          int,
+          Pointer<Uint32>,
+          Pointer<Void>,
+          Pointer<Uint32>,
+        )
+      >('RegGetValueW');
+
+      // HKEY_CURRENT_USER = ((HKEY)(ULONG_PTR)((LONG)0x80000001))
+      const hkeyCurrentUser = -0x7fffffff;
+      const rrfRtRegSz = 0x00000002;
+      const rrfRtRegDword = 0x00000010;
+      final subKey =
+          r'Software\Microsoft\Windows\CurrentVersion\Internet Settings'
+              .toNativeUtf16();
+      final sizePtr = calloc<Uint32>();
+      try {
+        bool hasNonEmptyRegSz(String valueName) {
+          final namePtr = valueName.toNativeUtf16();
+          final buf = calloc<Uint16>(512);
+          try {
+            sizePtr.value = 1024;
+            final status = regGetValueW(
+              hkeyCurrentUser,
+              subKey,
+              namePtr,
+              rrfRtRegSz,
+              nullptr,
+              buf.cast(),
+              sizePtr,
+            );
+            return status == 0 && buf.cast<Utf16>().toDartString().trim().isNotEmpty;
+          } finally {
+            calloc.free(buf);
+            calloc.free(namePtr);
+          }
+        }
+
+        final enableName = 'ProxyEnable'.toNativeUtf16();
+        final enableVal = calloc<Uint32>();
+        var proxyEnabled = false;
+        try {
+          sizePtr.value = 4;
+          final status = regGetValueW(
+            hkeyCurrentUser,
+            subKey,
+            enableName,
+            rrfRtRegDword,
+            nullptr,
+            enableVal.cast(),
+            sizePtr,
+          );
+          proxyEnabled = status == 0 && enableVal.value != 0;
+        } finally {
+          calloc.free(enableVal);
+          calloc.free(enableName);
+        }
+
+        if (proxyEnabled && hasNonEmptyRegSz('ProxyServer')) return true;
+        return hasNonEmptyRegSz('AutoConfigURL');
+      } finally {
+        calloc.free(sizePtr);
+        calloc.free(subKey);
+      }
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 仅用于桌面端决策是否把更新交给走系统代理的浏览器；软件自身不走该代理、也不修改任何设置。
+  static Future<bool> _hasDesktopSystemProxy() async {
+    if (Platform.isWindows) {
+      return _hasWindowsSystemProxy();
+    }
+    if (Platform.isMacOS) {
+      try {
+        final res = await Process.run(
+          'scutil',
+          const ['--proxy'],
+        ).timeout(const Duration(seconds: 2));
+        if (res.exitCode == 0) {
+          final out = res.stdout.toString();
+          return RegExp(
+            r'(?:HTTP|HTTPS|SOCKS|ProxyAutoConfig)Enable\s*:\s*1',
+          ).hasMatch(out);
+        }
+      } catch (_) {}
+      return false;
+    }
+    if (Platform.isLinux) {
+      const keys = [
+        'https_proxy',
+        'HTTPS_PROXY',
+        'http_proxy',
+        'HTTP_PROXY',
+        'all_proxy',
+        'ALL_PROXY',
+      ];
+      return keys.any((k) => (Platform.environment[k]?.trim().isNotEmpty) ?? false);
+    }
+    return false;
   }
 
   /// 仅在更新弹窗准备弹出时调用一次：优先读已登录主账号主页的 IP 属地判断是否中国大陆，
@@ -73,7 +201,7 @@ abstract final class Update {
             if (tag.type == 'location' && tag.title != null) {
               final loc =
                   tag.title!.replaceFirst(RegExp(r'^IP属地[：:]\s*'), '').trim();
-              if (loc.isNotEmpty) {
+              if (loc.isNotEmpty && loc != '未知') {
                 return _mainlandProvinces.any(loc.startsWith);
               }
             }
@@ -81,7 +209,9 @@ abstract final class Update {
         }
       }
     } catch (_) {}
-    return DateTime.now().timeZoneOffset == const Duration(hours: 8);
+    final now = DateTime.now();
+    if (now.timeZoneOffset != const Duration(hours: 8)) return false;
+    return !_nonMainlandUtc8Tz.hasMatch(now.timeZoneName);
   }
 
   static void onLaunch() {
@@ -169,9 +299,11 @@ abstract final class Update {
       } else {
         final isMainland = await _isMainlandChina();
         final initialVpn = _readAndroidVpn();
-        // 系统开着 VPN 但本软件被分应用绕过时，默认交给走梯子的浏览器直连 GitHub
-        var inAppUpdate =
-            !(Platform.isAndroid && initialVpn.systemVpn && !initialVpn.appVpn);
+        final hasDesktopProxy = await _hasDesktopSystemProxy();
+        // 系统开着 VPN/代理但本软件自身不走代理时，默认取消勾选，交给走代理的浏览器直连 GitHub
+        var inAppUpdate = Platform.isAndroid
+            ? !(initialVpn.systemVpn && !initialVpn.appVpn)
+            : !hasDesktopProxy;
         String pickMirror(bool inApp) {
           if (!inApp) return '';
           final vpn = _readAndroidVpn();
