@@ -58,11 +58,17 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
       builder: (context) => SelectDialog<int>(
         title: '被窝模式',
         value: Pref.bedMode,
-        values: const [(0, '关'), (1, '按时段'), (2, '跟随系统深色')],
+        values: const [
+          (0, '关'),
+          (1, '正向·按时段（锁）'),
+          (2, '正向·跟随系统深色（深色强锁）'),
+          (3, '反向·按时段（解）'),
+          (4, '反向·跟随系统深色（浅色强解）'),
+        ],
       ),
     );
     if (mode == null || !mounted) return;
-    if (mode == 1) {
+    if (mode == 1 || mode == 3) {
       final start = await showTimePicker(
         context: context,
         helpText: '开始',
@@ -1054,7 +1060,7 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
         '三个父子周期由上到下依次是：APP 普通页面、视频非全屏、视频全屏，共用同一套选项：'
         '进入时的方向、从下级返回时的方向、运行期间的旋转方式。'
         '系统无法原生实现的组合也按您的选择执行，不会被自动改写。'
-        '架构设定：哥哥科技，底层&数学：Chat模式GPT6，文案定版：Opus姐姐。',
+        '架构设定：哥哥科技，底层&数学：Chat模式GPT6，文案定版：Opus姐姐，安卓底层理解&知识：Gemini氩喵。',
       ),
     ),
     _selectTile(
@@ -1421,8 +1427,11 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
                 title: '被窝模式',
                 subtitle: switch (Pref.bedMode) {
                   1 =>
-                    '${_hhmm(Pref.bedStart)} 到 ${_hhmm(Pref.bedEnd)} 把系统旋转锁当作开着，重力感应不转屏',
-                  2 => '系统深色时把系统旋转锁当作开着，重力感应不转屏',
+                    '${_hhmm(Pref.bedStart)} 到 ${_hhmm(Pref.bedEnd)} 强行锁屏不自动转（正向）',
+                  2 => '系统深色时强行锁屏不自动转（正向）',
+                  3 =>
+                    '${_hhmm(Pref.bedEnd)} 到 ${_hhmm(Pref.bedStart)} 强行无视旋转锁自由转，其余时段跟系统（反向）',
+                  4 => '系统浅色时强行无视旋转锁自由转，深色跟系统（反向）',
                   _ => '关',
                 },
                 onTap: _selectBedMode,

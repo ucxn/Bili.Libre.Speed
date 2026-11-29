@@ -926,8 +926,14 @@ abstract final class OrientationPolicy {
     required int allowedMask,
     required bool filterEnabled,
   }) async {
+    if (OrientationPlatform.virtualLock) {
+      await lockedMode();
+      return;
+    }
+    final effectiveIgnore =
+        ignoreSystemLock || OrientationPlatform.virtualUnlock;
     if (!filterEnabled) {
-      if (ignoreSystemLock) {
+      if (effectiveIgnore) {
         await fullSensorMode();
       } else {
         await followSystemMode();
@@ -936,7 +942,7 @@ abstract final class OrientationPolicy {
     }
     await applyAutoOrientationMask(
       allowedMask,
-      ignoreSystemLock: ignoreSystemLock,
+      ignoreSystemLock: effectiveIgnore,
     );
   }
 }
@@ -969,23 +975,29 @@ final class _BedMode with WidgetsBindingObserver {
     final t = now.hour * 60 + now.minute;
     final start = Pref.bedStart;
     final end = Pref.bedEnd;
-    final active = switch (_mode) {
-      1 => start <= end ? t >= start && t < end : t >= start || t < end,
-      2 =>
+    final inBed = switch (_mode) {
+      1 || 3 => start <= end ? t >= start && t < end : t >= start || t < end,
+      2 || 4 =>
         WidgetsBinding.instance.platformDispatcher.platformBrightness ==
             Brightness.dark,
       _ => false,
     };
-    if (_mode == 1) {
-      var minutes = (active ? end : start) - t;
+    if (_mode == 1 || _mode == 3) {
+      var minutes = (inBed ? end : start) - t;
       if (minutes < 1) minutes += 1440;
       _timer = Timer(
         Duration(seconds: minutes * 60 - now.second + 1),
         _refresh,
       );
     }
-    if (active == OrientationPlatform.virtualLock) return false;
-    OrientationPlatform.virtualLock = active;
+    final nextLock = (_mode == 1 || _mode == 2) && inBed;
+    final nextUnlock = (_mode == 3 || _mode == 4) && !inBed;
+    if (nextLock == OrientationPlatform.virtualLock &&
+        nextUnlock == OrientationPlatform.virtualUnlock) {
+      return false;
+    }
+    OrientationPlatform.virtualLock = nextLock;
+    OrientationPlatform.virtualUnlock = nextUnlock;
     return true;
   }
 
@@ -996,12 +1008,12 @@ final class _BedMode with WidgetsBindingObserver {
 
   @override
   void didChangePlatformBrightness() {
-    if (_mode == 2) _refresh();
+    if (_mode == 2 || _mode == 4) _refresh();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (_mode != 1) return;
+    if (_mode != 1 && _mode != 3) return;
     if (state == AppLifecycleState.resumed) {
       _refresh();
     } else if (state == AppLifecycleState.paused) {
