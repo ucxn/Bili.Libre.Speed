@@ -291,8 +291,10 @@ abstract final class Update {
         }
         GStorage.localCache.delete(LocalCacheKey.updateIgnore);
       }
+      final releaseTime =
+          (data['published_at'] ?? data['created_at']).toString();
       if (BuildConfig.buildTime * 1000 >=
-          DateTime.parse(data['created_at']).millisecondsSinceEpoch) {
+          DateTime.parse(releaseTime).millisecondsSinceEpoch) {
         if (!isAuto) {
           SmartDialog.showToast('已是最新版本');
         }
