@@ -1146,6 +1146,11 @@ abstract final class Pref {
   static bool get enableScrollVolume =>
       _setting.get(SettingBoxKey.enableScrollVolume, defaultValue: true);
 
+  static bool get showBottomVolume => _setting.get(
+    SettingBoxKey.showBottomVolume,
+    defaultValue: PlatformUtils.isDesktop,
+  );
+
   // 四个象限都是进度，分界线在一半
   static int get slideHorizontal =>
       _setting.get(SettingBoxKey.slideHorizontal, defaultValue: 0x155);

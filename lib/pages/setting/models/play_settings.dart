@@ -118,6 +118,13 @@ List<SettingsModel> get playSettings => [
     setKey: SettingBoxKey.enableScrollVolume,
     defaultVal: true,
   ),
+  SwitchModel(
+    title: '底部栏音量按钮',
+    subtitle: '在视频播放器底部显示悬浮音量胶囊，支持点击静音、滚轮微调与悬停调节',
+    leading: const Icon(Icons.volume_up_outlined),
+    setKey: SettingBoxKey.showBottomVolume,
+    defaultVal: PlatformUtils.isDesktop,
+  ),
   if (Platform.isAndroid)
     const SwitchModel(
       title: '调节系统亮度',

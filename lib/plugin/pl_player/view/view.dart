@@ -48,6 +48,7 @@ import 'package:PiliBro/plugin/pl_player/utils/speed_drag.dart';
 import 'package:PiliBro/plugin/pl_player/widgets/app_bar_ani.dart';
 import 'package:PiliBro/plugin/pl_player/widgets/backward_seek.dart';
 import 'package:PiliBro/plugin/pl_player/widgets/bottom_control.dart';
+import 'package:PiliBro/plugin/pl_player/widgets/volume_control_button.dart';
 import 'package:PiliBro/plugin/pl_player/widgets/common_btn.dart';
 import 'package:PiliBro/plugin/pl_player/widgets/forward_seek.dart';
 import 'package:PiliBro/plugin/pl_player/widgets/mpv_convert_webp.dart';
@@ -1125,6 +1126,12 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         },
       ),
 
+      /// 音量
+      BottomControlType.volume => VolumeControlButton(
+        controller: plPlayerController,
+        width: widgetWidth,
+      ),
+
       /// 全屏
       BottomControlType.fullscreen => ComBtn(
         width: widgetWidth,
@@ -1166,6 +1173,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       .subtitle,
       .speed,
       if (isNotFileSource && flag) .qa,
+      if (plPlayerController.showBottomVolume) .volume,
       if (!plPlayerController.isDesktopPip) .fullscreen,
     ];
     return PlayerBar(

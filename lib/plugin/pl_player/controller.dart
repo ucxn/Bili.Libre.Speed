@@ -526,6 +526,7 @@ class PlPlayerController
   late final slideVertical = Pref.slideVertical;
   late final slideHorizontal = Pref.slideHorizontal;
   late final enableScrollVolume = Pref.enableScrollVolume;
+  late final showBottomVolume = Pref.showBottomVolume;
   late final enableDragSubtitle = Pref.enableDragSubtitle;
   late final fastForBackwardInSeconds = Pref.fastForBackwardDuration;
   late final fastForBackwardDuration = Duration(
