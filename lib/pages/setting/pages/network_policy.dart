@@ -317,7 +317,7 @@ class _NetworkPolicyPageState extends State<NetworkPolicyPage> {
       if (value.networkType case final type?) '蜂窝网络类型代码：$type',
       if (value.cellularDbm case final dbm?) 'cellularDbm=$dbm',
       ...value.cellularDetails,
-      '按流量计费：${value.metered ? "是" : "否"}，互联网能力：${value.internet == null ? "未知" : value.internet! ? "有" : "无"}、系统验证：${value.validated == null ? "未知" : value.validated! ? "已验证" : "未验证"}；门户认证：${value.captivePortal == null ? "未知" : value.captivePortal! ? "是" : "否"}，拥塞：${value.congested == null ? "未知" : value.congested! ? "是" : "否"}、带宽受限：${value.bandwidthConstrained == null ? "未知" : value.bandwidthConstrained! ? "是" : "否"}，VPN：${value.vpn == null ? "未知" : value.vpn! ? "是" : "否"}，漫游：${value.roaming == null ? "未知" : value.roaming! ? "是" : "否"}，弱网络提示：${value.weakHint ? "有" : "无"}。',
+      '按流量计费：${value.metered ? "是" : "否"}，互联网能力：${value.internet == null ? "未知" : value.internet! ? "有" : "无"}、系统验证：${value.validated == null ? "未知" : value.validated! ? "已验证" : "未验证"}；门户认证：${value.captivePortal == null ? "未知" : value.captivePortal! ? "是" : "否"}，拥塞：${value.congested == null ? "未知" : value.congested! ? "是" : "否"}、带宽受限：${value.bandwidthConstrained == null ? "未知" : value.bandwidthConstrained! ? "是" : "否"}，VPN：${value.systemVpn == null ? "未知" : value.systemVpn! ? "是" : "否"}，走 VPN：${value.vpn == null ? "未知" : value.vpn! ? "是" : "否"}，漫游：${value.roaming == null ? "未知" : value.roaming! ? "是" : "否"}，弱网络提示：${value.weakHint ? "有" : "无"}。',
     ];
     return details.join('\n');
   }

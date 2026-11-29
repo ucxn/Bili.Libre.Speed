@@ -158,8 +158,22 @@ public final class AndroidHelper {
         if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
             flags |= 32;
         }
-        if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+        boolean appVpn = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
+        if (appVpn) {
             flags |= 64;
+        }
+        boolean systemVpn = appVpn;
+        if (!systemVpn) {
+            for (Network network : connectivityManager.getAllNetworks()) {
+                NetworkCapabilities nc = connectivityManager.getNetworkCapabilities(network);
+                if (nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                    systemVpn = true;
+                    break;
+                }
+            }
+        }
+        if (systemVpn) {
+            flags |= 256;
         }
         if (!capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING)) {
             flags |= 128;
