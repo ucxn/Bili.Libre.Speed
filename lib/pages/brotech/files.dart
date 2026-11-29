@@ -1,3 +1,4 @@
+import 'dart:convert' show jsonEncode;
 import 'dart:io' show Platform;
 import 'dart:isolate' show Isolate;
 
@@ -214,30 +215,32 @@ String _unescapeHtml(String s) => s
     .replaceAll('&#39;', "'")
     .replaceAll('&amp;', '&');
 
-// Markdown 渲染 + 内嵌代码块语法高亮，在后台 Isolate 一次完成
-String _renderMarkdownHtml(String text, bool isDark) {
-  final html = md.markdownToHtml(text, extensionSet: md.ExtensionSet.gitHubWeb);
+// 在后台 Isolate 仅高亮 Markdown 里的围栏代码块，返回各代码块内部 HTML
+List<String> _highlightMdCodeBlocks(String html, bool isDark) {
   final theme = isDark ? githubDarkTheme : githubTheme;
-  return html.replaceAllMapped(_mdCodeBlockRe, (m) {
-    final rawLang = m.group(1)?.toLowerCase();
-    final code = _unescapeHtml(m.group(2)!);
-    final lang = rawLang == null
-        ? null
-        : (builtinAllLanguages.containsKey(rawLang)
-              ? rawLang
-              : _langForFile('a.$rawLang'));
-    final renderer = _HtmlHighlightRenderer(theme);
-    if (lang != null) {
-      final mode = builtinAllLanguages[lang];
-      if (mode != null) {
-        final hl = Highlight()..registerLanguage(lang, mode);
-        hl.highlight(code: code, language: lang).render(renderer);
-        return '<pre><code>${renderer.html}</code></pre>';
-      }
-    }
-    _highlightOnce(code, '').render(renderer);
-    return '<pre><code>${renderer.html}</code></pre>';
-  });
+  return [
+    for (final m in _mdCodeBlockRe.allMatches(html))
+      () {
+        final rawLang = m.group(1)?.toLowerCase();
+        final code = _unescapeHtml(m.group(2)!);
+        final lang = rawLang == null
+            ? null
+            : (builtinAllLanguages.containsKey(rawLang)
+                  ? rawLang
+                  : _langForFile('a.$rawLang'));
+        final renderer = _HtmlHighlightRenderer(theme);
+        if (lang != null) {
+          final mode = builtinAllLanguages[lang];
+          if (mode != null) {
+            final hl = Highlight()..registerLanguage(lang, mode);
+            hl.highlight(code: code, language: lang).render(renderer);
+            return renderer.html;
+          }
+        }
+        _highlightOnce(code, '').render(renderer);
+        return renderer.html;
+      }(),
+  ];
 }
 
 String _cssHex(Color c) =>
@@ -352,22 +355,48 @@ class _BroTechDocPageState extends State<BroTechDocPage> {
   late final Future<HighlightResult> _highlighted = _text.then(
     (text) => _highlightOnce(text, _lower),
   );
-  bool? _cachedDark;
-  Future<String>? _renderedHtmlFuture;
-  Future<String> _renderedWebHtml(bool isDark) {
-    if (_renderedHtmlFuture != null && _cachedDark == isDark) {
-      return _renderedHtmlFuture!;
-    }
-    _cachedDark = isDark;
+  InAppWebViewController? _webCtr;
+  bool _webLoaded = false;
+  bool? _hlDark;
+  String? _hlJs;
+  bool _hlApplied = false;
+  int _hlEpoch = 0;
+
+  void _applyHighlight() {
+    if (!mounted || !_webLoaded || _hlApplied) return;
+    final ctr = _webCtr;
+    final js = _hlJs;
+    if (ctr == null || js == null) return;
+    _hlApplied = true;
+    ctr.evaluateJavascript(source: js);
+  }
+
+  void _scheduleHighlight(String source, bool isDark) {
+    if (_hlDark == isDark) return;
+    _hlDark = isDark;
+    _hlJs = null;
+    _hlApplied = false;
+    final epoch = ++_hlEpoch;
     final isMd = _isMd;
+    if (isMd && !source.contains('<pre><code')) return;
     final lower = _lower;
-    return _renderedHtmlFuture = _text.then(
-      (text) => Isolate.run(
-        () => isMd
-            ? _renderMarkdownHtml(text, isDark)
-            : _highlightToHtml(text, lower, isDark),
-      ),
-    );
+    final Future<String> job = isMd
+        ? Isolate.run(() => _highlightMdCodeBlocks(source, isDark)).then(
+            (blocks) =>
+                '(()=>{const a=${jsonEncode(blocks)},'
+                'b=document.querySelectorAll("pre>code");'
+                'for(let i=0;i<a.length;i++)if(b[i])b[i].innerHTML=a[i];})()',
+          )
+        : Isolate.run(() => _highlightToHtml(source, lower, isDark)).then(
+            (html) =>
+                '(()=>{const e=document.getElementById("c");'
+                'if(e)e.innerHTML=${jsonEncode(html)};})()',
+          );
+    job.then((js) {
+      if (!mounted || epoch != _hlEpoch) return;
+      _hlJs = js;
+      _applyHighlight();
+    });
   }
   late final Future<dom.Document> _doc = _text.then((text) {
     final doc = html_parser.parse(
@@ -469,12 +498,7 @@ class _BroTechDocPageState extends State<BroTechDocPage> {
                 ),
               )
             : _web
-            ? _when(
-                _renderedWebHtml(
-                  ColorScheme.of(context).brightness == Brightness.dark,
-                ),
-                (html) => _webView(renderedHtml: html),
-              )
+            ? _when(_text, (text) => _webView(text: text))
             : _isMd
             ? _when(_doc, _html)
             : _when(_highlighted, _plainText),
@@ -502,15 +526,19 @@ class _BroTechDocPageState extends State<BroTechDocPage> {
     );
   }
 
-  Widget _webView({required String renderedHtml}) {
+  Widget _webView({required String text}) {
     final c = ColorScheme.of(context);
     final isDark = c.brightness == Brightness.dark;
     final size = MediaQuery.textScalerOf(context).scale(_isMd ? 17 : 15);
     final line = _css(c.outlineVariant);
     final code = _css(c.surfaceContainerHighest);
-    final content = _isMd
-        ? '$renderedHtml$_alertScript'
-        : '<pre class="t">$renderedHtml</pre>';
+    final mdHtml = _isMd
+        ? md.markdownToHtml(text, extensionSet: md.ExtensionSet.gitHubWeb)
+        : null;
+    _scheduleHighlight(mdHtml ?? text, isDark);
+    final content = mdHtml != null
+        ? '$mdHtml$_alertScript'
+        : '<pre class="t" id="c">${_HtmlHighlightRenderer._esc(text)}</pre>';
     final h1Col = isDark ? '#60a5fa' : '#1d4ed8';
     final h2Col = isDark ? '#34d399' : '#0f766e';
     final h3Col = isDark ? '#a78bfa' : '#4f46e5';
@@ -561,6 +589,15 @@ class _BroTechDocPageState extends State<BroTechDocPage> {
             '</style></head><body>'
             '$content$_zoom</body></html>',
       ),
+      onWebViewCreated: (controller) {
+        _webCtr = controller;
+        _webLoaded = false;
+        _hlApplied = false;
+      },
+      onLoadStop: (_, _) {
+        _webLoaded = true;
+        _applyHighlight();
+      },
       shouldOverrideUrlLoading: (controller, action) async {
         // The page itself (about:blank / data: where no base URL is
         // honoured) and its own anchors stay; links leave it.
