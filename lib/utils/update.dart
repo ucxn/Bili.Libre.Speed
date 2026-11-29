@@ -40,6 +40,8 @@ abstract final class Update {
   static const List<({String label, String prefix})> _mirrors = [
     (label: 'GHFast 加速', prefix: 'https://ghfast.top/'),
     (label: 'GH-Proxy 加速', prefix: 'https://gh-proxy.com/'),
+    (label: 'HiWiki 加速', prefix: 'https://gh.idayer.com/'),
+    (label: 'GHProxy.net 加速', prefix: 'https://ghproxy.net/'),
     (label: '直连 GitHub', prefix: ''),
   ];
 
@@ -302,17 +304,17 @@ abstract final class Update {
         final isMainland = await _isMainlandChina();
         final initialVpn = _readAndroidVpn();
         final hasDesktopProxy = await _hasDesktopSystemProxy();
-        // 系统开着 VPN/代理但本软件自身不走代理时，默认取消勾选，交给走代理的浏览器直连 GitHub
-        var inAppUpdate = Platform.isAndroid
-            ? !(initialVpn.systemVpn && !initialVpn.appVpn)
-            : !hasDesktopProxy;
-        String pickMirror(bool inApp) {
-          if (!inApp) return '';
+        // 系统开着 VPN/代理但本软件自身不走代理时，默认勾选「浏览器更新」直连 GitHub
+        var browserUpdate = Platform.isAndroid
+            ? (initialVpn.systemVpn && !initialVpn.appVpn)
+            : hasDesktopProxy;
+        String pickMirror(bool viaBrowser) {
+          if (viaBrowser) return '';
           final vpn = _readAndroidVpn();
           if (Platform.isAndroid && vpn.appVpn) return '';
           return isMainland ? _mirrors.first.prefix : '';
         }
-        var mirrorPrefix = pickMirror(inAppUpdate);
+        var mirrorPrefix = pickMirror(browserUpdate);
 
         SmartDialog.show(
           useSystem: true,
@@ -327,7 +329,7 @@ abstract final class Update {
                     data,
                     ext: ext,
                     mirrorPrefix: mirrorPrefix,
-                    inApp: inAppUpdate,
+                    inApp: !browserUpdate,
                   ),
                   child: Text(text),
                 );
@@ -398,8 +400,8 @@ abstract final class Update {
                             InkWell(
                               borderRadius: BorderRadius.circular(4),
                               onTap: () => setDialogState(() {
-                                inAppUpdate = !inAppUpdate;
-                                mirrorPrefix = pickMirror(inAppUpdate);
+                                browserUpdate = !browserUpdate;
+                                mirrorPrefix = pickMirror(browserUpdate);
                               }),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -408,10 +410,10 @@ abstract final class Update {
                                     width: 24,
                                     height: 24,
                                     child: Checkbox(
-                                      value: inAppUpdate,
+                                      value: browserUpdate,
                                       onChanged: (v) => setDialogState(() {
-                                        inAppUpdate = v ?? false;
-                                        mirrorPrefix = pickMirror(inAppUpdate);
+                                        browserUpdate = v ?? false;
+                                        mirrorPrefix = pickMirror(browserUpdate);
                                       }),
                                       materialTapTargetSize:
                                           MaterialTapTargetSize.shrinkWrap,
@@ -419,7 +421,7 @@ abstract final class Update {
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
-                                    '应用内更新',
+                                    '浏览器更新',
                                     style: TextStyle(
                                       fontSize: 13,
                                       color: colorScheme.onSurface,
