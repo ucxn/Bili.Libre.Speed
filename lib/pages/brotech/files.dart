@@ -1,5 +1,5 @@
-import 'dart:convert' show jsonEncode;
 import 'dart:io' show Platform;
+import 'dart:isolate' show Isolate;
 
 import 'package:PiliBro/main.dart' show webViewEnvironment;
 import 'package:PiliBro/utils/page_utils.dart';
@@ -133,15 +133,6 @@ p.innerHTML=p.innerHTML.slice(m[0].length);if(!p.innerHTML.trim())p.remove();
 const h=document.createElement('p');h.className='markdown-alert-title';
 h.textContent=t[0].toUpperCase()+t.slice(1);q.prepend(h)}</script>''';
 
-final Future<String> _marked = rootBundle.loadString(
-  'assets/web/marked.umd.js',
-);
-
-final Highlight _highlight = Highlight()
-  ..registerLanguages(builtinAllLanguages);
-
-// 不按扩展名判断，直接根据正文内容在这些常见语言里自动匹配高亮；
-// 限定常用子集可避免在手机端对大文件跑全量 190 种语言词法分析而卡顿。
 const _highlightLangs = [
   'javascript',
   'go',
@@ -153,6 +144,101 @@ const _highlightLangs = [
   'dart',
   'python',
 ];
+
+String? _langForFile(String lower) {
+  final dot = lower.lastIndexOf('.');
+  if (dot < 0) return null;
+  return switch (lower.substring(dot + 1)) {
+    'js' || 'mjs' || 'cjs' => 'javascript',
+    'go' => 'go',
+    'sh' || 'bash' || 'zsh' => 'bash',
+    'yml' || 'yaml' => 'yaml',
+    'json' => 'json',
+    'xml' || 'html' || 'htm' || 'svg' => 'xml',
+    'css' => 'css',
+    'dart' => 'dart',
+    'py' => 'python',
+    _ => null,
+  };
+}
+
+// 优先按扩展名直接单语言高亮；无扩展名或未命中时，只取前 64 KiB 样本猜出语言再全文高亮 1 遍，
+// 避免对 200 KiB 大文件跑 9 遍全量词法分析。
+HighlightResult _highlightOnce(String text, String lower) {
+  final extLang = _langForFile(lower);
+  if (extLang != null) {
+    final mode = builtinAllLanguages[extLang];
+    if (mode != null) {
+      final hl = Highlight()..registerLanguage(extLang, mode);
+      return hl.highlight(code: text, language: extLang);
+    }
+  }
+  final hl = Highlight();
+  for (final k in _highlightLangs) {
+    final mode = builtinAllLanguages[k];
+    if (mode != null) hl.registerLanguage(k, mode);
+  }
+  if (text.length < 65537) {
+    return hl.highlightAuto(text, _highlightLangs);
+  }
+  final detected = hl
+      .highlightAuto(text.substring(0, 65536), _highlightLangs)
+      .language;
+  if (detected != null) {
+    return hl.highlight(code: text, language: detected);
+  }
+  final plain = builtinAllLanguages['plaintext'];
+  if (plain != null) {
+    hl.registerLanguage('plaintext', plain);
+    return hl.highlight(code: text, language: 'plaintext');
+  }
+  return hl.highlightAuto(text, _highlightLangs);
+}
+
+String _highlightToHtml(String text, String lower, bool isDark) {
+  final renderer = _HtmlHighlightRenderer(
+    isDark ? githubDarkTheme : githubTheme,
+  );
+  _highlightOnce(text, lower).render(renderer);
+  return renderer.html;
+}
+
+final _mdCodeBlockRe = RegExp(
+  r'<pre><code(?: class="language-([^"]+)")?>([\s\S]*?)</code></pre>',
+);
+
+String _unescapeHtml(String s) => s
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&quot;', '"')
+    .replaceAll('&#39;', "'")
+    .replaceAll('&amp;', '&');
+
+// Markdown 渲染 + 内嵌代码块语法高亮，在后台 Isolate 一次完成
+String _renderMarkdownHtml(String text, bool isDark) {
+  final html = md.markdownToHtml(text, extensionSet: md.ExtensionSet.gitHubWeb);
+  final theme = isDark ? githubDarkTheme : githubTheme;
+  return html.replaceAllMapped(_mdCodeBlockRe, (m) {
+    final rawLang = m.group(1)?.toLowerCase();
+    final code = _unescapeHtml(m.group(2)!);
+    final lang = rawLang == null
+        ? null
+        : (builtinAllLanguages.containsKey(rawLang)
+              ? rawLang
+              : _langForFile('a.$rawLang'));
+    final renderer = _HtmlHighlightRenderer(theme);
+    if (lang != null) {
+      final mode = builtinAllLanguages[lang];
+      if (mode != null) {
+        final hl = Highlight()..registerLanguage(lang, mode);
+        hl.highlight(code: code, language: lang).render(renderer);
+        return '<pre><code>${renderer.html}</code></pre>';
+      }
+    }
+    _highlightOnce(code, '').render(renderer);
+    return '<pre><code>${renderer.html}</code></pre>';
+  });
+}
 
 String _cssHex(Color c) =>
     '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
@@ -263,10 +349,26 @@ class _BroTechDocPageState extends State<BroTechDocPage> {
   late final String _self = _raw + _name;
 
   late final Future<String> _text = rootBundle.loadString(widget.asset);
-  late final Future<List<String>> _page = Future.wait([_text, _marked]);
   late final Future<HighlightResult> _highlighted = _text.then(
-    (text) => _highlight.highlightAuto(text, _highlightLangs),
+    (text) => _highlightOnce(text, _lower),
   );
+  bool? _cachedDark;
+  Future<String>? _renderedHtmlFuture;
+  Future<String> _renderedWebHtml(bool isDark) {
+    if (_renderedHtmlFuture != null && _cachedDark == isDark) {
+      return _renderedHtmlFuture!;
+    }
+    _cachedDark = isDark;
+    final isMd = _isMd;
+    final lower = _lower;
+    return _renderedHtmlFuture = _text.then(
+      (text) => Isolate.run(
+        () => isMd
+            ? _renderMarkdownHtml(text, isDark)
+            : _highlightToHtml(text, lower, isDark),
+      ),
+    );
+  }
   late final Future<dom.Document> _doc = _text.then((text) {
     final doc = html_parser.parse(
       md.markdownToHtml(text, extensionSet: md.ExtensionSet.gitHubWeb),
@@ -367,9 +469,12 @@ class _BroTechDocPageState extends State<BroTechDocPage> {
                 ),
               )
             : _web
-            ? (_isMd
-                  ? _when(_page, (v) => _webView(text: v[0], marked: v[1]))
-                  : _when(_highlighted, (r) => _webView(highlighted: r)))
+            ? _when(
+                _renderedWebHtml(
+                  ColorScheme.of(context).brightness == Brightness.dark,
+                ),
+                (html) => _webView(renderedHtml: html),
+              )
             : _isMd
             ? _when(_doc, _html)
             : _when(_highlighted, _plainText),
@@ -397,30 +502,23 @@ class _BroTechDocPageState extends State<BroTechDocPage> {
     );
   }
 
-  Widget _webView({
-    String? text,
-    String? marked,
-    HighlightResult? highlighted,
-  }) {
+  Widget _webView({required String renderedHtml}) {
     final c = ColorScheme.of(context);
+    final isDark = c.brightness == Brightness.dark;
     final size = MediaQuery.textScalerOf(context).scale(_isMd ? 17 : 15);
     final line = _css(c.outlineVariant);
     final code = _css(c.surfaceContainerHighest);
-    final String content;
-    if (_isMd) {
-      // '<' escaped so no tag inside the text can end the script.
-      final json = jsonEncode(text!).replaceAll('<', r'\u003c');
-      content =
-          '<script>$marked</script>'
-          '<script>document.write(marked.parse($json))</script>'
-          '$_alertScript';
-    } else {
-      final renderer = _HtmlHighlightRenderer(
-        c.brightness == Brightness.dark ? githubDarkTheme : githubTheme,
-      );
-      highlighted!.render(renderer);
-      content = '<pre class="t">${renderer.html}</pre>';
-    }
+    final content = _isMd
+        ? '$renderedHtml$_alertScript'
+        : '<pre class="t">$renderedHtml</pre>';
+    final h1Col = isDark ? '#60a5fa' : '#1d4ed8';
+    final h2Col = isDark ? '#34d399' : '#0f766e';
+    final h3Col = isDark ? '#a78bfa' : '#4f46e5';
+    final boldCol = isDark ? '#fbbf24' : '#b45309';
+    final inlineCodeCol = isDark ? '#f472b6' : '#be185d';
+    final quoteBar = isDark ? '#a78bfa' : '#7c3aed';
+    final quoteBg = isDark ? 'rgba(167,139,250,.08)' : 'rgba(124,58,237,.05)';
+    final thBg = isDark ? 'rgba(96,165,250,.12)' : 'rgba(29,78,216,.06)';
     return InAppWebView(
       webViewEnvironment: webViewEnvironment,
       initialSettings: InAppWebViewSettings(
@@ -439,17 +537,22 @@ class _BroTechDocPageState extends State<BroTechDocPage> {
             'color:${_css(c.onSurface)};overflow-wrap:break-word}'
             'a{color:${_css(c.primary)};text-decoration:none}'
             'img{max-width:100%}'
-            'h1,h2{padding-bottom:.3em;border-bottom:1px solid $line}'
+            'h1{color:$h1Col;padding-bottom:.3em;border-bottom:1px solid $line}'
+            'h2{color:$h2Col;padding-bottom:.3em;border-bottom:1px solid $line}'
+            'h3,h4{color:$h3Col}'
+            'strong{color:$boldCol}'
             'code,pre{font-family:ui-monospace,monospace;background:$code;border-radius:6px}'
-            'code{padding:.15em .35em;font-size:90%}'
+            'code{padding:.15em .35em;font-size:90%;color:$inlineCodeCol}'
             'pre{padding:12px;overflow:auto;font-size:90%}'
-            'pre code{padding:0;background:none;font-size:inherit}'
+            'pre code{padding:0;background:none;font-size:inherit;color:inherit}'
             'pre.t{margin:0;padding:0;background:none;white-space:pre-wrap;'
             'font-size:inherit;line-height:1.5}'
             'table{display:block;overflow:auto;border-collapse:collapse}'
+            'th{background:$thBg;color:$h1Col}'
             'th,td{padding:6px 12px;border:1px solid $line}'
-            'blockquote{margin:0;padding:0 1em;color:${_css(c.onSurfaceVariant)};'
-            'border-left:4px solid $line}'
+            'blockquote{margin:.6em 0;padding:.4em 1em;border-radius:0 6px 6px 0;'
+            'background:$quoteBg;color:${_css(c.onSurfaceVariant)};'
+            'border-left:4px solid $quoteBar}'
             'hr{border:0;border-top:1px solid $line}'
             '.markdown-alert{color:inherit}'
             '.markdown-alert-title{font-weight:600;margin:.5em 0}'

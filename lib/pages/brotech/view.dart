@@ -830,8 +830,23 @@ class _BroTechWebPageState extends State<BroTechWebPage> {
               initialSettings: InAppWebViewSettings(
                 javaScriptEnabled: true,
                 useHybridComposition: true,
+                useShouldOverrideUrlLoading: true,
                 mixedContentMode: MixedContentMode.MIXED_CONTENT_ALWAYS_ALLOW,
               ),
+              shouldOverrideUrlLoading: (_, action) async {
+                final uri = action.request.url;
+                if (uri != null &&
+                    (uri.host == 'goofish.com' ||
+                        uri.host.endsWith('.goofish.com'))) {
+                  Get.toNamed(
+                    '/webview',
+                    parameters: {'url': uri.toString(), 'uaType': 'pc'},
+                    arguments: const {'inApp': true},
+                  );
+                  return NavigationActionPolicy.CANCEL;
+                }
+                return NavigationActionPolicy.ALLOW;
+              },
               initialUserScripts: UnmodifiableListView([
                 script,
                 if (credentials)
