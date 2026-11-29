@@ -3,8 +3,8 @@
 # upstream script repositories. Files in assets/BroTech/ itself are not touched.
 set -euo pipefail
 cd "$(dirname "$0")/../assets/BroTech"
-
 while read -r repo src dest; do
+  mkdir -p "$(dirname "$dest")"
   # Windows 的 Git Bash 把参数交给原生 curl 时按系统 ANSI 代码页转码，中文变成 ?，
   # curl 再把 ? 换成 _；改由 bash 自己重定向写文件，文件名不经过转码
   curl -fsSL --retry 3 "https://raw.githubusercontent.com/$repo/HEAD/$src" >"$dest"
