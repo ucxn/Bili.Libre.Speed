@@ -34,6 +34,9 @@ import 'package:share_plus/share_plus.dart';
 Future<String> _sha256File(String path) async =>
     (await sha256.bind(File(path).openRead()).first).toString();
 
+Future<String> _computeFileSha256(String path) =>
+    Isolate.run(() => _sha256File(path));
+
 abstract final class Update {
   static const _deviceChannel = MethodChannel('pilibro/device');
 
@@ -694,7 +697,7 @@ abstract final class Update {
           total: -1,
           stage: '正在校验 SHA-256...',
         );
-        final actual = await Isolate.run(() => _sha256File(savePath));
+        final actual = await _computeFileSha256(savePath);
         if (actual != expectedSha256) {
           if (await file.exists()) await file.delete();
           throw StateError('SHA-256 mismatch');
@@ -722,7 +725,6 @@ abstract final class Update {
       }
 
       SmartDialog.dismiss();
-      await _openDownloadedFile(savePath);
     } catch (e) {
       SmartDialog.dismiss();
       if (!cancelToken.isCancelled) {
@@ -733,9 +735,16 @@ abstract final class Update {
           PageUtils.launchURL(rawUrl);
         }
       }
+      return;
     } finally {
       dio.close();
       progress.dispose();
+    }
+
+    try {
+      await _openDownloadedFile(savePath);
+    } catch (e) {
+      SmartDialog.showToast('拉起安装失败：$e');
     }
   }
 }
