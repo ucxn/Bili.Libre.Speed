@@ -743,6 +743,9 @@ abstract final class Pref {
   static bool get decoderFramedrop =>
       _setting.get(SettingBoxKey.decoderFramedrop, defaultValue: false);
 
+  static bool get hrSeek =>
+      _setting.get(SettingBoxKey.hrSeek, defaultValue: true);
+
   static String get autosync => _setting.get(
     SettingBoxKey.autosync,
     defaultValue: Platform.isAndroid ? '30' : '0',

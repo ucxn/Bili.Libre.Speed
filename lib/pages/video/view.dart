@@ -1623,9 +1623,11 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     Widget tabBar() {
       final flag = !needIndicator || tabs.length == 1;
       return TabBar(
-        padding: .zero,
+        isScrollable: true,
+        tabAlignment: TabAlignment.start,
+        padding: const EdgeInsets.only(left: 4),
         dividerHeight: 0,
-        labelPadding: .zero,
+        labelPadding: const EdgeInsets.symmetric(horizontal: 10),
         dividerColor: Colors.transparent,
         controller: videoDetailController.tabCtr,
         indicator: flag ? const BoxDecoration() : null,
@@ -1663,7 +1665,6 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                 child: Text(
                   '评论${count == -1 ? '' : ' ${NumUtils.numFormat(count)}'}',
                   softWrap: false,
-                  overflow: .visible,
                 ),
               );
             });
@@ -1671,7 +1672,6 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
             final label = Text(
               text,
               softWrap: false,
-              overflow: .visible,
             );
             final relatedNode = _relatedExitFocusNode;
             return Tab(
@@ -1687,45 +1687,19 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     final tabBarRow = Row(
       children: [
         Expanded(
-          // 侧栏最窄只有 280dp，标签宽度要按实际剩余空间取，
-          // 写死 96 × 标签数 会在窄屏上溢出、盖住右边的按钮；
-          // 标签优先，放不下全屏图标就不显示它
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final tabsWidth = min(
-                96.0 * tabs.length,
-                box.maxWidth,
-              );
-              final showFullscreen = box.maxWidth - tabsWidth >= 38;
-              return Row(
-                children: [
-                  if (tabs.isNotEmpty)
-                    ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: tabsWidth),
-                      child: tabBar(),
-                    ),
-                  if (showFullscreen)
-                    Expanded(
-                      child: Center(
-                        child: SizedBox.square(
-                          dimension: 38,
-                          child: IconButton(
-                            tooltip: '全屏',
-                            onPressed: () => videoDetailController
-                                .plPlayerController
-                                .triggerFullScreen(status: true),
-                            icon: Icon(
-                              Icons.fullscreen,
-                              size: 22,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              );
-            },
+          child: tabs.isNotEmpty ? tabBar() : const SizedBox.shrink(),
+        ),
+        SizedBox.square(
+          dimension: 38,
+          child: IconButton(
+            tooltip: '全屏',
+            onPressed: () => videoDetailController.plPlayerController
+                .triggerFullScreen(status: true),
+            icon: Icon(
+              Icons.fullscreen,
+              size: 22,
+              color: colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
         SizedBox(

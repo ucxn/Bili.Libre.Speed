@@ -1664,6 +1664,7 @@ class PlPlayerController
       opt['hwdec-software-fallback'] = 'no';
     }
     if (Pref.decoderFramedrop) opt['framedrop'] = 'decoder+vo';
+    if (!Pref.hrSeek) opt['hr-seek'] = 'no';
 
     final player = await Player.create(
       configuration: PlayerConfiguration(

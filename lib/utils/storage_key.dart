@@ -36,6 +36,7 @@ abstract final class SettingBoxKey {
       autosync = 'autosync',
       operatingRateFromSpeed = 'operatingRateFromSpeed',
       decoderFramedrop = 'decoderFramedrop',
+      hrSeek = 'hrSeek',
       muteAboveSpeed = 'muteAboveSpeed',
       hwdecWatchWords = 'hwdecWatchWords',
       hwdecWatchWhitelist = 'hwdecWatchWhitelist',
