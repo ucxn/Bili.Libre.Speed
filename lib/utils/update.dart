@@ -28,7 +28,7 @@ abstract final class Update {
     final now = DateTime.now().subtract(const Duration(hours: 4));
     final today = now.year * 10000 + now.month * 100 + now.day;
     final stamp = cache.get(LocalCacheKey.launchDay, defaultValue: 0) as int;
-    if (today > stamp ~/ 1000) {
+    if (today != stamp ~/ 1000) {
       slot %= n;
       final year = stamp ~/ 10000000;
       if (now.year != year && stamp != 0) {
