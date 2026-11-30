@@ -742,9 +742,9 @@ class PlPlayerController
   FullscreenEntryCause _fullScreenEntryCause = FullscreenEntryCause.manual;
   StreamSubscription<OrientationParams>? _orientationListener;
   StreamSubscription<int>? _proposedRotationListener;
-  late final OrientationPlan _orientationPlan = OrientationPolicy.plan;
-  late final bool _brotherMode = OrientationPolicy.isBrotherTech;
-  late final BrotherOrientationPlan _brotherPlan = OrientationPolicy.brotherPlan;
+  OrientationPlan get _orientationPlan => OrientationPolicy.plan;
+  bool get _brotherMode => OrientationPolicy.isBrotherTech;
+  BrotherOrientationPlan get _brotherPlan => OrientationPolicy.brotherPlan;
   int _brotherAllowedMask = OrientationMask.all;
   bool _brotherWindowedEntered = false;
   BrotherPhaseConfig? _brotherActivePhase;
@@ -2576,8 +2576,8 @@ class PlPlayerController
 
   double screenRatio = 0.0;
   bool isManualFS = true;
-  late final bool removeSafeAreaPortrait = Pref.removeSafeAreaPortrait;
-  late final bool removeSafeAreaLandscape = Pref.removeSafeAreaLandscape;
+  bool get removeSafeAreaPortrait => Pref.removeSafeAreaPortrait;
+  bool get removeSafeAreaLandscape => Pref.removeSafeAreaLandscape;
 
   bool removeSafeAreaFor({required bool portrait}) =>
       portrait ? removeSafeAreaPortrait : removeSafeAreaLandscape;
