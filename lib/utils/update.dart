@@ -355,6 +355,8 @@ abstract final class Update {
                                   '${data['body']}'
                                       .split('<div align="center">')
                                       .first
+                                      .replaceAll('<!--PB_EXTRA_7K9X', '')
+                                      .replaceAll('PB_EXTRA_7K9X-->', '')
                                       .trim(),
                                 ),
                                 TextButton(
