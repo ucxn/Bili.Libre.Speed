@@ -28,6 +28,11 @@ on:
         required: false
         default: true
         type: boolean
+      build_win_arm64:
+        description: "Build Windows ARM64 (WoA Native AOT)"
+        required: false
+        default: false
+        type: boolean
       tag:
         description: "Release tag；留空则只构建，不发布"
         required: false
@@ -40,6 +45,11 @@ on:
         type: string
       release_notes:
         description: "Release notes（换行输入两个分号 ;; ，空一行输入 ;;;;）"
+        required: false
+        default: ""
+        type: string
+      extra_tags:
+        description: "附带展示的旧版 tag（空格或逗号分隔，网页隐藏、客户端展开；留空不附带）"
         required: false
         default: ""
         type: string
@@ -555,9 +565,77 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  win_arm64:
+    name: Windows ARM64
+    needs: validate
+    if: ${{ inputs.build_win_arm64 }}
+    runs-on: windows-11-arm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Sync BroTech companion files
+        if: ${{ inputs.tag != '' }}
+        shell: bash
+        run: tool/sync_brotech.sh
+
+      - name: Setup Flutter (native Windows ARM64)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # subosito/flutter-action 在 windows-11-arm 上不认 release manifest，直接浅克隆对应版本让 Flutter 自行拉取 dartsdk-windows-arm64
+          $ver = (Select-String -Path pubspec.yaml -Pattern 'flutter:\s*[''"]?([0-9]+\.[0-9]+\.[0-9]+)' | Select-Object -First 1).Matches[0].Groups[1].Value
+          if (-not $ver) { $ver = 'stable' }
+          $flutterDir = Join-Path $env:RUNNER_TEMP 'flutter'
+          git clone --depth 1 --branch $ver https://github.com/flutter/flutter.git $flutterDir
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $flutterDir 'bin')
+          & (Join-Path $flutterDir 'bin\flutter.bat') --version
+          & (Join-Path $flutterDir 'bin\flutter.bat') pub get
+
+      - name: Set and Extract version
+        shell: pwsh
+        env:
+          BUILD_NUMBER_OVERRIDE: ${{ inputs.build_number }}
+          RELEASE_TAG_OVERRIDE: ${{ inputs.tag }}
+        run: lib/scripts/build.ps1
+
+      - name: Apply Patch
+        shell: pwsh
+        run: lib/scripts/patch.ps1 windows
+
+      - name: media_kit native D3D11 renderer (auto-picks aarch64 libmpv)
+        shell: pwsh
+        run: lib/scripts/media_kit_windows_d3d11.ps1
+
+      - name: Build Windows ARM64
+        shell: pwsh
+        run: flutter build windows --release --dart-define-from-file=pili_release.json --no-pub
+
+      - name: Package Windows ARM64 portable
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path "Release/PiliBro-Win-ARM64" | Out-Null
+          Copy-Item "build/windows/arm64/runner/Release/*" "Release/PiliBro-Win-ARM64/" -Recurse
+          Copy-Item "windows/packaging/portable/*.txt" "Release/PiliBro-Win-ARM64/" -ErrorAction SilentlyContinue
+          $out = "PiliBro_windows_${{ env.version }}_arm64_portable.7z"
+          7z a -t7z -mx=9 -ms=on $out "Release/PiliBro-Win-ARM64/*"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload Windows ARM64 portable
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-windows-arm64
+          path: PiliBro_windows_*_arm64_portable.7z
+          if-no-files-found: error
+          retention-days: 7
+
   release:
     name: 发布 Release
-    needs: [validate, android, ios, mac, linux_x64, win_x64]
+    needs: [validate, android, ios, mac, linux_x64, win_x64, win_arm64]
     if: >-
       ${{
         always() &&
@@ -567,7 +645,8 @@ jobs:
         needs.win_x64.result == 'success' &&
         (needs.ios.result == 'success' || needs.ios.result == 'skipped') &&
         (needs.mac.result == 'success' || needs.mac.result == 'skipped') &&
-        (needs.linux_x64.result == 'success' || needs.linux_x64.result == 'skipped')
+        (needs.linux_x64.result == 'success' || needs.linux_x64.result == 'skipped') &&
+        (needs.win_arm64.result == 'success' || needs.win_arm64.result == 'skipped')
       }}
     runs-on: ubuntu-latest
     permissions:
@@ -587,13 +666,17 @@ jobs:
       - name: 生成 Release 正文
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
           RELEASE_NOTES: ${{ inputs.release_notes }}
+          EXTRA_TAGS: ${{ inputs.extra_tags }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
           from urllib.parse import quote
           import os
+          import re
+          import subprocess
 
           root = Path("release-assets")
           tag = os.environ["TAG"]
@@ -618,6 +701,7 @@ jobs:
               "windows_setup": one("PiliBro_windows_*_x64_setup.exe"),
               "windows_portable": one("PiliBro_windows_*_x64_portable.rar"),
               "windows_x86": maybe_one("PiliBro_windows_*_x86_portable.7z"),
+              "windows_arm64": maybe_one("PiliBro_windows_*_arm64_portable.7z"),
               "ios": maybe_one("PiliBro_ios_*.ipa"),
               "mac": maybe_one("PiliBro_macos_*.dmg"),
               "linux_targz": maybe_one("PiliBro_linux_*_amd64.tar.gz"),
@@ -638,6 +722,27 @@ jobs:
           notes = os.environ.get("RELEASE_NOTES", "").replace(";;", "\n").replace("；；", "\n").strip()
           if notes:
               parts.append(notes)
+
+          extra_tags = [t for t in re.split(r"[\s,，]+", os.environ.get("EXTRA_TAGS", "").strip()) if t]
+          if extra_tags:
+              extra_blocks = []
+              for etag in extra_tags:
+                  res = subprocess.run(
+                      ["gh", "release", "view", etag, "--repo", repo, "--json", "body", "-q", ".body"],
+                      capture_output=True,
+                      text=True,
+                  )
+                  if res.returncode != 0:
+                      print(f"Warning: failed to fetch release {etag}: {res.stderr.strip()}")
+                      continue
+                  raw = res.stdout.split('<div align="center">', 1)[0]
+                  if "<!--PB_EXTRA_7K9X" in raw:
+                      raw = raw.split("<!--PB_EXTRA_7K9X", 1)[0]
+                  raw = raw.replace("-->", "->").strip()
+                  if raw:
+                      extra_blocks.append(f"【{etag}】\n{raw}")
+              if extra_blocks:
+                  parts.append("<!--PB_EXTRA_7K9X\n" + "\n\n".join(extra_blocks) + "\nPB_EXTRA_7K9X-->")
 
           parts.append('''<div align="center">
 
@@ -687,6 +792,12 @@ jobs:
           <a href="{win_setup}"><img alt="Windows" height="28" src="{win_logo}" /></a> [![AMD](https://img.shields.io/badge/%20-ED1C24?style=for-the-badge&logo=amd&logoColor=white&logoSize=auto)]({win_portable}) <a href="{win_setup}"><img alt="Gaming laptop" height="42" src="{laptop}" /></a>
 
           <sub>32位版 并不保证随每个版本发布，需要的话请往前移步翻几个版本找找。注意，Win7 64位本身可以用64位版本，只是需要打补丁，这和32位版本是两个不同的命题。</sub>''')
+
+          if files["windows_arm64"]:
+              win_arm64 = asset_url("windows_arm64")
+              parts.append(f'''Windows ARM64（WoA 原生） [下载]({win_arm64})
+
+          [![Windows ARM64](https://img.shields.io/badge/Windows%20on%20ARM-ARM64原生-0078D4?style=for-the-badge&logo=windows&logoColor=white)]({win_arm64})''')
 
           if files["mac"] or files["ios"] or files["linux_targz"]:
               parts.append("---")
