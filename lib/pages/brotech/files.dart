@@ -371,6 +371,24 @@ class _BroTechDocPageState extends State<BroTechDocPage> {
     ctr.evaluateJavascript(source: js);
   }
 
+  static Future<String> _runHighlight(
+    String source,
+    String lower,
+    bool isMd,
+    bool isDark,
+  ) => isMd
+      ? Isolate.run(() => _highlightMdCodeBlocks(source, isDark)).then(
+          (blocks) =>
+              '(()=>{const a=${jsonEncode(blocks)},'
+              'b=document.querySelectorAll("pre>code");'
+              'for(let i=0;i<a.length;i++)if(b[i])b[i].innerHTML=a[i];})()',
+        )
+      : Isolate.run(() => _highlightToHtml(source, lower, isDark)).then(
+          (html) =>
+              '(()=>{const e=document.getElementById("c");'
+              'if(e)e.innerHTML=${jsonEncode(html)};})()',
+        );
+
   void _scheduleHighlight(String source, bool isDark) {
     if (_hlDark == isDark) return;
     _hlDark = isDark;
@@ -379,20 +397,7 @@ class _BroTechDocPageState extends State<BroTechDocPage> {
     final epoch = ++_hlEpoch;
     final isMd = _isMd;
     if (isMd && !source.contains('<pre><code')) return;
-    final lower = _lower;
-    final Future<String> job = isMd
-        ? Isolate.run(() => _highlightMdCodeBlocks(source, isDark)).then(
-            (blocks) =>
-                '(()=>{const a=${jsonEncode(blocks)},'
-                'b=document.querySelectorAll("pre>code");'
-                'for(let i=0;i<a.length;i++)if(b[i])b[i].innerHTML=a[i];})()',
-          )
-        : Isolate.run(() => _highlightToHtml(source, lower, isDark)).then(
-            (html) =>
-                '(()=>{const e=document.getElementById("c");'
-                'if(e)e.innerHTML=${jsonEncode(html)};})()',
-          );
-    job.then((js) {
+    _runHighlight(source, _lower, isMd, isDark).then((js) {
       if (!mounted || epoch != _hlEpoch) return;
       _hlJs = js;
       _applyHighlight();
