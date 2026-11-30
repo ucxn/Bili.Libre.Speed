@@ -592,6 +592,7 @@ jobs:
           git clone --depth 1 --branch $ver https://github.com/flutter/flutter.git $flutterDir
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $flutterDir 'bin')
+          Add-Content -Path $env:GITHUB_ENV -Value "FLUTTER_ROOT=$flutterDir"
           & (Join-Path $flutterDir 'bin\flutter.bat') --version
           & (Join-Path $flutterDir 'bin\flutter.bat') pub get
 

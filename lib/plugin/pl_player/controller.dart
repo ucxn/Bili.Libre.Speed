@@ -2299,7 +2299,8 @@ class PlPlayerController
     if (_volumeSyncing) return;
     _volumeSyncing = true;
     try {
-      while (_pendingDesktopVolume case final v?) {
+      while (_pendingDesktopVolume != null) {
+        final v = _pendingDesktopVolume!;
         _pendingDesktopVolume = null;
         await setVolumeCapped(_videoPlayerController, v);
       }
