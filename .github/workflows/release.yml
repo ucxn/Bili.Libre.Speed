@@ -43,6 +43,11 @@ on:
         required: false
         default: ""
         type: string
+      extra_tags:
+        description: "附带展示的旧版 tag（空格或逗号分隔，网页隐藏、客户端展开；留空不附带）"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -587,13 +592,17 @@ jobs:
       - name: 生成 Release 正文
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
           RELEASE_NOTES: ${{ inputs.release_notes }}
+          EXTRA_TAGS: ${{ inputs.extra_tags }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
           from urllib.parse import quote
           import os
+          import re
+          import subprocess
 
           root = Path("release-assets")
           tag = os.environ["TAG"]
@@ -638,6 +647,27 @@ jobs:
           notes = os.environ.get("RELEASE_NOTES", "").replace(";;", "\n").replace("；；", "\n").strip()
           if notes:
               parts.append(notes)
+
+          extra_tags = [t for t in re.split(r"[\s,，]+", os.environ.get("EXTRA_TAGS", "").strip()) if t]
+          if extra_tags:
+              extra_blocks = []
+              for etag in extra_tags:
+                  res = subprocess.run(
+                      ["gh", "release", "view", etag, "--repo", repo, "--json", "body", "-q", ".body"],
+                      capture_output=True,
+                      text=True,
+                  )
+                  if res.returncode != 0:
+                      print(f"Warning: failed to fetch release {etag}: {res.stderr.strip()}")
+                      continue
+                  raw = res.stdout.split('<div align="center">', 1)[0]
+                  if "<!--PB_EXTRA_7K9X" in raw:
+                      raw = raw.split("<!--PB_EXTRA_7K9X", 1)[0]
+                  raw = raw.replace("-->", "->").strip()
+                  if raw:
+                      extra_blocks.append(f"【{etag}】\n{raw}")
+              if extra_blocks:
+                  parts.append("<!--PB_EXTRA_7K9X\n" + "\n\n".join(extra_blocks) + "\nPB_EXTRA_7K9X-->")
 
           parts.append('''<div align="center">
 
