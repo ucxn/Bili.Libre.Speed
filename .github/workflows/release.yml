@@ -611,10 +611,10 @@ jobs:
         shell: pwsh
         run: lib/scripts/media_kit_windows_d3d11.ps1
 
-      - name: Install Inno Setup
+      - name: Add Chinese language file for Inno Setup
         shell: pwsh
         run: |
-          choco install innosetup -y --no-progress
+          if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
           Copy-Item "windows/packaging/exe/ChineseSimplified.isl" "C:\Program Files (x86)\Inno Setup 6\Languages\ChineseSimplified.isl"
 
       - name: Build Windows ARM64
@@ -629,7 +629,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $srcDir = (Resolve-Path "build/windows/arm64/runner/Release").Path
-          $exe = (Get-ChildItem -Path $srcDir -Filter "*.exe" | Select-Object -First 1).Name
+          $exe = 'pilibro.exe'
           $iconPath = (Resolve-Path "windows/runner/resources/app_icon.ico").Path
           $outDir = New-Item -ItemType Directory -Force -Path "PiliBro-Win-ARM64-Setup"
           $outBase = "PiliBro_windows_${{ env.version }}_arm64_setup"

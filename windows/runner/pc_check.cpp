@@ -7,6 +7,7 @@
 // 64 位版的 libmpv 是 x86-64-v3 编译：AVX2、BMI1/2、FMA、F16C、MOVBE、LZCNT，
 // 且系统开启了 YMM 寄存器保存
 extern "C" __declspec(dllexport) int PcCheckV3() {
+#if defined(_M_IX86) || defined(_M_X64)
   int r[4];
   __cpuid(r, 0);
   if (r[0] < 7) return 0;
@@ -17,6 +18,9 @@ extern "C" __declspec(dllexport) int PcCheckV3() {
   if ((r[1] & 0x128) != 0x128) return 0;  // BMI1 3、AVX2 5、BMI2 8
   __cpuid(r, 0x80000001);
   return (r[2] >> 5) & 1;  // LZCNT
+#else
+  return 1;  // ARM64 原生使用 aarch64 libmpv，无 x86-64-v3 指令集门槛
+#endif
 }
 
 // 第 0 号适配器，即 ANGLE 与播放实际用的那张（Windows 图形设置里指定显卡会改变它）
