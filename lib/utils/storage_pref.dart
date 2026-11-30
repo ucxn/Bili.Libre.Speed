@@ -287,7 +287,7 @@ abstract final class Pref {
         defaultValue: FullScreenAllowedOrientation.all.index,
       )];
 
-  // 0 关，1 按时段，2 跟随系统深色
+  // 0 关，1 按时段，2 跟随系统深色，3 按时段切换预设，4 按深浅切换预设
   static int get bedMode =>
       _setting.get(SettingBoxKey.bedMode, defaultValue: 0);
 

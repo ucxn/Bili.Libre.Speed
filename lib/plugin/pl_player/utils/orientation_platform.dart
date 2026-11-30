@@ -13,14 +13,11 @@ abstract final class OrientationPlatform {
       .where((value) => value is int)
       .cast<int>();
 
-  // 正向被窝模式生效时为 true：强行视作旋转锁开启，并拦截系统自动转屏
+  // 被窝模式生效时为 true：系统旋转锁一律当作开着
   static bool virtualLock = false;
-  // 反向被窝模式非被窝时段为 true：强行视作旋转锁关闭，放行自动转屏
-  static bool virtualUnlock = false;
 
   static Future<bool> systemAutoRotate() async {
     if (virtualLock) return false;
-    if (virtualUnlock) return true;
     if (!Platform.isAndroid) return true;
     return await _channel.invokeMethod<bool>('systemAutoRotate') ?? true;
   }
@@ -39,17 +36,6 @@ abstract final class OrientationPlatform {
         AndroidRequestedOrientation.userPortrait ||
         AndroidRequestedOrientation.fullUser =>
           AndroidRequestedOrientation.locked,
-        _ => value,
-      };
-    } else if (virtualUnlock) {
-      value = switch (value) {
-        AndroidRequestedOrientation.user => AndroidRequestedOrientation.sensor,
-        AndroidRequestedOrientation.fullUser =>
-          AndroidRequestedOrientation.fullSensor,
-        AndroidRequestedOrientation.userLandscape =>
-          AndroidRequestedOrientation.sensorLandscape,
-        AndroidRequestedOrientation.userPortrait =>
-          AndroidRequestedOrientation.sensorPortrait,
         _ => value,
       };
     }

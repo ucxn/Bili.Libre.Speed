@@ -5,6 +5,8 @@ import 'package:PiliBro/plugin/pl_player/models/fullscreen_mode.dart';
 import 'package:PiliBro/plugin/pl_player/models/orientation_mode.dart';
 import 'package:PiliBro/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliBro/plugin/pl_player/utils/orientation_platform.dart';
+import 'package:PiliBro/utils/storage.dart';
+import 'package:PiliBro/utils/storage_key.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:flutter/services.dart' show DeviceOrientation;
 import 'package:flutter/widgets.dart' show WidgetsBinding, WidgetsBindingObserver;
@@ -303,6 +305,20 @@ abstract final class OrientationPolicy {
 
   static final _bedMode = _BedMode();
 
+  static int get activePresetSlot => _bedMode.activeSlot;
+  static int get scheduledPresetSlot => _bedMode.scheduledSlot;
+  static int? get editingPresetSlot => _bedMode.editingSlot;
+
+  static Future<void> setEditingPresetSlot(int? slot) async {
+    _bedMode.editingSlot = slot;
+    await compile();
+  }
+
+  static Future<void> copyOtherPresetToActive() async {
+    await _bedMode.copyOtherToActive();
+    await compile();
+  }
+
   static OrientationPlan get plan => _plan;
   static BrotherOrientationPlan get brotherPlan => _brotherPlan;
   static bool get isBrotherTech => _brotherEnabled;
@@ -358,7 +374,7 @@ abstract final class OrientationPolicy {
       };
 
   static Future<void> compile() async {
-    _bedMode.configure();
+    await _bedMode.configure();
     _brotherAppRuntimeLatch.clear();
     final mode = Pref.orientationPolicyMode;
     _brotherEnabled = mode == OrientationPolicyMode.brotherTech;
@@ -930,10 +946,8 @@ abstract final class OrientationPolicy {
       await lockedMode();
       return;
     }
-    final effectiveIgnore =
-        ignoreSystemLock || OrientationPlatform.virtualUnlock;
     if (!filterEnabled) {
-      if (effectiveIgnore) {
+      if (ignoreSystemLock) {
         await fullSensorMode();
       } else {
         await followSystemMode();
@@ -942,20 +956,85 @@ abstract final class OrientationPolicy {
     }
     await applyAutoOrientationMask(
       allowedMask,
-      ignoreSystemLock: effectiveIgnore,
+      ignoreSystemLock: ignoreSystemLock,
     );
   }
 }
 
 
-// 被窝模式：条件成立时把系统旋转锁当作开着。只在亮暗切换、回前台、时段分界点这三种事件上重新判断
+// 被窝模式：1/2 为原版按时段/深色强锁；3/4 为按时段/深浅自动切换两套完整横竖屏预设
 final class _BedMode with WidgetsBindingObserver {
+  static const List<String> _presetKeys = [
+    SettingBoxKey.horizontalScreen,
+    SettingBoxKey.removeSafeAreaPortrait,
+    SettingBoxKey.removeSafeAreaLandscape,
+    SettingBoxKey.controlsLockOrientation,
+    SettingBoxKey.finalDirectionMask,
+    SettingBoxKey.orientationPolicyMode,
+    SettingBoxKey.appInitialOrientation,
+    SettingBoxKey.appRotationMode,
+    SettingBoxKey.fullScreenMode,
+    SettingBoxKey.fullScreenRotationSource,
+    SettingBoxKey.fullScreenAllowedOrientation,
+    SettingBoxKey.gravityFollowSystemLock,
+    SettingBoxKey.orientationFullscreenTrigger,
+    SettingBoxKey.orientationTriggerSource,
+    SettingBoxKey.angleDegrees,
+    SettingBoxKey.exitOrientationMode,
+    SettingBoxKey.advancedAppInitialOrientation,
+    SettingBoxKey.advancedAppRotationMode,
+    SettingBoxKey.advancedWindowedPlayerRotationMode,
+    SettingBoxKey.advancedManualEntryOrientation,
+    SettingBoxKey.advancedAutoEntryOrientation,
+    SettingBoxKey.advancedOrientationEntryOrientation,
+    SettingBoxKey.advancedFullScreenRotationSource,
+    SettingBoxKey.advancedFullScreenAllowedOrientation,
+    SettingBoxKey.advancedGravityFollowSystemLock,
+    SettingBoxKey.advancedLandscapeEnter,
+    SettingBoxKey.advancedPortraitExit,
+    SettingBoxKey.advancedEnterTriggerSource,
+    SettingBoxKey.advancedExitTriggerSource,
+    SettingBoxKey.advancedTriggerContent,
+    SettingBoxKey.advancedAngleDegrees,
+    SettingBoxKey.advancedAutoExitCauses,
+    SettingBoxKey.advancedManualExitConfirmations,
+    SettingBoxKey.advancedExitOrientationMode,
+    SettingBoxKey.brotherAppPhase,
+    SettingBoxKey.brotherWindowedPhase,
+    SettingBoxKey.brotherFullscreenPhase,
+    SettingBoxKey.brotherWindowedResumeOverrideMask,
+    SettingBoxKey.brotherWindowedManualResume,
+    SettingBoxKey.brotherWindowedOrientationResume,
+    SettingBoxKey.brotherWindowedPlaybackResume,
+    SettingBoxKey.brotherFullscreenEnterOverrideMask,
+    SettingBoxKey.brotherFullscreenManualEnter,
+    SettingBoxKey.brotherFullscreenOrientationEnter,
+    SettingBoxKey.brotherFullscreenPlaybackEnter,
+    SettingBoxKey.brotherLandscapeEnter,
+    SettingBoxKey.brotherPortraitExit,
+    SettingBoxKey.brotherEnterSignalMask,
+    SettingBoxKey.brotherEnterSignalRequired,
+    SettingBoxKey.brotherEnterTriggerContent,
+    SettingBoxKey.brotherExitSignalMask,
+    SettingBoxKey.brotherExitSignalRequired,
+    SettingBoxKey.brotherExitTriggerContent,
+    SettingBoxKey.brotherAutoExitCauses,
+    SettingBoxKey.brotherManualExitConfirmations,
+    SettingBoxKey.brotherManualExitSignalMask,
+    SettingBoxKey.brotherManualExitSignalRequired,
+  ];
+
   int _mode = 0;
   bool _observing = false;
   Timer? _timer;
+  int scheduledSlot = 0;
+  int? editingSlot;
 
-  // compile 开头调用：读设置、挂好监听，再定一次当前是否生效
-  void configure() {
+  int get activeSlot =>
+      GStorage.setting.get(SettingBoxKey.bedPresetSlot, defaultValue: 0) as int;
+
+  // compile 开头调用：读设置、挂好监听，再定一次当前是否生效及预设槽位
+  Future<void> configure() async {
     _mode = Pref.bedMode;
     if ((_mode != 0) != _observing) {
       _observing = !_observing;
@@ -965,11 +1044,58 @@ final class _BedMode with WidgetsBindingObserver {
         WidgetsBinding.instance.removeObserver(this);
       }
     }
-    _arm();
+    await _arm();
   }
 
-  // 定下当前是否生效、挂好下一次判断；生效状态翻转了返回 true
-  bool _arm() {
+  Future<bool> _swapToSlot(int targetSlot) async {
+    final box = GStorage.setting;
+    final currentSlot =
+        box.get(SettingBoxKey.bedPresetSlot, defaultValue: 0) as int;
+    if (currentSlot == targetSlot) return false;
+    final currentSnap = <String, dynamic>{};
+    for (final k in _presetKeys) {
+      if (box.containsKey(k)) currentSnap[k] = box.get(k);
+    }
+    final rawBackup = box.get(SettingBoxKey.bedPresetBackup);
+    if (rawBackup is Map) {
+      final toPut = <String, dynamic>{};
+      final toDel = <String>[];
+      for (final k in _presetKeys) {
+        if (rawBackup.containsKey(k)) {
+          toPut[k] = rawBackup[k];
+        } else if (box.containsKey(k)) {
+          toDel.add(k);
+        }
+      }
+      if (toDel.isNotEmpty) await box.deleteAll(toDel);
+      if (toPut.isNotEmpty) await box.putAll(toPut);
+    }
+    await box.putAll({
+      SettingBoxKey.bedPresetBackup: currentSnap,
+      SettingBoxKey.bedPresetSlot: targetSlot,
+    });
+    return true;
+  }
+
+  Future<void> copyOtherToActive() async {
+    final box = GStorage.setting;
+    final rawBackup = box.get(SettingBoxKey.bedPresetBackup);
+    if (rawBackup is! Map) return;
+    final toPut = <String, dynamic>{};
+    final toDel = <String>[];
+    for (final k in _presetKeys) {
+      if (rawBackup.containsKey(k)) {
+        toPut[k] = rawBackup[k];
+      } else if (box.containsKey(k)) {
+        toDel.add(k);
+      }
+    }
+    if (toDel.isNotEmpty) await box.deleteAll(toDel);
+    if (toPut.isNotEmpty) await box.putAll(toPut);
+  }
+
+  // 定下当前是否生效、挂好下一次判断；状态或槽位变化了返回 true
+  Future<bool> _arm() async {
     _timer?.cancel();
     final now = DateTime.now();
     final t = now.hour * 60 + now.minute;
@@ -991,19 +1117,20 @@ final class _BedMode with WidgetsBindingObserver {
       );
     }
     final nextLock = (_mode == 1 || _mode == 2) && inBed;
-    final nextUnlock = (_mode == 3 || _mode == 4) && !inBed;
-    if (nextLock == OrientationPlatform.virtualLock &&
-        nextUnlock == OrientationPlatform.virtualUnlock) {
+    scheduledSlot = (_mode == 3 || _mode == 4) && inBed ? 1 : 0;
+    final targetSlot =
+        (_mode == 3 || _mode == 4) ? (editingSlot ?? scheduledSlot) : 0;
+    final swapped = await _swapToSlot(targetSlot);
+    if (nextLock == OrientationPlatform.virtualLock && !swapped) {
       return false;
     }
     OrientationPlatform.virtualLock = nextLock;
-    OrientationPlatform.virtualUnlock = nextUnlock;
     return true;
   }
 
-  // 生效状态翻转了才重新编译
-  void _refresh() {
-    if (_arm()) OrientationPolicy.compile();
+  // 生效状态或预设槽位翻转了才重新编译
+  Future<void> _refresh() async {
+    if (await _arm()) await OrientationPolicy.compile();
   }
 
   @override

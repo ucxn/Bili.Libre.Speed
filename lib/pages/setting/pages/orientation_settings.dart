@@ -28,6 +28,15 @@ class OrientationSettingsPage extends StatefulWidget {
 
 class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
   BrotherOrientationPhase _brotherPhase = BrotherOrientationPhase.app;
+  int _presetRev = 0;
+
+  @override
+  void dispose() {
+    if (OrientationPolicy.editingPresetSlot != null) {
+      OrientationPolicy.setEditingPresetSlot(null);
+    }
+    super.dispose();
+  }
   Future<void> _select<T extends Enum>({
     required String title,
     required T value,
@@ -60,10 +69,10 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
         value: Pref.bedMode,
         values: const [
           (0, '关'),
-          (1, '正向·按时段（锁）'),
-          (2, '正向·跟随系统深色（深色强锁）'),
-          (3, '反向·按时段（解）'),
-          (4, '反向·跟随系统深色（浅色强解）'),
+          (1, '按时段'),
+          (2, '跟随系统深色'),
+          (3, '按时段切换预设'),
+          (4, '按深浅切换预设'),
         ],
       ),
     );
@@ -93,8 +102,12 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
       });
     }
     await GStorage.setting.put(SettingBoxKey.bedMode, mode);
-    await OrientationPolicy.compile();
-    if (mounted) setState(() {});
+    if (mode != 3 && mode != 4 && OrientationPolicy.editingPresetSlot != null) {
+      await OrientationPolicy.setEditingPresetSlot(null);
+    } else {
+      await OrientationPolicy.compile();
+    }
+    if (mounted) setState(() => _presetRev++);
   }
 
   Future<void> _showAngleDegreesDialog({
@@ -1393,6 +1406,7 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
       appBar: AppBar(title: const Text('方向（横竖屏）设置')),
       body: ViewSafeArea(
         child: ListView(
+          key: ValueKey('${OrientationPolicy.activePresetSlot}_$_presetRev'),
           padding: EdgeInsets.only(
             bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
           ),
@@ -1427,15 +1441,57 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
                 title: '被窝模式',
                 subtitle: switch (Pref.bedMode) {
                   1 =>
-                    '${_hhmm(Pref.bedStart)} 到 ${_hhmm(Pref.bedEnd)} 强行锁屏不自动转（正向）',
-                  2 => '系统深色时强行锁屏不自动转（正向）',
+                    '${_hhmm(Pref.bedStart)} 到 ${_hhmm(Pref.bedEnd)} 把系统旋转锁当作开着，重力感应不转屏',
+                  2 => '系统深色时把系统旋转锁当作开着，重力感应不转屏',
                   3 =>
-                    '${_hhmm(Pref.bedEnd)} 到 ${_hhmm(Pref.bedStart)} 强行无视旋转锁自由转，其余时段跟系统（反向）',
-                  4 => '系统浅色时强行无视旋转锁自由转，深色跟系统（反向）',
+                    '${_hhmm(Pref.bedStart)} 到 ${_hhmm(Pref.bedEnd)} 自动切到被窝预设，其余时段用日常预设',
+                  4 => '系统深色时自动切到被窝预设，浅色时用日常预设',
                   _ => '关',
                 },
                 onTap: _selectBedMode,
               ),
+              if (Pref.bedMode == 3 || Pref.bedMode == 4)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      for (final (slot, name) in const [
+                        (0, '日常预设'),
+                        (1, '被窝预设'),
+                      ])
+                        ChoiceChip(
+                          label: Text(
+                            OrientationPolicy.scheduledPresetSlot == slot
+                                ? '$name（生效中）'
+                                : name,
+                          ),
+                          selected: OrientationPolicy.activePresetSlot == slot,
+                          onSelected: (selected) async {
+                            if (!selected ||
+                                OrientationPolicy.activePresetSlot == slot) {
+                              return;
+                            }
+                            await OrientationPolicy.setEditingPresetSlot(slot);
+                            if (mounted) setState(() => _presetRev++);
+                          },
+                        ),
+                      TextButton(
+                        onPressed: () async {
+                          await OrientationPolicy.copyOtherPresetToActive();
+                          if (mounted) setState(() => _presetRev++);
+                        },
+                        child: Text(
+                          OrientationPolicy.activePresetSlot == 1
+                              ? '复制日常预设过来'
+                              : '复制被窝预设过来',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               _selectTile(
                 title: '最终允许方向集合',
                 subtitle: Pref.finalDirectionMask == 0
