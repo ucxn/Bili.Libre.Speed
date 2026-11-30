@@ -287,7 +287,7 @@ abstract final class Update {
         }
         data = res.data[0];
       }
-      final version = data['tag_name']?.toString() ?? data['created_at'].toString();
+      final version = (data['tag_name'] ?? data['target_commitish']).toString();
       final updateIgnore = GStorage.localCache.get(LocalCacheKey.updateIgnore);
       if (isAuto && updateIgnore is Map) {
         final ignoredVersion = updateIgnore['version']?.toString();
@@ -296,10 +296,7 @@ abstract final class Update {
         }
         GStorage.localCache.delete(LocalCacheKey.updateIgnore);
       }
-      final releaseTime =
-          (data['published_at'] ?? data['created_at']).toString();
-      if (BuildConfig.buildTime * 1000 >=
-          DateTime.parse(releaseTime).millisecondsSinceEpoch) {
+      if (BuildConfig.commitHash == data['target_commitish']) {
         if (!isAuto) {
           SmartDialog.showToast('已是最新版本');
         }
