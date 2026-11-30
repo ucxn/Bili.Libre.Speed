@@ -2261,10 +2261,12 @@ class PlPlayerController
   bool tripling = false;
 
   /// 隐藏控制条
+  bool volumeHovering = false;
+
   void hideTaskControls() {
     _timer?.cancel();
     _timer = Timer(showControlDuration, () {
-      if (!isSeeking.value && !tripling && hoverDx == null) {
+      if (!isSeeking.value && !tripling && hoverDx == null && !volumeHovering) {
         controls = false;
       }
       _timer = null;
@@ -2290,12 +2292,29 @@ class PlPlayerController
   bool volumeInterceptEventStream = false;
 
   final double maxVolume = PlatformUtils.isDesktop ? Pref.maxVolume : 1.0;
+  bool _volumeSyncing = false;
+  double? _pendingDesktopVolume;
+
+  Future<void> _flushDesktopVolume() async {
+    if (_volumeSyncing) return;
+    _volumeSyncing = true;
+    try {
+      while (_pendingDesktopVolume case final v?) {
+        _pendingDesktopVolume = null;
+        await setVolumeCapped(_videoPlayerController, v);
+      }
+    } finally {
+      _volumeSyncing = false;
+    }
+  }
+
   Future<void> setVolume(double volume, {bool showIndicator = true}) async {
     if (this.volume.value != volume) {
       this.volume.value = volume;
       try {
         if (PlatformUtils.isDesktop) {
-          await setVolumeCapped(_videoPlayerController, volume);
+          _pendingDesktopVolume = volume;
+          await _flushDesktopVolume();
         } else {
           FlutterVolumeController.updateShowSystemUI(false);
           await FlutterVolumeController.setVolume(volume);

@@ -55,14 +55,23 @@ class _VolumeControlButtonState extends State<VolumeControlButton> {
     _prevVolume = (v - 1.0).abs() > 0.01 ? 1.0 : 0.5;
   }
 
+  void _syncControlsLock() {
+    final active = _hoverIcon || _hoverCapsule || _dragging;
+    if (_ctr.volumeHovering == active) return;
+    _ctr.volumeHovering = active;
+    if (!active) _ctr.hideTaskControls();
+  }
+
   @override
   void dispose() {
     _hideTimer?.cancel();
+    _ctr.volumeHovering = false;
     super.dispose();
   }
 
   void _showCapsule() {
     _hideTimer?.cancel();
+    _syncControlsLock();
     if (!_portal.isShowing) {
       _portal.show();
     }
@@ -70,6 +79,7 @@ class _VolumeControlButtonState extends State<VolumeControlButton> {
 
   void _scheduleHide() {
     _hideTimer?.cancel();
+    _syncControlsLock();
     if (_hoverIcon || _hoverCapsule || _dragging) return;
     _hideTimer = Timer(const Duration(milliseconds: 180), () {
       if (mounted && !_hoverIcon && !_hoverCapsule && !_dragging) {
@@ -82,7 +92,6 @@ class _VolumeControlButtonState extends State<VolumeControlButton> {
     final v = target.clamp(0.0, _maxVol);
     if (v > 0.001) _lastNonZero = v;
     _ctr.setVolume(v, showIndicator: showIndicator);
-    _ctr.controls = true;
   }
 
   void _toggleMute() {
@@ -239,6 +248,7 @@ class _VolumeControlButtonState extends State<VolumeControlButton> {
                         onVerticalDragStart: (d) {
                           _snapshotPrev();
                           setState(() => _dragging = true);
+                          _syncControlsLock();
                           _updateFromLocalDy(d.localPosition.dy);
                         },
                         onVerticalDragUpdate: (d) =>
