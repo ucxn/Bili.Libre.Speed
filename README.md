@@ -13,6 +13,21 @@
 
 哥哥科技维护的 PiliPala 类 应用，顾名思义——“自由速率”~ 专为偏爱高倍速、高信息熵的朋友们打造：热爱博物、渴求信息、资源饥渴、节约时间……凡是想在有限的生命中了解更多信息、高效看视频的，都可以选择本软件！测试宽带真实业务速率：网络 CDN 诊断、高峰调控、弱网优化，助你流畅，护你冲浪！
 
+## 💻 适配平台与架构支持矩阵
+
+本项目支持多平台硬件加速直通。以下为各操作系统与 CPU 架构的适配及测试情况：
+
+| 操作系统 / 平台 | `x86_64位` (AMD64) | `ARM64位` (aarch64 / Apple Silicon) | `x86` (32位 / i686) | `ARM32` (aarch32) | 硬件加速与补充说明 |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **Windows 10 / 11** | 🌟 完全支持<br><sub>独显/核显均已实测¹</sub> | ✅ 已支持<br><sub>WoA 自 `2.9.3` 网友实测</sub> | 🧪 试验性 (JIT) <sub></sub><br><sub>Flutter限制为 JIT 模式</sub> | ➖ | **DX11va 直通 (非Copy)**<br>提供安装版与绿色便携版<br> |
+| **Windows 7 / 8 / 8.1** | ✅ 良好支持<br><sub>实机已测，需补丁²</sub> | ➖ | 🧪 试验性<br><sub>JIT 模式 + 需补丁²</sub> | ➖ | **DX11va 直通**<br>需依赖 [VxKex-NEXT](https://github.com/YuZhouRen86/VxKex-NEXT) 补丁² |
+| **Windows XP** | ❓ 冷门 | ➖ | ❓ 未测试 | ➖ | 32位(SP1等) / 64位及 VxKex-FULL-Kernel 均未测 |
+| **Android 手机**<br><sub>现代设备 (API 28+ / Android 9+)</sub> | 🚀 优秀支持<br><sub>Android Studio / Mumu已测</sub> | 🌟 **主力支持**<br><sub>每日高频使用</sub> | ➖ | 🚀 优秀支持<br><sub>非逐版测试</sub> | **MediaCodec (+Embed) 直通** |
+| **Android 旧设备**<br><sub>老旧机型 (API < 28)</sub> | 🟢 普通支持<br><sub>模拟器已测</sub> | 🚀 优秀支持<br><sub>小米6/5c/10青春版等已测</sub> | ❓ 未测试 | 🟢 普通支持 | **MediaCodec (+Embed) 直通**<br><sub>偶尔使用，非逐版测试</sub> |
+| **Android 平板 / TV / 盒子**<br><sub>大屏及嵌入式设备</sub> | ✅ 良好支持<br><sub>模拟器/盒子支持</sub> | 🟢 普通支持<br><sub>实机已测</sub> | ❓ 未测试 | 🟢 普通支持<br><sub>老旧电视/盒子</sub> | 已专门适配 **TV 遥控器操作逻辑** |
+| **iOS / iPadOS** | ➖ | 🚀 优秀支持<br><sub>iPad 实机已测</sub> | ➖ | ➖ | 不保证逐版测试 |
+| **Linux** | ✅ 良好支持<br><sub>已有网友反馈好用</sub> | ❓ 未测试 | ➖ | ➖ | 社区反馈支持 |
+
 **特别感谢维护者 @girl-dream 对本项目的关注！**
 
 <span>$\color{blue}{\textsf{高倍速与观看统计：}}$</span>默认倍速、长按倍速与长按倍率系数均可自定义，长按期间可滑动调整临时倍速，持续 2 秒可锁定当前速度；统计区分普通观看/倒带重看、播放/暂停/缓冲与基础/临时倍速，计算实际/名义平均倍速、倍速节约时间、倒带等效倍速与完成率，并记录评论区停留、前进跳转、按 UP 主/年份/直播主播汇总等，完整原始统计可随设置导入导出。
@@ -45,29 +60,48 @@ $\color{red}{\textsf{自定义进度条：}}$ 融合了B站原版、YouTube 两�
 
 **创作中心：** 内置的浏览器允许自定义 User Agent，使得可以使用网页版投稿之类，方便将其作为主力 APP 使用。
 
-## 适配平台
-Android 手机、平板、TV（Arm/×86-64）、iOS（含iPad）、MacOS、Windows（AMD64 安装/绿色）、Linux。
+## 适配平台具体说明
+Android 手机、平板、TV（Arm/×86-64）、iOS（含iPad）、MacOS、Windows（AMD64 安装/绿色）+ x86 32位+ WoA（Arm）、Linux。
+
+- 安卓应当适配：MediaCode + MediaCode_Embed（直通）
+- Windows 应当适配：DX11va（直通，非copy）
+
+> 前序图例说明：  
+> 🌟 **主力支持**：高频使用、逐版验证、硬件直通完美适配  
+> ✅ **良好支持**：实机、模拟器或社区实测通过（非逐版测试）  
+> 🟢 **普通支持**：受限于工程框架或需依赖第三方系统补丁  
+> ❓ **未测试**：理论支持或已编译，但缺乏设备实测  
+> ➖ **不适用**：该平台无此主流架构设备/极为小众 
 ### 完全支持
 Android 手机（API28 + 64位）；Windows 10（实机4070笔记本+7940HX集显均直通），  
 Windows 11（老酷睿核显直通已测，不绿屏）：支持安装版和便携版，Win11 仅64位。
 #### 已支持
-优秀支持：<但非逐版测试> Android 旧手机（API 28-） Android 平板、Android 电视机/大屏/嵌入式/TV（及对应遥控操作逻辑）或 aarch32；  
+优秀支持：<但非逐版测试> 
+- Android 旧手机（API 28-） Android 平板、Android 电视机/大屏/嵌入式/TV（及对应遥控操作逻辑）或 aarch32；  
 使用过 Android Studio，Mumu 模拟器，小米 10青春版，小米6，小米5c 之类的实机做过测试。
 
-良好支持：Windows 7 64位（需要打补丁，虚拟机已测），Windows 8，Windows 8.1（实机+nVidia亮机卡已测，直通，需补丁）  
+良好支持：
+1. Windows 7 64位（需要打补丁，虚拟机已测），Windows 8，Windows 8.1（实机+nVidia亮机卡已测，直通，需补丁）  
+2. Windows On Arm：首次发行版 `2.9.3` 已经有网友实测  
 普通支持：Linux（网友有反馈）、iOS（iPad测、不保证每版测）、Android 32位和×86_64、Android 电视机/盒子
 #### 试验性
-32位 Windows平台：所有 i686（×86_32位），这是JIT，因为Flutter的工程限制；Win10以下仍需打补丁；  
-Windows 10 以下（不含10），可尝试 [VxKex-NEXT](https://github.com/YuZhouRen86/VxKex-NEXT) 方案（勿随意在公司/生产/有SLA环境使用）。
+1. 32位 Windows平台：所有 i686（×86_32位），这是JIT，因为Flutter的工程限制；Win10以下仍需打补丁；
+
+2. Windows 10 以下（不含10），可尝试 [VxKex-NEXT](https://github.com/YuZhouRen86/VxKex-NEXT) 方案（勿随意在公司/生产/有SLA环境使用）。
 #### 未测试
 Windows XP 64位（小众），常见SP1的32位（未测[VxKex-FULL-Kernel](https://github.com/mananpa4/VxKex-FULL-Kernel)，且XP本身三方补丁就多、原版相对用得少）  
 MacOS Intel和自研M芯片机型均未测。
 ### 具体来说：
 #### 经常使用
-Android 手机（16/16+，每天）、Windows 10 AMD64（频繁）  
-电脑主要只使用直通，安卓偶尔会混用 Media Code Embed 和普通 Media Code。
+0. Android 手机（16/16+，每天）、Windows 10 AMD64（频繁）  
+1. 电脑主要只使用直通，安卓偶尔会混用 Media Code Embed 和普通 Media Code。
 #### 偶尔使用
 iOS、Android JIT Debug版
+
+#### 补充说明：
+- **Windows 实测环境**：电脑端日常只用直通。已在 Win10（RTX 4070 独显 + 7940HX 集显）、Win11（老酷睿核显直通，不绿屏）、Win8.1（nVidia 亮机卡直通）及 Win7（虚拟机）实测；Windows on Arm (WoA) 自 `2.9.3` 起已有网友实测。
+- **Android 实测环境**：日常混用 `MediaCodec` 与 `MediaCodec_Embed`。已通过 Android Studio、MuMu 模拟器及小米 10 青春版、小米 6、小米 5c 等实机测试。
+- **32位与旧版 Windows**：所有 Windows `i686` (32位) 因 Flutter 工程限制均为 JIT 模式；Win10 以下系统需打补丁或使用 [VxKex-NEXT](https://github.com/YuZhouRen86/VxKex-NEXT)（勿随意用于公司/生产/有 SLA 环境）。
 
 ## 🔗 友情链接
 小米 中兴 TP 华硕 华为 H3C 腾达 路由器 Web UI 增强测量组件&emsp;
