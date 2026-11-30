@@ -1,5 +1,20 @@
 一切为了提高倍速看视频、节约时间、增加信息熵、少即是多的世界知识思维了解服务！
 
+支持各大CPU架构和操作系统，支持所有主流平台！
+
+## ❤️ 我最喜欢的项目
+[![Version](https://img.shields.io/badge/version-6-orange.svg?logo=github&logoColor=white)](https://github.com/ucxn/ZTE-Stat_Max)&emsp;&nbsp;
+[![Platform](https://img.shields.io/badge/platform-Web-green.svg?logo=javascript&logoColor=white)](https://scriptcat.org/zh-CN)&nbsp;&emsp;
+[![Integration](https://img.shields.io/badge/集成-Home_Assistant-41BDF5.svg?logo=homeassistant&logoColor=white)](https://github.com/ucxn/ZTE-Stat_HA)&nbsp;&emsp;
+[![Reference:APL for Bro](https://img.shields.io/badge/开源-APL_Bro_0.1-3DA639?logo=opensourceinitiative&logoColor=white&labelColor=222222)](https://raw.githubusercontent.com/ucxn/ZTE-Stat_Max/refs/heads/main/LICENSE/APL-Bro-0.1.txt)&nbsp;
+[![Reference:SUL-1.0](https://img.shields.io/badge/SUL-保留显著署名-EA4B71.svg?logo=n8n&logoColor=white&labelColor=040506)](https://github.com/ucxn/ZTE-Stat_Max/blob/main/LICENSE/SUL-1.0.md)&nbsp;
+[![BroWare P-BY 1.0](assets/images/icon.svg)](https://github.com/ucxn/ZTE-Stat_Max/blob/main/LICENSE/BR-PBY-1.0.md)
+
+小米 中兴 TP 华硕 华为 H3C 腾达 路由器 Web UI 增强测量组件&emsp;
+[![Bro-Stat](https://img.shields.io/badge/路由器-Stat__Max-00A381?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://github.com/ucxn/Bro-Stat)
+[![哥哥科技](https://img.shields.io/badge/Network-全品牌路由器增强-FF4C00?style=for-the-badge&logo=github&logoColor=white)](https://github.com/ucxn/ZTE-Stat_Max)\
+<a href="https://www.bilibili.com/video/BV1PtR7B8ECC" target="_blank"><img src="https://img.shields.io/badge/Bilibili-%E8%A7%82%E7%9C%8B%E6%BC%94%E7%A4%BA%E8%A7%86%E9%A2%91-FF8EB3?style=for-the-badge&logo=bilibili&logoColor=white" alt="Bilibili Video"></a>
+
 <div align="center">
   <img width="200" height="200" src="assets/images/logo/logo.png" alt="PiliPlus">
   <h1>PiliBro FreeRate</h1>
@@ -104,10 +119,7 @@ iOS、Android JIT Debug版
 - **32位与旧版 Windows**：所有 Windows `i686` (32位) 因 Flutter 工程限制均为 JIT 模式；Win10 以下系统需打补丁或使用 [VxKex-NEXT](https://github.com/YuZhouRen86/VxKex-NEXT)（勿随意用于公司/生产/有 SLA 环境）。
 
 ## 🔗 友情链接
-小米 中兴 TP 华硕 华为 H3C 腾达 路由器 Web UI 增强测量组件&emsp;
-[![Bro-Stat](https://img.shields.io/badge/路由器-Stat__Max-00A381?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://github.com/ucxn/Bro-Stat)<br>
-兄弟项目，路由器接入HA 米家智能集成&nbsp;⇨&nbsp;<a href="https://github.com/ucxn/ZTE-Stat_HA" target="_blank"><img src="https://img.shields.io/badge/HACS-ZTE--Stat__Home%20Assistant-41BDF5?style=for-the-badge&logo=homeassistant&logoColor=white" alt="ZTE HACS"></a>&nbsp;&nbsp;&nbsp;<a href="https://www.bilibili.com/video/BV1PtR7B8ECC" target="_blank"><img src="https://img.shields.io/badge/Bilibili-%E8%A7%82%E7%9C%8B%E6%BC%94%E7%A4%BA%E8%A7%86%E9%A2%91-FF8EB3?style=for-the-badge&logo=bilibili&logoColor=white" alt="Bilibili Video"></a>
-
+兄弟项目，路由器接入HA 米家智能集成&nbsp;⇨&nbsp;<a href="https://github.com/ucxn/ZTE-Stat_HA" target="_blank"><img src="https://img.shields.io/badge/HACS-ZTE--Stat__Home%20Assistant-41BDF5?style=for-the-badge&logo=homeassistant&logoColor=white" alt="ZTE HACS"></a>&nbsp;&nbsp;&nbsp;
 [![Anti PCDN](https://img.shields.io/badge/Network-脚本推荐-FF4C00?style=for-the-badge&logo=github&logoColor=white)](https://github.com/ucxn/Ban-PCDN_Anti-P2P)
 
 
