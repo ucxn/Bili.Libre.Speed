@@ -3,25 +3,21 @@ import 'package:PiliBro/http/browser_ua.dart';
 import 'package:PiliBro/http/constants.dart';
 import 'package:PiliBro/http/init.dart';
 import 'package:PiliBro/utils/accounts.dart';
+import 'package:PiliBro/utils/accounts/account.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
-
-// 引入需要的依赖，绝不心慈手软
 import 'package:PiliBro/http/video.dart';
 import 'package:PiliBro/utils/id_utils.dart';
-import 'package:PiliBro/utils/bili_app.dart';
 
 abstract final class DailyCheckin {
   static bool get _vip => Pref.userInfoCache?.vipStatus == 1;
-
   static Options _form([Map<String, String>? headers]) => Options(
     contentType: Headers.formUrlEncodedContentType,
     headers: headers,
     extra: {'account': Accounts.main},
   );
-
   static const _comics = [
     (28616, 492793),
     (29665, 570343),
@@ -48,39 +44,30 @@ abstract final class DailyCheckin {
     );
   }
 
-  // 毫无防御性编程
   static Future<String?> _dailyWatch() async {
-    const bvid = 'BV19ZpB64E6D';  
-    // 直接拿视频信息，拿不到就抛异常
-    final intro = await VideoHttp.videoIntro(bvid: bvid);
-    final cid = intro.data!.cid; 
-    final aid = IdUtils.bv2av(bvid);
-    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    
-    final params = {
-      'aid': aid.toString(),
-      'cid': cid.toString(),
-      'mid': Accounts.main.mid.toString(),
-      'played_time': '120',
-      'realtime': '120',
-      'start_ts': (now - 120).toString(),
-      'type': '3',
-      'sub_type': '0',
-      'dt': '2',
-      'last_play_progress_time': '120',
-      'max_play_progress_time': '120',
-      'spmid': 'main.ugc-video-detail.0.0',
-      'from_spmid': 'tm.recommend.0.0',
-    };
-
-    // 用 APP 端接口直接艹进去！用 BiliApp.android 签名。
     await VideoHttp.heartBeatMobile(
-      BiliApp.android, 
-      Accounts.main, 
-      Accounts.main.accessKey!, 
-      params,
+      Accounts.main.app,
+      Accounts.main as LoginAccount,
+      Accounts.main.accessKey!,
+      {
+        'aid': IdUtils.bv2av('BV19ZpB64E6D').toString(),
+        'cid': (await VideoHttp.videoIntro(bvid: 'BV19ZpB64E6D')).data!.cid
+            .toString(),
+        'mid': Accounts.main.mid.toString(),
+        'played_time': '120',
+        'realtime': '120',
+        'start_ts':
+            ((DateTime.now().millisecondsSinceEpoch ~/ 1000) - 120).toString(),
+        'type': '3',
+        'sub_type': '0',
+        'dt': '2',
+        'last_play_progress_time': '120',
+        'max_play_progress_time': '120',
+        'spmid': 'main.ugc-video-detail.0.0',
+        'from_spmid': 'tm.recommend.0.0',
+      },
     );
-    return null; // 成功了就不管了
+    return null;
   }
 
   static Future<void> _report(List<Future<String?>> tasks) async {
@@ -146,25 +133,6 @@ abstract final class DailyCheckin {
       options: _form(),
     ),
   );
-
-  static Future<String?> _vipPoints() async {
-    final now = DateTime.now().millisecondsSinceEpoch;
-    return _check(
-      '大会员积分签到',
-      await Request().post(
-        '/pgc/activity/score/task/sign2',
-        queryParameters: {
-          'mobi_app': 'android',
-          'platform': 'android',
-          'csrf': Accounts.main.csrf,
-        },
-        data: {'device': 'phone', 't': now, 'ts': now ~/ 1000},
-        options: _form({
-          'referer': 'https://big.bilibili.com/mobile/bigPoint/task',
-        }),
-      ),
-    );
-  }
 
   static Future<String?> _share() async => _check(
     '分享视频',
