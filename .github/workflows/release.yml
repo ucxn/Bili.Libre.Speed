@@ -640,7 +640,7 @@ jobs:
           $exe = 'pilibro.exe'
           $iconPath = (Resolve-Path "windows/runner/resources/app_icon.ico").Path
           $outDir = New-Item -ItemType Directory -Force -Path "PiliBro-Win-ARM64-Setup"
-          $outBase = "PiliBro_windows_${{ env.artifact_version }}_arm64_setup"
+          $outBase = "PiliBro_WoA_${{ env.artifact_version }}_aarch64_setup"
           $iss = Get-Content "windows/packaging/exe/inno_setup.iss" -Raw -Encoding UTF8
           $replacements = @{
             '{{APP_ID}}'               = '5ef970f9-2b9e-4155-b7d6-a9d4dbd6b226'
@@ -668,7 +668,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: release-windows-arm64
-          path: PiliBro-Win-ARM64-Setup/PiliBro_windows_*_arm64_setup.exe
+          path: PiliBro-Win-ARM64-Setup/PiliBro_WoA_*_aarch64_setup.exe
           if-no-files-found: error
           retention-days: 7
 
@@ -740,7 +740,7 @@ jobs:
               "windows_setup": one("PiliBro_windows_*_x64_setup.exe"),
               "windows_portable": one("PiliBro_windows_*_x64_portable.rar"),
               "windows_x86": maybe_one("PiliBro_windows_*_x86_portable.7z"),
-              "windows_arm64": maybe_one("PiliBro_windows_*_arm64_setup.exe"),
+              "windows_arm64": maybe_one("PiliBro_WoA_*_aarch64_setup.exe"),
               "ios": maybe_one("PiliBro_ios_*.ipa"),
               "mac": maybe_one("PiliBro_macos_*.dmg"),
               "linux_targz": maybe_one("PiliBro_linux_*_amd64.tar.gz"),
@@ -826,7 +826,7 @@ jobs:
 
           <a href="{win_x86}"><img alt="Windows" height="28" src="{win_logo}" /></a> <a href="{win_x86}"><img alt="Old desktop" height="42" src="{desktop}" /></a>''')
           else:
-              parts.append(f'''Windows x86_64 [下载]({win_setup})
+              parts.append(f'''Windows x64位 [下载]({win_setup})
 
           <a href="{win_setup}"><img alt="Windows" height="28" src="{win_logo}" /></a> [![AMD](https://img.shields.io/badge/%20-ED1C24?style=for-the-badge&logo=amd&logoColor=white&logoSize=auto)]({win_portable}) <a href="{win_setup}"><img alt="Gaming laptop" height="42" src="{laptop}" /></a>
 
@@ -836,7 +836,7 @@ jobs:
               win_arm64 = asset_url("windows_arm64")
               parts.append(f'''Windows ARM64（WoA 原生） [下载]({win_arm64})
 
-          [![Windows ARM64](https://img.shields.io/badge/Windows%20on%20ARM-ARM64原生-0078D4?style=for-the-badge&logo=windows&logoColor=white)]({win_arm64})''')
+          [![WoA aarch64](https://img.shields.io/badge/WoA-aarch64原生-0091BD?style=for-the-badge&logo=arm&logoColor=white)]({win_arm64}) [![Qualcomm Snapdragon](https://img.shields.io/badge/Snapdragon-3253DC?style=for-the-badge&logo=qualcomm&logoColor=white)]({win_arm64})''')
 
           if files["mac"] or files["ios"] or files["linux_targz"]:
               parts.append("---")
