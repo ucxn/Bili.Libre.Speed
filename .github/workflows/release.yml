@@ -61,6 +61,9 @@ jobs:
   validate:
     name: 检查发布条件
     runs-on: ubuntu-latest
+    outputs:
+      mac_ts: ${{ steps.check.outputs.mac_ts }}
+      ios_ts: ${{ steps.check.outputs.ios_ts }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -68,6 +71,7 @@ jobs:
           fetch-depth: 0
 
       - name: Validate
+        id: check
         shell: bash
         env:
           TAG: ${{ inputs.tag }}
@@ -95,6 +99,8 @@ jobs:
               exit 1
             fi
           fi
+          echo "mac_ts=$(TZ=Asia/Shanghai date +%y%j%H%M)" >> "$GITHUB_OUTPUT"
+          echo "ios_ts=$(TZ=Asia/Shanghai date +%y%m%d-%H%M%S)" >> "$GITHUB_OUTPUT"
 
   android:
     name: Android
@@ -173,7 +179,7 @@ jobs:
         run: |
           for file in build/app/outputs/flutter-apk/app-*-release.apk; do
             abi=$(echo "$file" | sed -E 's|.*app-(.*)-release\.apk|\1|')
-            mv "$file" "PiliBro_android_${{ env.version }}_${abi}.apk"
+            mv "$file" "PiliBro_android_${{ env.artifact_version }}_${abi}.apk"
           done
 
       - name: Upload Android
@@ -212,7 +218,8 @@ jobs:
         env:
           BUILD_NUMBER_OVERRIDE: ${{ inputs.build_number }}
           RELEASE_TAG_OVERRIDE: ${{ inputs.tag }}
-        run: lib/scripts/build.ps1
+          WORKFLOW_START_IOS: ${{ needs.validate.outputs.ios_ts }}
+        run: lib/scripts/build.ps1 ios
 
       - name: Apply Patch
         shell: pwsh
@@ -224,7 +231,7 @@ jobs:
           flutter build ios --release --no-codesign --dart-define-from-file=pili_release.json --no-pub
           ln -sf ./build/ios/iphoneos Payload
           find Payload/Runner.app/Frameworks -type d -name "*.framework" -exec codesign --force --sign - --preserve-metadata=identifier,entitlements {} \;
-          zip -r9 "PiliBro_ios_${{ env.version }}.ipa" Payload/Runner.app
+          zip -r9 "PiliBro_ios_${{ env.artifact_version }}.ipa" Payload/Runner.app
 
       - name: Upload iOS
         uses: actions/upload-artifact@v7
@@ -262,7 +269,8 @@ jobs:
         env:
           BUILD_NUMBER_OVERRIDE: ${{ inputs.build_number }}
           RELEASE_TAG_OVERRIDE: ${{ inputs.tag }}
-        run: lib/scripts/build.ps1
+          WORKFLOW_START_MAC: ${{ needs.validate.outputs.mac_ts }}
+        run: lib/scripts/build.ps1 macos
 
       - name: Apply Patch
         shell: pwsh
@@ -277,7 +285,7 @@ jobs:
         run: |
           npm install --global create-dmg
           create-dmg build/macos/Build/Products/Release/PiliBro.app || true
-          mv PiliBro*.dmg "PiliBro_macos_${{ env.version }}.dmg"
+          mv PiliBro*.dmg "PiliBro_macos_${{ env.artifact_version }}.dmg"
 
       - name: Upload macOS
         uses: actions/upload-artifact@v7
@@ -321,7 +329,7 @@ jobs:
         env:
           BUILD_NUMBER_OVERRIDE: ${{ inputs.build_number }}
           RELEASE_TAG_OVERRIDE: ${{ inputs.tag }}
-        run: lib/scripts/build.ps1
+        run: lib/scripts/build.ps1 linux
 
       - name: Apply Patch
         shell: pwsh
@@ -333,13 +341,13 @@ jobs:
 
       - name: Package tar.gz
         shell: bash
-        run: tar -zcvf "PiliBro_linux_${{ env.version }}_amd64.tar.gz" -C build/linux/x64/release/bundle .
+        run: tar -zcvf "PiliBro_linux_${{ env.artifact_version }}_amd64.tar.gz" -C build/linux/x64/release/bundle .
 
       - name: Package deb
         shell: bash
         run: |
-          mkdir "PiliBro_linux_${{ env.version }}_amd64"
-          pushd "PiliBro_linux_${{ env.version }}_amd64"
+          mkdir "PiliBro_linux_${{ env.artifact_version }}_amd64"
+          pushd "PiliBro_linux_${{ env.artifact_version }}_amd64"
           mkdir -p opt/PiliBro usr/share/applications usr/share/icons/hicolor/512x512/apps
           cp -r ../build/linux/x64/release/bundle/* opt/PiliBro
           cp -r ../assets/linux/DEBIAN .
@@ -356,7 +364,7 @@ jobs:
           chmod 0644 DEBIAN/control DEBIAN/md5sums
           chmod 0755 DEBIAN/postinst DEBIAN/postrm DEBIAN/prerm
           popd
-          dpkg-deb --build --verbose --root-owner-group "PiliBro_linux_${{ env.version }}_amd64"
+          dpkg-deb --build --verbose --root-owner-group "PiliBro_linux_${{ env.artifact_version }}_amd64"
 
       - name: Package rpm
         shell: bash
@@ -419,7 +427,7 @@ jobs:
           SPEC_EOF
           sed -i "s/DATE/${DATE}/g" "$RPM_BUILD_ROOT/SPECS/pilibro.spec"
           rpmbuild --define "_topdir $RPM_BUILD_ROOT" -bb "$RPM_BUILD_ROOT/SPECS/pilibro.spec"
-          find "$RPM_BUILD_ROOT/RPMS" -name "*.rpm" -exec mv {} "PiliBro_linux_${{ env.version }}_amd64.rpm" \;
+          find "$RPM_BUILD_ROOT/RPMS" -name "*.rpm" -exec mv {} "PiliBro_linux_${{ env.artifact_version }}_amd64.rpm" \;
 
       - name: Package AppImage
         shell: bash
@@ -443,7 +451,7 @@ jobs:
           exec "${HERE}/usr/bin/pilibro" "$@"
           APPRUN_EOF
           chmod +x "$APPDIR/AppRun"
-          ARCH=x86_64 ./appimagetool-x86_64.AppImage "$APPDIR" "PiliBro_linux_${{ env.version }}_amd64.AppImage"
+          ARCH=x86_64 ./appimagetool-x86_64.AppImage "$APPDIR" "PiliBro_linux_${{ env.artifact_version }}_amd64.AppImage"
 
       - name: Upload Linux
         uses: actions/upload-artifact@v7
@@ -509,7 +517,7 @@ jobs:
         env:
           BUILD_NUMBER_OVERRIDE: ${{ inputs.build_number }}
           RELEASE_TAG_OVERRIDE: ${{ inputs.tag }}
-        run: lib/scripts/build.ps1
+        run: lib/scripts/build.ps1 windows_x64
 
       - name: Apply Patch
         shell: pwsh
@@ -530,7 +538,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path "PiliBro-Win-Setup" | Out-Null
           Move-Item "build/windows/x64/runner/Release/*" "Release/PiliBro-Win/"
           Get-ChildItem "dist" -Recurse -Filter *.exe | ForEach-Object {
-            Move-Item $_.FullName "PiliBro-Win-Setup/PiliBro_windows_${{ env.version }}_x64_setup.exe"
+            Move-Item $_.FullName "PiliBro-Win-Setup/PiliBro_windows_${{ env.artifact_version }}_x64_setup.exe"
           }
 
       - name: Portable uses generic x86_64 libmpv
@@ -543,7 +551,7 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item "windows/packaging/win32/Win7 跑不了？报错：参考方案！.txt" "Release/PiliBro-Win/"
-          & $env:RAR_EXE a -ep1 -ma5 -m5 -s -md512m -r "PiliBro_windows_${{ env.version }}_x64_portable.rar" "Release/PiliBro-Win/*"
+          & $env:RAR_EXE a -ep1 -ma5 -m5 -s -md512m -r "PiliBro_windows_${{ env.artifact_version }}_x64_portable.rar" "Release/PiliBro-Win/*"
           if ($LASTEXITCODE -ne 0) {
             exit $LASTEXITCODE
           }
@@ -601,7 +609,7 @@ jobs:
         env:
           BUILD_NUMBER_OVERRIDE: ${{ inputs.build_number }}
           RELEASE_TAG_OVERRIDE: ${{ inputs.tag }}
-        run: lib/scripts/build.ps1
+        run: lib/scripts/build.ps1 windows_arm64
 
       - name: Apply Patch
         shell: pwsh
@@ -632,7 +640,7 @@ jobs:
           $exe = 'pilibro.exe'
           $iconPath = (Resolve-Path "windows/runner/resources/app_icon.ico").Path
           $outDir = New-Item -ItemType Directory -Force -Path "PiliBro-Win-ARM64-Setup"
-          $outBase = "PiliBro_windows_${{ env.version }}_arm64_setup"
+          $outBase = "PiliBro_windows_${{ env.artifact_version }}_arm64_setup"
           $iss = Get-Content "windows/packaging/exe/inno_setup.iss" -Raw -Encoding UTF8
           $replacements = @{
             '{{APP_ID}}'               = '5ef970f9-2b9e-4155-b7d6-a9d4dbd6b226'
