@@ -42,9 +42,10 @@ abstract final class DailyCheckin {
       (_) => _report([
         if (Pref.mangaCheckin) ...[_manga(), _mangaRead(_comics[day & 7])],
         _share(),
-        if (_vip)
-          _dailyWatch().then((_) => _vipExp())
-        else
+        if (_vip) ...[
+          _vipPoints(),
+          _dailyWatch().then((_) => _vipExp()),
+        ] else
           _dailyWatch(),
         if (Pref.silver2coin) _silver2coin(),
       ]),
@@ -189,6 +190,25 @@ abstract final class DailyCheckin {
       options: _form(),
     ),
   );
+
+  static Future<String?> _vipPoints() async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return _check(
+      '大会员积分签到',
+      await Request().post(
+        '/pgc/activity/score/task/sign2',
+        queryParameters: {
+          'mobi_app': 'android',
+          'platform': 'android',
+          'csrf': Accounts.main.csrf,
+        },
+        data: {'device': 'phone', 't': now, 'ts': now ~/ 1000},
+        options: _form({
+          'referer': 'https://big.bilibili.com/mobile/bigPoint/task',
+        }),
+      ),
+    );
+  }
 
   static Future<String?> _share() async => _check(
     '分享视频',
