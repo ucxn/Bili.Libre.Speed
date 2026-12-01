@@ -99,18 +99,16 @@ try {
             $artifactVersion = "$versionName+$versionCode"
         }
         'macos' {
-            $macTs = [string]$env:WORKFLOW_START_MAC
-            if ([string]::IsNullOrWhiteSpace($macTs)) {
-                $macTs = "$datePrefix$($chinaNow.ToString('HHmm'))"
+            if ([string]::IsNullOrWhiteSpace($env:WORKFLOW_START_MAC)) {
+                throw "WORKFLOW_START_MAC is required for macos builds"
             }
-            $artifactVersion = "$versionName+$macTs"
+            $artifactVersion = "$versionName+$($env:WORKFLOW_START_MAC)"
         }
         'ios' {
-            $iosTs = [string]$env:WORKFLOW_START_IOS
-            if ([string]::IsNullOrWhiteSpace($iosTs)) {
-                $iosTs = $chinaNow.ToString('yyMMdd-HHmmss')
+            if ([string]::IsNullOrWhiteSpace($env:WORKFLOW_START_IOS)) {
+                throw "WORKFLOW_START_IOS is required for ios builds"
             }
-            $artifactVersion = "$versionName+$iosTs"
+            $artifactVersion = "$versionName+$($env:WORKFLOW_START_IOS)"
         }
         default {
             $artifactVersion = "$versionName+$versionCode"

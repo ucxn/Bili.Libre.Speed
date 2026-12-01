@@ -14,7 +14,6 @@ import 'package:PiliBro/services/daily_checkin.dart';
 import 'package:PiliBro/utils/accounts.dart';
 import 'package:PiliBro/utils/accounts/account.dart';
 import 'package:PiliBro/utils/android/android_helper.dart';
-import 'package:PiliBro/utils/connectivity_utils.dart';
 import 'package:PiliBro/utils/page_utils.dart';
 import 'package:PiliBro/utils/share_utils.dart';
 import 'package:PiliBro/utils/storage.dart';
@@ -66,11 +65,7 @@ abstract final class Update {
   static ({bool systemVpn, bool appVpn}) _readAndroidVpn() {
     if (!Platform.isAndroid) return (systemVpn: false, appVpn: false);
     final info = PiliAndroidHelper.networkInfo();
-    if (info != null) {
-      return (systemVpn: info.systemVpn, appVpn: info.vpn);
-    }
-    final cur = ConnectivityUtils.current;
-    return (systemVpn: cur?.systemVpn ?? false, appVpn: cur?.vpn ?? false);
+    return (systemVpn: info?.systemVpn ?? false, appVpn: info?.vpn ?? false);
   }
 
   static bool _hasWindowsSystemProxy() {
@@ -361,9 +356,7 @@ abstract final class Update {
                                 ),
                                 TextButton(
                                   onPressed: () => PageUtils.launchURL(
-                                    BuildConfig.commitHash.isNotEmpty
-                                        ? '${Constants.sourceCodeUrl}/compare/${BuildConfig.commitHash}..${Uri.encodeComponent(version)}'
-                                        : '${Constants.sourceCodeUrl}/commits/${Constants.sourceBranch}',
+                                    '${Constants.sourceCodeUrl}/compare/${BuildConfig.versionName}..$version',
                                   ),
                                   child: Text(
                                     "点此查看完整更新(即commit)内容",
@@ -584,7 +577,7 @@ abstract final class Update {
     final isExeInstaller = Platform.isWindows && fileName.endsWith('.exe');
     final baseDir = isExeInstaller || Platform.isIOS
         ? await getTemporaryDirectory()
-        : (await getDownloadsDirectory()) ?? await getTemporaryDirectory();
+        : (await getDownloadsDirectory())!;
     final dir = isExeInstaller || Platform.isIOS
         ? Directory('${baseDir.path}/installer')
         : baseDir;

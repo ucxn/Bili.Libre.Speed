@@ -79,11 +79,11 @@ class _VolumeControlButtonState extends State<VolumeControlButton> {
 
   void _scheduleHide() {
     _hideTimer?.cancel();
-    _syncControlsLock();
     if (_hoverIcon || _hoverCapsule || _dragging) return;
     _hideTimer = Timer(const Duration(milliseconds: 180), () {
       if (mounted && !_hoverIcon && !_hoverCapsule && !_dragging) {
         if (_portal.isShowing) _portal.hide();
+        _syncControlsLock();
       }
     });
   }

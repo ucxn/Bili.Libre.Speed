@@ -6,8 +6,8 @@ import 'package:PiliBro/common/widgets/button/icon_button.dart';
 import 'package:PiliBro/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliBro/common/widgets/selection_text.dart';
 import 'package:PiliBro/services/logger.dart';
+import 'package:PiliBro/utils/app_scheme.dart';
 import 'package:PiliBro/utils/date_utils.dart';
-import 'package:PiliBro/utils/page_utils.dart';
 import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/storage_key.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
@@ -145,7 +145,7 @@ class _LogsPageState extends State<LogsPage> {
               ),
               PopupMenuItem(
                 onTap: () =>
-                    PageUtils.launchURL('${Constants.sourceCodeUrl}/issues'),
+                    PiliScheme.videoPush(117434824589788, null),
                 child: const Text('错误反馈'),
               ),
               PopupMenuItem(

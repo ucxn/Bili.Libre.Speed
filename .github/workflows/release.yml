@@ -595,7 +595,6 @@ jobs:
           $ErrorActionPreference = 'Stop'
           # subosito/flutter-action 在 windows-11-arm 上不认 release manifest，直接浅克隆对应版本让 Flutter 自行拉取 dartsdk-windows-arm64
           $ver = (Select-String -Path pubspec.yaml -Pattern 'flutter:\s*[''"]?([0-9]+\.[0-9]+\.[0-9]+)' | Select-Object -First 1).Matches[0].Groups[1].Value
-          if (-not $ver) { $ver = 'stable' }
           $flutterDir = Join-Path $env:RUNNER_TEMP 'flutter'
           git clone --depth 1 --branch $ver https://github.com/flutter/flutter.git $flutterDir
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
