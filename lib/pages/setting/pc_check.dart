@@ -38,6 +38,10 @@ abstract final class PcCheck {
   }
 
   static void show() {
+    if (Abi.current() == Abi.windowsArm64) {
+      _showArm64();
+      return;
+    }
     final app32 = _app32, os64 = _os64, v3 = _v3, installed = _installed;
     final gpu = _exe
         .lookupFunction<Pointer<Utf16> Function(), Pointer<Utf16> Function()>(
@@ -131,4 +135,42 @@ abstract final class PcCheck {
               onPressed: SmartDialog.dismiss,
               child: const Text('知道了'),
             ), ],);
-      },    );  }}
+      },
+    );
+  }
+
+  static void _showArm64() {
+    SmartDialog.show(
+      useSystem: true,
+      animationType: SmartAnimationType.centerFade_otherSlide,
+      builder: (context) => AlertDialog(
+        title: const Text('电脑位宽与视频流畅度诊断'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 8,
+          children: [
+            Text(
+              'ARM 架构，没有两套 mpv 内核和安装包，诊断功能不适用。',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const Text(
+              '64 位自带的播放内核可以直接用。',
+              style: TextStyle(color: Colors.green),
+            ),
+            const Text(
+              '已跳过诊断，请直接看实际用 DX11 直通播放视频的体验。',
+              style: TextStyle(color: Color(0xFF0091BD)),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: SmartDialog.dismiss,
+            child: const Text('知道了'),
+          ),
+        ],
+      ),
+    );
+  }
+}
