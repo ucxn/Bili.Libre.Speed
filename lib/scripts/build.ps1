@@ -58,16 +58,13 @@ try {
     }
 
     $commitCount = [int](git rev-list --count HEAD).Trim()
-    $isAndroid = $Arg -ieq 'android'
-    $artifactVersion = $null
+    $platform = $Arg.Trim().ToLowerInvariant()
+    $isAndroid = $platform -eq 'android'
+    $chinaNow = [DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8))
+    $datePrefix = '{0:D2}{1:D3}' -f ($chinaNow.Year % 100), $chinaNow.DayOfYear
 
-    if ($isAndroid) {
-        if ($commitCount -gt 9999) {
-            throw "Android date+commit build number requires commit count <= 9999, got $commitCount"
-        }
-        $chinaNow = [DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8))
-        $datePrefix = '{0:D2}{1:D3}' -f ($chinaNow.Year % 100), $chinaNow.DayOfYear
-        $artifactVersion = "$versionName+$datePrefix$($chinaNow.ToString('HHmm'))"
+    if ($isAndroid -and $commitCount -gt 9999) {
+        throw "Android date+commit build number requires commit count <= 9999, got $commitCount"
     }
 
     if ([string]::IsNullOrWhiteSpace($buildNumberOverride) -or $buildNumberOverride -eq '0') {
@@ -88,17 +85,44 @@ try {
         throw "build number '$buildNumberOverride' must be 0 or a positive integer"
     }
 
-    if (-not $isAndroid) {
-        $artifactVersion = "$versionName+$versionCode"
+    switch ($platform) {
+        'android' {
+            $artifactVersion = "$versionName+$versionCode"
+        }
+        'linux' {
+            $artifactVersion = "$versionName+$commitCount-$versionCode"
+        }
+        'windows_x64' {
+            $artifactVersion = "$versionName+$commitCount"
+        }
+        'windows_arm64' {
+            $artifactVersion = "$versionName+$versionCode"
+        }
+        'macos' {
+            $macTs = [string]$env:WORKFLOW_START_MAC
+            if ([string]::IsNullOrWhiteSpace($macTs)) {
+                $macTs = "$datePrefix$($chinaNow.ToString('HHmm'))"
+            }
+            $artifactVersion = "$versionName+$macTs"
+        }
+        'ios' {
+            $iosTs = [string]$env:WORKFLOW_START_IOS
+            if ([string]::IsNullOrWhiteSpace($iosTs)) {
+                $iosTs = $chinaNow.ToString('yyMMdd-HHmmss')
+            }
+            $artifactVersion = "$versionName+$iosTs"
+        }
+        default {
+            $artifactVersion = "$versionName+$versionCode"
+        }
     }
 
     $commitHash = (git rev-parse HEAD).Trim()
 
+    Write-Host "Platform: $(if ($platform) { $platform } else { 'default' })"
     Write-Host "Version name: $versionName"
     Write-Host "Build number: $versionCode ($buildNumberSource)"
-    if ($isAndroid) {
-        Write-Host "Android artifact version: $artifactVersion"
-    }
+    Write-Host "Artifact version: $artifactVersion"
     Write-Host "Full version: $versionName+$versionCode"
 
     $updatedContent = foreach ($line in (Get-Content -Path 'pubspec.yaml' -Encoding UTF8)) {
