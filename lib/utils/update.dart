@@ -423,7 +423,7 @@ abstract final class Update {
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
-                                    '浏览器更新',
+                                    '用浏览器打开',
                                     style: TextStyle(
                                       fontSize: 13,
                                       color: colorScheme.onSurface,

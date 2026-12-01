@@ -141,6 +141,9 @@ abstract final class Api {
   // csrf	str	CSRF Token（位于cookie）	必要
   static const String ugcTriple = '/x/web-interface/archive/like/triple';
 
+  // 改用app端一键三连接口
+  static const String ugcTripleApp = '${HttpString.appBaseUrl}/x/v2/view/like/triple';
+
   static const String pgcTriple = '/pgc/season/episode/like/triple';
 
   // 获取指定用户创建的所有收藏夹信息

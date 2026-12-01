@@ -597,6 +597,22 @@ abstract final class VideoHttp {
     }
   }
 
+  // 一键三连（App 端接口）
+  static Future<LoadingState<UgcTriple>> ugcTripleApp({
+    required String bvid,
+  }) async {
+    final res = await Request().post(
+      Api.ugcTripleApp,
+      data: {'aid': IdUtils.bv2av(bvid).toString()},
+      options: Options(contentType: Headers.formUrlEncodedContentType),
+    );
+    if (res.data['code'] == 0) {
+      return Success(UgcTriple.fromJson(res.data['data']));
+    } else {
+      return Error(res.data['message']);
+    }
+  }
+
   // （取消）点赞
   static Future<LoadingState<String>> likeVideo({
     required String bvid,

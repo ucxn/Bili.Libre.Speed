@@ -76,6 +76,13 @@ List<SettingsModel> get extraSettings => [
       onTap: (context) => Get.toNamed('/sponsorBlock'),
     ),
   ),
+  NormalModel(
+    title: '使用新版三连方案',
+    leading: const Icon(Icons.thumb_up_outlined),
+    getSubtitle: () =>
+        '当前: ${switch (Pref.tripleMode) { 0 => '默认', 1 => '改进', _ => '回退' }} · 不是分别触发，依然是正宗的一键三连',
+    onTap: _showTripleModeDialog,
+  ),
   PopupModel<SkipType>(
     title: '番剧头尾跳过类型',
     leading: const Icon(MdiIcons.debugStepOver),
@@ -617,6 +624,27 @@ void _showCacheDialog(BuildContext context, VoidCallback setState) {
       ],
     ),
   );
+}
+
+Future<void> _showTripleModeDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  final mode = await showDialog<int>(
+    context: context,
+    builder: (context) => SelectDialog<int>(
+      title: '使用新版三连方案',
+      value: Pref.tripleMode,
+      values: const [
+        (0, '默认'),
+        (1, '改进'),
+        (2, '回退'),
+      ],
+    ),
+  );
+  if (mode == null) return;
+  await GStorage.setting.put(SettingBoxKey.tripleMode, mode);
+  setState();
 }
 
 Future<void> _showWebviewUaDialog(

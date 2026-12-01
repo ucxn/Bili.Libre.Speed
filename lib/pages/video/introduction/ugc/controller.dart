@@ -301,7 +301,18 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
       SmartDialog.showToast('已三连');
       return;
     }
-    final result = await VideoHttp.ugcTriple(bvid: bvid);
+    final mode = Pref.tripleMode;
+    var usedFallback = false;
+    var result = mode == 1
+        ? await VideoHttp.ugcTripleApp(bvid: bvid)
+        : await VideoHttp.ugcTriple(bvid: bvid);
+    if (mode == 2 && result is! Success) {
+      final retry = await VideoHttp.ugcTripleApp(bvid: bvid);
+      if (retry is Success) {
+        result = retry;
+        usedFallback = true;
+      }
+    }
     if (result case Success(:final response)) {
       PlaybackStatsService.markInteraction(
         8 |
@@ -327,7 +338,9 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
       if (!hasCoin) {
         SmartDialog.showToast('投币失败');
       } else {
-        SmartDialog.showToast('三连成功');
+        SmartDialog.showToast(
+          usedFallback ? '耶✌️成功采用 PiliBro 方案三连成功绕过风控～' : '三连成功',
+        );
       }
     } else {
       result.toast();

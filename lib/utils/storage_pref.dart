@@ -1820,6 +1820,10 @@ abstract final class Pref {
   static double get desktopVolume =>
       _setting.get(SettingBoxKey.desktopVolume, defaultValue: 1.0);
 
+  /// 一键三连方案：0 默认(Web) / 1 改进(App) / 2 回退(Web失败自动切App)
+  static int get tripleMode =>
+      _setting.get(SettingBoxKey.tripleMode, defaultValue: 2);
+
   static SkipType get pgcSkipType =>
       SkipType.values[_setting.get(SettingBoxKey.pgcSkipType) ??
           SkipType.skipOnce.index];
