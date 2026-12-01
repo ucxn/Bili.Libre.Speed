@@ -106,6 +106,7 @@ class _WhisperPageState extends State<WhisperPage> {
                 builder: (context, _, __) {
                   final latest = CommentHelperService.latest;
                   if (latest == null) return const SizedBox.shrink();
+                  final unread = CommentHelperService.unreadCount;
                   return ListTile(
                     contentPadding: EdgeInsets.fromLTRB(
                       16 + padding.left,
@@ -124,8 +125,13 @@ class _WhisperPageState extends State<WhisperPage> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Get.toNamed('/commentHelper'),
+                    trailing: unread > 0
+                        ? Badge(label: Text(unread > 99 ? '99+' : '$unread'))
+                        : const Icon(Icons.chevron_right),
+                    onTap: () {
+                      CommentHelperService.markAllRead();
+                      Get.toNamed('/commentHelper');
+                    },
                   );
                 },
               ),

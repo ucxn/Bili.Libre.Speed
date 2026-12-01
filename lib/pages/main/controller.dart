@@ -13,6 +13,7 @@ import 'package:PiliBro/pages/dynamics/controller.dart';
 import 'package:PiliBro/pages/home/controller.dart';
 import 'package:PiliBro/pages/mine/view.dart';
 import 'package:PiliBro/services/account_service.dart';
+import 'package:PiliBro/services/comment_helper_service.dart';
 import 'package:PiliBro/utils/extension/get_ext.dart';
 import 'package:PiliBro/utils/extension/iterable_ext.dart';
 import 'package:PiliBro/utils/feed_back.dart';
@@ -117,18 +118,21 @@ class MainController extends GetxController
     }
   }
 
-  Future<int> _msgUnread() async {
+  Future<({int count, bool hasUnfollow})> _msgUnread() async {
     if (msgUnReadTypes.contains(MsgUnReadType.pm)) {
       if (await MsgHttp.msgUnread() case Success(:final response)) {
-        return response.followUnread +
-            response.unfollowUnread +
-            response.bizMsgFollowUnread +
-            response.bizMsgUnfollowUnread +
-            response.unfollowPushMsg +
-            response.customUnread;
+        return (
+          count: response.followUnread +
+              response.bizMsgFollowUnread +
+              response.customUnread,
+          hasUnfollow: response.unfollowUnread +
+                  response.bizMsgUnfollowUnread +
+                  response.unfollowPushMsg >
+              0,
+        );
       }
     }
-    return 0;
+    return (count: 0, hasUnfollow: false);
   }
 
   Future<int> _msgFeedUnread() async {
@@ -174,13 +178,12 @@ class MainController extends GetxController
       return;
     }
 
-    final count = (await Future.wait([_msgUnread(), _msgFeedUnread()])).sum;
+    final (pm, feed) = await (_msgUnread(), _msgFeedUnread()).wait;
+    final count = pm.count + feed + CommentHelperService.unreadCount;
 
-    final countStr = count == 0
-        ? null
-        : count > 99
-        ? '99+'
-        : count.toString();
+    final countStr = count > 0
+        ? (count > 99 ? '99+' : count.toString())
+        : (pm.hasUnfollow ? '' : null);
     if (msgUnReadCount.value == countStr) {
       if (isChangeType) {
         msgUnReadCount.refresh();

@@ -285,7 +285,10 @@ Widget msgBadge(MainController mainController) {
     () {
       if (mainController.accountService.isLogin.value) {
         final count = mainController.msgUnReadCount.value;
-        final isNumBadge = mainController.msgBadgeMode == .number;
+        final isNumBadge =
+            mainController.msgBadgeMode == .number &&
+            count != null &&
+            count.isNotEmpty;
         return IconButton(
           tooltip: '消息',
           onPressed: () {
@@ -300,7 +303,7 @@ Widget msgBadge(MainController mainController) {
             alignment: isNumBadge
                 ? const Alignment(0.0, -0.85)
                 : const Alignment(1.0, -0.85),
-            label: isNumBadge && count != null ? Text(count) : null,
+            label: isNumBadge ? Text(count) : null,
             child: const Icon(Icons.notifications_none),
           ),
         );
