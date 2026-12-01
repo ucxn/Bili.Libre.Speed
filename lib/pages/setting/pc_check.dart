@@ -140,37 +140,56 @@ abstract final class PcCheck {
   }
 
   static void _showArm64() {
+    final gpu = _exe
+        .lookupFunction<Pointer<Utf16> Function(), Pointer<Utf16> Function()>(
+          'PcCheckGpu',
+        )()
+        .toDartString();
     SmartDialog.show(
       useSystem: true,
       animationType: SmartAnimationType.centerFade_otherSlide,
-      builder: (context) => AlertDialog(
-        title: const Text('电脑位宽与视频流畅度诊断'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 8,
-          children: [
-            Text(
-              'ARM 架构，没有两套 mpv 内核和安装包，诊断功能不适用。',
-              style: Theme.of(context).textTheme.titleSmall,
+      builder: (context) {
+        final theme = Theme.of(context);
+        final head = theme.textTheme.titleSmall;
+        return AlertDialog(
+          title: const Text('电脑位宽与视频流畅度诊断'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 8,
+              children: [
+                Text(
+                  'ARM 架构，没有两套 mpv 内核和安装包，诊断功能不适用。',
+                  style: head,
+                ),
+                const Text(
+                  '64 位自带的播放内核可以直接用。',
+                  style: TextStyle(color: Colors.green),
+                ),
+                const Text(
+                  '已跳过诊断，请直接看实际用 DX11 直通播放视频的体验。',
+                  style: TextStyle(color: Color(0xFF0091BD)),
+                ),
+                if (gpu.isNotEmpty) ...[
+                  const Divider(),
+                  Text('显卡：$gpu', style: head),
+                  Text(
+                    '有核显和独显两张卡的电脑，可以在 Windows 设置里搜索「图形设置」，给 PiliBro 指定用哪张。独显解码不一定更强：不支持 HEVC（H.265）、AV1 硬解的老亮机卡，看视频反而不如新一点的核显。播放卡顿时两张都试试。',
+                    style: TextStyle(color: theme.colorScheme.outline),
+                  ),
+                ],
+              ],
             ),
-            const Text(
-              '64 位自带的播放内核可以直接用。',
-              style: TextStyle(color: Colors.green),
-            ),
-            const Text(
-              '已跳过诊断，请直接看实际用 DX11 直通播放视频的体验。',
-              style: TextStyle(color: Color(0xFF0091BD)),
+          ),
+          actions: [
+            TextButton(
+              onPressed: SmartDialog.dismiss,
+              child: const Text('知道了'),
             ),
           ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: SmartDialog.dismiss,
-            child: const Text('知道了'),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
