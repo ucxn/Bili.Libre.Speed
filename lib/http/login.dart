@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:PiliBro/http/api.dart';
 import 'package:PiliBro/http/init.dart';
 import 'package:PiliBro/http/loading_state.dart';
+import 'package:PiliBro/models/login/captcha_config.dart';
 import 'package:PiliBro/models_new/login_devices/data.dart';
 import 'package:PiliBro/utils/accounts.dart';
 import 'package:PiliBro/utils/accounts/account.dart';
@@ -352,6 +353,24 @@ abstract final class LoginHttp {
         'msg': res.data['message'],
         'data': res.data['data'],
       };
+    }
+  }
+
+  // 检查原生 iOS 验证码配置是否已失效
+  static Future<bool> isGeetestConfigUnavailable(String gt) async {
+    try {
+      final res = await Request().get<String>(
+        'https://api.geetest.com/gettype.php',
+        queryParameters: {'gt': gt, 'client_type': 'ios', 'pt': 20},
+        options: Options(
+          responseType: ResponseType.plain,
+          extra: {'account': const NoAccount()},
+        ),
+      );
+      return isMissingCaptchaConfig(res.data ?? '');
+    } catch (_) {
+      // Transport failures do not prove the registration is unavailable.
+      return false;
     }
   }
 

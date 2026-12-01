@@ -110,7 +110,7 @@ abstract final class ReplyGrpc {
     Int64? rpid,
     required Mode mode,
     required String? offset,
-    required Int64? cursorNext,
+    // Int64? cursorNext,
   }) async {
     final res = await GrpcReq.request(
       GrpcUrl.mainList,
@@ -152,7 +152,6 @@ abstract final class ReplyGrpc {
             rpid: rpid,
             mode: mode,
             offset: offset,
-            cursorNext: cursorNext,
           );
         }
       }
