@@ -453,25 +453,48 @@ abstract final class UserHttp {
   }
 
   static Future<LoadingState<void>> vipExpAdd() async {
-    final res = await Request().post(
-      Api.vipExpAdd,
-      queryParameters: {
-        'mid': Accounts.main.mid,
-        'csrf': Accounts.main.csrf,
-      },
-      options: Options(
-        headers: {
-          'origin': 'https://www.bilibili.com',
-          'referer': 'https://www.bilibili.com/video/BV1PtR7B8ECC',
-          'user-agent': BrowserUa.pc,
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final (expRes, ptsRes) = await (
+      Request().post(
+        Api.vipExpAdd,
+        queryParameters: {
+          'mid': Accounts.main.mid,
+          'csrf': Accounts.main.csrf,
         },
+        options: Options(
+          headers: {
+            'origin': 'https://www.bilibili.com',
+            'referer': 'https://www.bilibili.com/video/BV1PtR7B8ECC',
+            'user-agent': BrowserUa.pc,
+          },
+        ),
       ),
-    );
-    if (res.data['code'] == 0) {
+      Request().post(
+        '/pgc/activity/score/task/sign2',
+        queryParameters: {
+          'mobi_app': 'android',
+          'platform': 'android',
+          'csrf': Accounts.main.csrf,
+        },
+        data: {'device': 'phone', 't': now, 'ts': now ~/ 1000},
+        options: Options(
+          contentType: Headers.formUrlEncodedContentType,
+          headers: {
+            'referer': 'https://big.bilibili.com/mobile/bigPoint/task',
+          },
+          extra: {'account': Accounts.main},
+        ),
+      ),
+    ).wait;
+    final expOk = expRes.data['code'] == 0;
+    final ptsOk = ptsRes.data['code'] == 0;
+    if (expOk && ptsOk) {
       return const Success(null);
-    } else {
-      return Error(res.data['message']);
     }
+    return Error(
+      '经验：${expOk ? '领取成功' : expRes.data['message']}\n'
+      '大积分：${ptsOk ? '签到成功' : ptsRes.data['message']}',
+    );
   }
 
   static Future<LoadingState<CoinLogData>> coinLog() async {
