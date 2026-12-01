@@ -38,18 +38,19 @@ abstract final class DailyCheckin {
 
   static void onNewDay(int day) {
     if (!Accounts.main.isLogin) return;
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _report([
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _report([
         if (Pref.mangaCheckin) ...[_manga(), _mangaRead(_comics[day & 7])],
         _share(),
-        if (_vip) ...[
-          _vipPoints(),
-          _dailyWatch().then((_) => _vipExp()),
-        ] else
-          _dailyWatch(),
+        if (_vip) _vipPoints(),
         if (Pref.silver2coin) _silver2coin(),
-      ]),
-    );
+      ]);
+      _dailyWatch().then((_) async {
+        if (!_vip) return;
+        final err = await _vipExp();
+        if (err != null) SmartDialog.showToast(err);
+      });
+    });
   }
 
   static Future<String?> _dailyWatch() async {
