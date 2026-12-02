@@ -325,7 +325,7 @@ class _BroTechPageState extends State<BroTechPage> {
                                   if (context.mounted) {
                                     setDialogState(() => updating = false);
                                   }
-                                  if (res.ok && mounted) setState(() {});
+                                  if (res.ok && mounted) setState(() => _cached = _stat());
                                 },
                           icon: const Icon(Icons.cloud_download_outlined, size: 18),
                           label: Text(updating ? '更新中...' : '从 GitHub 更新'),
