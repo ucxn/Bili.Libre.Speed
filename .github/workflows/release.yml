@@ -171,8 +171,14 @@ jobs:
         run: lib/scripts/build.ps1 android
 
       - name: Build Android
+        if: ${{ inputs.tag != '' }}
         shell: bash
         run: flutter build apk --release --split-per-abi --dart-define-from-file=pili_release.json --no-pub
+
+      - name: Build Android (arm64-v8a)
+        if: ${{ inputs.tag == '' }}
+        shell: bash
+        run: flutter build apk --release --target-platform android-arm64 --split-per-abi --dart-define-from-file=pili_release.json --no-pub
 
       - name: Rename
         shell: bash
@@ -183,10 +189,21 @@ jobs:
           done
 
       - name: Upload Android
+        if: ${{ inputs.tag != '' }}
         uses: actions/upload-artifact@v7
         with:
           name: release-android
           path: PiliBro_android_*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload Android (APK)
+        if: ${{ inputs.tag == '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: PiliBro_android_${{ env.artifact_version }}_arm64-v8a.apk
+          path: PiliBro_android_*_arm64-v8a.apk
+          archive: false
           if-no-files-found: error
           retention-days: 7
 
