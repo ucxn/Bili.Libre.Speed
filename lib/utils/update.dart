@@ -214,6 +214,23 @@ abstract final class Update {
     return !_nonMainlandUtc8Tz.hasMatch(now.timeZoneName);
   }
 
+  static Future<bool> _canReachGoogle() async {
+    final dio = Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 2),
+        receiveTimeout: const Duration(seconds: 2),
+      ),
+    );
+    try {
+      final res = await dio.head<void>('https://www.google.com/generate_204');
+      return res.statusCode == 204;
+    } catch (_) {
+      return false;
+    } finally {
+      dio.close();
+    }
+  }
+
   static void onLaunch() {
     final cache = GStorage.localCache;
     final n = BroTechScripts.list.length + 1;
@@ -296,19 +313,17 @@ abstract final class Update {
           SmartDialog.showToast('已是最新版本');
         }
       } else {
-        final isMainland = await _isMainlandChina();
         final initialVpn = _readAndroidVpn();
-        final hasDesktopProxy = await _hasDesktopSystemProxy();
         // 系统开着 VPN/代理但本软件自身不走代理时，默认勾选「浏览器更新」直连 GitHub
         var browserUpdate = Platform.isAndroid
             ? (initialVpn.systemVpn && !initialVpn.appVpn)
-            : hasDesktopProxy;
-        String pickMirror(bool viaBrowser) {
-          if (viaBrowser) return '';
-          final vpn = _readAndroidVpn();
-          if (Platform.isAndroid && vpn.appVpn) return '';
-          return isMainland ? _mirrors.first.prefix : '';
-        }
+            : await _hasDesktopSystemProxy();
+        // 虚拟国外：应用走 VPN、IP 属地/时区非大陆、或直连可通 Google 均视为国外，联动始终保持直连 GitHub
+        final isOverseas = (Platform.isAndroid && initialVpn.appVpn) ||
+            !(await _isMainlandChina()) ||
+            (!browserUpdate && await _canReachGoogle());
+        String pickMirror(bool viaBrowser) =>
+            (isOverseas || viaBrowser) ? '' : _mirrors.first.prefix;
         var mirrorPrefix = pickMirror(browserUpdate);
 
         SmartDialog.show(
@@ -379,8 +394,14 @@ abstract final class Update {
                               underline: const SizedBox.shrink(),
                               style: TextStyle(
                                 fontSize: 13,
-                                color: colorScheme.onSurface,
+                                color: isOverseas && mirrorPrefix.isEmpty
+                                    ? colorScheme.outline
+                                    : colorScheme.onSurface,
                               ),
+                              iconEnabledColor:
+                                  isOverseas && mirrorPrefix.isEmpty
+                                  ? colorScheme.outline
+                                  : null,
                               items: [
                                 for (final m in _mirrors)
                                   DropdownMenuItem(
