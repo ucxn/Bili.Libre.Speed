@@ -343,7 +343,7 @@ abstract final class Update {
         if (isAuto) {
           final score =
               (_parseVer(version) - _parseVer(BuildConfig.versionName)).abs() *
-                  600 +
+                  650 +
               (DateTime.now().millisecondsSinceEpoch -
                       BuildConfig.buildTime * 1000) *
                   1.1574074074074073e-8;
