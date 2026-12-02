@@ -716,47 +716,18 @@ class _BroTechWebPageState extends State<BroTechWebPage> {
   late final int _index = widget.preset.index;
   late final int _id = widget.preset.id;
   late final Future<UserScript?> _ready = _prepare();
-  late String _source;
-  late UserScriptMeta _meta;
-  late Map<String, String> _values;
   InAppWebViewController? _controller;
-  Timer? _reregister;
 
   Future<UserScript?> _prepare() async {
     final source = await BroTechScripts.load(_index);
     if (source == null) return null;
-    _source = source;
-    _meta = UserScriptMeta.parse(source);
-    _values = await BroTechGmStore.snapshot(_id);
-    return _build();
-  }
-
-  UserScript _build() => buildBroTechUserScript(
-    id: _id,
-    source: _source,
-    meta: _meta,
-    values: _values,
-    runAt: widget.preset.runAt,
-  );
-
-  // The injected source carries the values, so a reload must see the latest
-  // ones; coalesce bursts of writes into one re-registration.
-  void _onGm(List<dynamic> args) {
-    final key = args[1] as String;
-    final json = args[2] as String?;
-    if (json == null) {
-      _values.remove(key);
-    } else {
-      _values[key] = json;
-    }
-    BroTechGmStore.put(_id, key, json);
-    _reregister ??= Timer(const Duration(seconds: 1), () async {
-      _reregister = null;
-      final controller = _controller;
-      if (controller == null) return;
-      await controller.removeUserScriptsByGroupName(groupName: 'broTech');
-      await controller.addUserScript(userScript: _build());
-    });
+    return buildBroTechUserScript(
+      id: _id,
+      source: source,
+      meta: UserScriptMeta.parse(source),
+      values: await BroTechGmStore.snapshot(_id),
+      runAt: widget.preset.runAt,
+    );
   }
 
   Future<void> _fill() async {
@@ -766,12 +737,6 @@ class _BroTechWebPageState extends State<BroTechWebPage> {
           'try{ok=f.__broFill(true)||ok}catch(e){}return ok})()',
     );
     if (ok != true) SmartDialog.showToast('没有找到可见的密码框');
-  }
-
-  @override
-  void dispose() {
-    _reregister?.cancel();
-    super.dispose();
   }
 
   @override
@@ -864,7 +829,14 @@ class _BroTechWebPageState extends State<BroTechWebPage> {
               ),
               onWebViewCreated: (controller) {
                 _controller = controller
-                  ..addJavaScriptHandler(handlerName: 'broGM', callback: _onGm)
+                  ..addJavaScriptHandler(
+                    handlerName: 'broGM',
+                    callback: (args) => BroTechGmStore.put(
+                      _id,
+                      args[1] as String,
+                      args[2] as String?,
+                    ),
+                  )
                   ..addJavaScriptHandler(
                     handlerName: 'broLog',
                     callback: (args) => SmartDialog.showToast(
