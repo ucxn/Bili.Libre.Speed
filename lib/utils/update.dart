@@ -68,6 +68,38 @@ abstract final class Update {
     return (systemVpn: info?.systemVpn ?? false, appVpn: info?.vpn ?? false);
   }
 
+  static Abi? _winAbi;
+
+  static Abi _windowsAbi() {
+    if (_winAbi != null) return _winAbi!;
+    try {
+      final k32 = DynamicLibrary.open('kernel32.dll');
+      final getCurrentProcess = k32.lookupFunction<IntPtr Function(), int Function()>(
+        'GetCurrentProcess',
+      );
+      final isWow64Process2 = k32.lookupFunction<
+        Int32 Function(IntPtr, Pointer<Uint16>, Pointer<Uint16>),
+        int Function(int, Pointer<Uint16>, Pointer<Uint16>)
+      >('IsWow64Process2');
+      final pProc = calloc<Uint16>();
+      final pNative = calloc<Uint16>();
+      try {
+        if (isWow64Process2(getCurrentProcess(), pProc, pNative) != 0) {
+          return _winAbi = switch (pNative.value) {
+            0xAA64 => Abi.windowsArm64,
+            0x8664 => Abi.windowsX64,
+            0x014C => Abi.windowsIA32,
+            _ => Abi.current(),
+          };
+        }
+      } finally {
+        calloc.free(pNative);
+        calloc.free(pProc);
+      }
+    } catch (_) {}
+    return _winAbi = Abi.current();
+  }
+
   static bool _hasWindowsSystemProxy() {
     try {
       final advapi32 = DynamicLibrary.open('advapi32.dll');
@@ -522,9 +554,9 @@ abstract final class Update {
                     ],
                     // 发行仓：x64 有 rar 和 exe，WoA (ARM64) 只有 exe，32 位只有 7z
                     if (Platform.isWindows) ...[
-                      if (Abi.current() == Abi.windowsIA32)
+                      if (_windowsAbi() == Abi.windowsIA32)
                         downloadBtn('7z', ext: '7z')
-                      else if (Abi.current() == Abi.windowsArm64)
+                      else if (_windowsAbi() == Abi.windowsArm64)
                         downloadBtn('exe', ext: 'exe')
                       else ...[
                         downloadBtn('rar', ext: 'rar'),
@@ -588,7 +620,7 @@ abstract final class Update {
       plat = androidInfo.supportedAbis.first;
       arch = null;
     } else {
-      final abi = Abi.current();
+      final abi = Platform.isWindows ? _windowsAbi() : Abi.current();
       plat = abi == Abi.windowsArm64 ? 'WoA' : Platform.operatingSystem;
       arch = switch (abi) {
         Abi.windowsX64 => '_x64',
