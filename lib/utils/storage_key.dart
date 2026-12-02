@@ -186,7 +186,7 @@ abstract final class SettingBoxKey {
       exemptFilterForFollowed = 'exemptFilterForFollowed',
       banWordForRecommend = 'banWordForRecommend',
       rcmdFilterScope = 'rcmdFilterScope',
-      autoUpdate = 'autoUpdate',
+      autoUpdateFreq = 'autoUpdateFreq',
       maxCacheSize = 'maxCacheSize',
       defaultShowComment = 'defaultShowComment',
       replyStreamInfo = 'replyStreamInfo',

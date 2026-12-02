@@ -10,6 +10,7 @@ import 'package:PiliBro/utils/device_utils.dart';
 import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/storage_key.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
+import 'package:PiliBro/utils/update.dart';
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
 import 'package:window_manager/window_manager.dart';
 
@@ -53,6 +54,7 @@ class WindowController {
       case WindowFocusedEvent():
         // https://github.com/leanflutter/window_manager/issues/571
         _setOpacityOnWindows(1.0);
+        Update.onLaunch(false);
         break;
       case WindowBlurredEvent():
         break;

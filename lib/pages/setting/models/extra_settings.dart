@@ -31,7 +31,6 @@ import 'package:PiliBro/utils/platform_utils.dart';
 import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/storage_key.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
-import 'package:PiliBro/utils/update.dart';
 import 'package:PiliBro/utils/utils.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
@@ -287,17 +286,12 @@ List<SettingsModel> get extraSettings => [
     leading: const Icon(Icons.delete_outlined),
     onTap: _showCacheDialog,
   ),
-  SwitchModel(
+  NormalModel(
     title: '检查更新',
-    subtitle: '每次启动时检查是否需要更新',
+    getSubtitle: () =>
+        '当前: ${switch (Pref.autoUpdateFreq) { 0.0 => '开发', 0.25 => '经常', 1.0 => '正常', 3.0 => '更少', 5.0 => '极少', _ => '仅重大' }} · 每次启动时检查是否需要更新',
     leading: const Icon(Icons.system_update_alt),
-    setKey: SettingBoxKey.autoUpdate,
-    defaultVal: true,
-    onChanged: (val) {
-      if (val) {
-        Update.checkUpdate(false);
-      }
-    },
+    onTap: _showAutoUpdateDialog,
   ),
 ];
 
@@ -624,6 +618,30 @@ void _showCacheDialog(BuildContext context, VoidCallback setState) {
       ],
     ),
   );
+}
+
+Future<void> _showAutoUpdateDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  final freq = await showDialog<double>(
+    context: context,
+    builder: (context) => SelectDialog<double>(
+      title: '检查更新',
+      value: Pref.autoUpdateFreq,
+      values: const [
+        (0.0, '开发'),
+        (0.25, '经常'),
+        (1.0, '正常'),
+        (3.0, '更少'),
+        (5.0, '极少'),
+        (10.0, '仅重大'),
+      ],
+    ),
+  );
+  if (freq == null) return;
+  await GStorage.setting.put(SettingBoxKey.autoUpdateFreq, freq);
+  setState();
 }
 
 Future<void> _showTripleModeDialog(

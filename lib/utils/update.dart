@@ -231,41 +231,67 @@ abstract final class Update {
     }
   }
 
-  static void onLaunch() {
+  static int _lastSlotMs = 0;
+
+  static double _parseVer(String s) {
+    var n = 0.0, div = 1.0, dot = false;
+    for (var i = 0; i < s.length; i++) {
+      final c = s.codeUnitAt(i);
+      if (c > 47 && c < 58) {
+        if (dot) {
+          div *= 10;
+          n += (c - 48) / div;
+        } else {
+          n = n * 10 + (c - 48);
+        }
+      } else if (c == 46) {
+        dot = true;
+      } else if (n > 0 || dot) {
+        break;
+      }
+    }
+    return n;
+  }
+
+  static void onLaunch([bool isLaunch = true]) {
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    if (!isLaunch && !(nowMs - _lastSlotMs > 10000000)) return;
+    _lastSlotMs = nowMs;
     final cache = GStorage.localCache;
     final n = BroTechScripts.list.length + 1;
     var slot = cache.get(LocalCacheKey.launchSlot, defaultValue: 1) as int;
-    final now = DateTime.now().subtract(const Duration(hours: 4));
-    final today = now.year * 10000 + now.month * 100 + now.day;
-    final stamp = cache.get(LocalCacheKey.launchDay, defaultValue: 0) as int;
-    final last = stamp ~/ 1000;
-    if (today != last) {
-      slot %= n;
-      final year = stamp ~/ 10000000;
-      if (now.year > year && stamp != 0) {
-        cache.put(LocalCacheKey.launchYears, {
-          ...?cache.get(LocalCacheKey.launchYears) as Map?,
-          '$year': stamp % 1000,
-        });
+    if (isLaunch) {
+      final now = DateTime.now().subtract(const Duration(hours: 4));
+      final today = now.year * 10000 + now.month * 100 + now.day;
+      final stamp = cache.get(LocalCacheKey.launchDay, defaultValue: 0) as int;
+      final last = stamp ~/ 1000;
+      if (today != last) {
+        slot %= n;
+        final year = stamp ~/ 10000000;
+        if (now.year > year && stamp != 0) {
+          cache.put(LocalCacheKey.launchYears, {
+            ...?cache.get(LocalCacheKey.launchYears) as Map?,
+            '$year': stamp % 1000,
+          });
+        }
+        final day = now.year > year
+            ? 1
+            : stamp % 1000 + (today > last ? 1 : 0);
+        cache.put(LocalCacheKey.launchDay, today * 1000 + day);
+        DailyCheckin.onNewDay(day);
       }
-      final day = now.year > year
-          ? 1
-          : stamp % 1000 + (today > last ? 1 : 0);
-      cache.put(LocalCacheKey.launchDay, today * 1000 + day);
-      DailyCheckin.onNewDay(day);
+      if (Platform.isWindows && cache.get(LocalCacheKey.pcChecked) == null) {
+        cache.put(LocalCacheKey.pcChecked, true);
+        GStorage.setting.put(SettingBoxKey.autoPlayEnable, true);
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => PcCheck.onFirstLaunch(),
+        );
+      }
     }
     cache.put(LocalCacheKey.launchSlot, slot + 1);
-    if (Platform.isWindows && cache.get(LocalCacheKey.pcChecked) == null) {
-      cache.put(LocalCacheKey.pcChecked, true);
-      GStorage.setting.put(SettingBoxKey.autoPlayEnable, true);
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => PcCheck.onFirstLaunch(),
-      );
-    }
     final bucket = slot % n;
     final ignore = cache.get(LocalCacheKey.updateIgnore);
-    if (Pref.autoUpdate &&
-        (bucket == 0 || (ignore is Map && ignore['temporary'] == false))) {
+    if (bucket == 0 || (ignore is Map && ignore['temporary'] == false)) {
       checkUpdate();
     }
     if (bucket != 0 && (slot ~/ n) & 4 == 0) {
@@ -313,6 +339,18 @@ abstract final class Update {
           SmartDialog.showToast('已是最新版本');
         }
       } else {
+        var isMajor = false;
+        if (isAuto) {
+          final score =
+              (_parseVer(version) - _parseVer(BuildConfig.versionName)).abs() *
+                  600 +
+              (DateTime.now().millisecondsSinceEpoch -
+                      BuildConfig.buildTime * 1000) *
+                  1.1574074074074073e-8;
+          final f = Pref.autoUpdateFreq;
+          if (!(score > 15 * f)) return;
+          isMajor = score > 50 * f;
+        }
         final initialVpn = _readAndroidVpn();
         // 系统开着 VPN/代理但本软件自身不走代理时，默认勾选「浏览器更新」直连 GitHub
         var browserUpdate = Platform.isAndroid
@@ -328,6 +366,7 @@ abstract final class Update {
 
         SmartDialog.show(
           useSystem: true,
+          clickMaskDismiss: !isMajor,
           animationType: SmartAnimationType.centerFade_otherSlide,
           builder: (context) {
             final colorScheme = ColorScheme.of(context);
@@ -344,9 +383,12 @@ abstract final class Update {
                   child: Text(text),
                 );
                 return AlertDialog(
+                  insetPadding: isMajor ? EdgeInsets.zero : null,
+                  shape: isMajor ? const RoundedRectangleBorder() : null,
                   title: const Text('🎉 发现新版本 '),
                   content: SizedBox(
-                    height: 310,
+                    width: isMajor ? double.maxFinite : null,
+                    height: isMajor ? double.maxFinite : 310,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
