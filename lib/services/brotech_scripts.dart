@@ -31,12 +31,21 @@ abstract final class BroTechScripts {
 
   static final _pending = <int, Future<Uint8List?>>{};
 
+  static bool isUpdateDisabled(int id) =>
+      GStorage.localCache.get('broTechNoUpdate$id') == true;
+
+  static void setUpdateDisabled(int id, bool disabled) => disabled
+      ? GStorage.localCache.put('broTechNoUpdate$id', true)
+      : GStorage.localCache.delete('broTechNoUpdate$id');
+
   /// Downloads one script and replaces the local copy when the bytes differ.
   /// Returns the bytes now on disk, or null when nothing usable arrived.
-  static Future<Uint8List?> refresh(int index) =>
-      _pending[index] ??= _refresh(index).whenComplete(() {
-        _pending.remove(index);
-      });
+  static Future<Uint8List?> refresh(int index) {
+    if (isUpdateDisabled(list[index].id)) return Future.value();
+    return _pending[index] ??= _refresh(index).whenComplete(() {
+      _pending.remove(index);
+    });
+  }
 
   /// Why the last download of each script produced nothing, for the page.
   static final lastError = <int, String>{};
@@ -74,6 +83,14 @@ abstract final class BroTechScripts {
     } finally {
       client.close();
     }
+    return (await _validateAndSave(index, bytes, start)).bytes;
+  }
+
+  static Future<({Uint8List? bytes, bool changed})> _validateAndSave(
+    int index,
+    Uint8List bytes,
+    DateTime start,
+  ) async {
     // A captive portal answers 200 with its login page; never let that
     // overwrite a working copy.
     check:
@@ -97,7 +114,7 @@ abstract final class BroTechScripts {
         }
       }
       lastError[index] = '下载内容不是脚本（${bytes.length} B）';
-      return null;
+      return (bytes: null, changed: false);
     }
     lastError.remove(index);
     GStorage.localCache.put(
@@ -114,13 +131,97 @@ abstract final class BroTechScripts {
           break;
         }
       }
-      if (same) return bytes;
+      if (same) return (bytes: bytes, changed: false);
     }
     await target.parent.create(recursive: true);
     final tmp = File('${target.path}.tmp');
     await tmp.writeAsBytes(bytes, flush: true);
     await tmp.rename(target.path);
-    return bytes;
+    return (bytes: bytes, changed: true);
+  }
+
+  /// Pulls the script's @downloadURL / @updateURL through a short-lived
+  /// headless WebView so it inherits the OS WebView proxy automatically.
+  static Future<({bool ok, bool changed, String message})> updateFromGithub(
+    int index, {
+    WebViewEnvironment? webViewEnvironment,
+  }) async {
+    final target = file(index);
+    if (!await target.exists()) {
+      return (ok: false, changed: false, message: '本地还没有缓存文件');
+    }
+    final meta = UserScriptMeta.parse(await target.readAsString());
+    final url = meta.first('downloadURL') ?? meta.first('updateURL');
+    if (url == null ||
+        (!url.startsWith('http://') && !url.startsWith('https://'))) {
+      return (ok: false, changed: false, message: '脚本头里没有找到更新地址');
+    }
+    final start = DateTime.now();
+    final completer = Completer<({bool ok, bool changed, String message})>();
+    void finish(({bool ok, bool changed, String message}) r) {
+      if (!completer.isCompleted) completer.complete(r);
+    }
+
+    final headless = HeadlessInAppWebView(
+      webViewEnvironment: webViewEnvironment,
+      initialUrlRequest: URLRequest(url: WebUri(url)),
+      onReceivedError: (_, request, error) {
+        if (request.isForMainFrame == true) {
+          finish((ok: false, changed: false, message: error.description));
+        }
+      },
+      onReceivedHttpError: (_, request, response) {
+        if (request.isForMainFrame == true) {
+          finish((
+            ok: false,
+            changed: false,
+            message: 'HTTP ${response.statusCode}',
+          ));
+        }
+      },
+      onLoadStop: (controller, _) async {
+        try {
+          final raw = await controller.evaluateJavascript(
+            source: "(document.querySelector('pre')||document.body)?.textContent||''",
+          );
+          if (raw is! String || raw.isEmpty) {
+            finish((ok: false, changed: false, message: '页面内容为空'));
+            return;
+          }
+          final saved = await _validateAndSave(
+            index,
+            utf8.encode(raw),
+            start,
+          );
+          if (saved.bytes == null) {
+            finish((
+              ok: false,
+              changed: false,
+              message: lastError[index] ?? '下载内容不是脚本',
+            ));
+          } else {
+            finish((
+              ok: true,
+              changed: saved.changed,
+              message: saved.changed ? '已从 GitHub 更新脚本' : '脚本已是最新',
+            ));
+          }
+        } catch (e) {
+          finish((ok: false, changed: false, message: e.toString()));
+        }
+      },
+    );
+    try {
+      await headless.run();
+      return await completer.future.timeout(
+        const Duration(seconds: 30),
+        onTimeout: () => (ok: false, changed: false, message: '从 GitHub 更新超时'),
+      );
+    } catch (e) {
+      return (ok: false, changed: false, message: e.toString());
+    } finally {
+      await headless.dispose();
+    }
   }
 
   /// Source for the router page: the local copy when there is one, so the
@@ -261,6 +362,7 @@ UserScript buildBroTechUserScript({
   required UserScriptMeta meta,
   required Map<String, String> values,
   required BroTechRunAt runAt,
+  bool keepCycle = false,
 }) {
   final info = jsonEncode({
     'script': {
@@ -284,9 +386,16 @@ UserScript buildBroTechUserScript({
     BroTechRunAt.load =>
       "document.readyState==='complete'?__run():window.addEventListener('load',__run,{once:true});",
   };
-  final patched = source
-      .replaceFirst(RegExp(r'injectMode:\s*\d+'), 'injectMode: 3')
-      .replaceFirst(RegExp(r'''周期类型:\s*(['"])[^'"]*\1'''), "周期类型: '不散场'");
+  var patched = source.replaceFirst(
+    RegExp(r'injectMode:\s*\d+'),
+    'injectMode: 3',
+  );
+  if (!keepCycle) {
+    patched = patched.replaceFirst(
+      RegExp(r'''周期类型:\s*(['"])[^'"]*\1'''),
+      "周期类型: '不散场'",
+    );
+  }
   final js =
       '''
 (()=>{const __v=${jsonEncode(values)},__q=[];

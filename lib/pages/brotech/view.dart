@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
-import 'dart:io' show FileStat, FileSystemEntityType, Platform;
+import 'dart:io' show FileStat, FileSystemEntityType, Platform, Process;
 
 import 'package:PiliBro/main.dart' show webViewEnvironment;
 import 'package:PiliBro/pages/brotech/files.dart';
@@ -29,10 +29,10 @@ class _BroTechPageState extends State<BroTechPage> {
   static const _consentKey = 'broTechConsent';
   // 地址框输入彩蛋后写进同一个键，代替 true；同意许可证的判断同时认这个值
   static const _unlockMatch = 1935;
-  static bool get credentialsAllowed =>
-      Platform.isAndroid ||
-      Platform.isIOS ||
+  static bool get unlocked =>
       GStorage.localCache.get(_consentKey) == _unlockMatch;
+  static bool get credentialsAllowed =>
+      Platform.isAndroid || Platform.isIOS || unlocked;
   final _host = TextEditingController();
   late BroTechRunAt _runAt = BroTechRunAt.values.firstWhere(
     (e) => e.key == GStorage.localCache.get(_runAtKey),
@@ -203,6 +203,8 @@ class _BroTechPageState extends State<BroTechPage> {
     var id = preset.id;
     var runAt = preset.runAt;
     var obscure = true;
+    var noUpdate = BroTechScripts.isUpdateDisabled(id);
+    var updating = false;
     return showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -227,7 +229,10 @@ class _BroTechPageState extends State<BroTechPage> {
                     for (final e in BroTechScripts.list)
                       DropdownMenuItem(value: e.id, child: Text(e.name)),
                   ],
-                  onChanged: (value) => id = value!,
+                  onChanged: (value) => setDialogState(() {
+                    id = value!;
+                    noUpdate = BroTechScripts.isUpdateDisabled(id);
+                  }),
                 ),
                 TextField(
                   controller: host,
@@ -264,6 +269,71 @@ class _BroTechPageState extends State<BroTechPage> {
                     ),
                   ),
                 ],
+                if (unlocked) ...[
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: const Text('禁止自动更新'),
+                    value: noUpdate,
+                    onChanged: (v) => setDialogState(() => noUpdate = v),
+                  ),
+                  Row(
+                    spacing: 8,
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final idx = BroTechScripts.list.indexWhere(
+                              (e) => e.id == id,
+                            );
+                            final file = BroTechScripts.file(idx);
+                            if (!file.existsSync()) {
+                              SmartDialog.showToast('本地还没有缓存文件');
+                              return;
+                            }
+                            if (Platform.isWindows) {
+                              await Process.run('explorer.exe', [
+                                '/select,${file.path}',
+                              ]);
+                            } else if (Platform.isMacOS) {
+                              await Process.run('open', ['-R', file.path]);
+                            } else if (Platform.isLinux) {
+                              await Process.run('xdg-open', [file.parent.path]);
+                            } else {
+                              SmartDialog.showToast(file.path);
+                            }
+                          },
+                          icon: const Icon(Icons.folder_open, size: 18),
+                          label: const Text('打开文件'),
+                        ),
+                      ),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: updating
+                              ? null
+                              : () async {
+                                  final idx = BroTechScripts.list.indexWhere(
+                                    (e) => e.id == id,
+                                  );
+                                  setDialogState(() => updating = true);
+                                  final res =
+                                      await BroTechScripts.updateFromGithub(
+                                        idx,
+                                        webViewEnvironment: webViewEnvironment,
+                                      );
+                                  SmartDialog.showToast(res.message);
+                                  if (context.mounted) {
+                                    setDialogState(() => updating = false);
+                                  }
+                                  if (res.ok && mounted) setState(() {});
+                                },
+                          icon: const Icon(Icons.cloud_download_outlined, size: 18),
+                          label: Text(updating ? '更新中...' : '从 GitHub 更新'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -288,6 +358,7 @@ class _BroTechPageState extends State<BroTechPage> {
                   ..name = text(name)
                   ..user = text(user)
                   ..pass = text(pass);
+                if (unlocked) BroTechScripts.setUpdateDisabled(id, noUpdate);
                 Get.back(result: true);
               },
               child: const Text('保存'),
@@ -727,6 +798,7 @@ class _BroTechWebPageState extends State<BroTechWebPage> {
       meta: UserScriptMeta.parse(source),
       values: await BroTechGmStore.snapshot(_id),
       runAt: widget.preset.runAt,
+      keepCycle: _BroTechPageState.unlocked,
     );
   }
 

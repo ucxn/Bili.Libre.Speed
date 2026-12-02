@@ -192,6 +192,8 @@ void main() async {
       webViewEnvironment = await WebViewEnvironment.create(
         settings: WebViewEnvironmentSettings(
           userDataFolder: path.join(appSupportDirPath, 'flutter_inappwebview'),
+          additionalBrowserArguments:
+              '--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows',
         ),
       );
     }
