@@ -1,17 +1,11 @@
-import 'dart:convert' show utf8;
-
 import 'package:PiliBro/http/api.dart';
 import 'package:PiliBro/http/browser_ua.dart';
 import 'package:PiliBro/http/constants.dart';
 import 'package:PiliBro/http/init.dart';
+import 'package:PiliBro/http/user.dart';
 import 'package:PiliBro/http/video.dart';
 import 'package:PiliBro/utils/accounts.dart';
-import 'package:PiliBro/utils/accounts/account.dart';
-import 'package:PiliBro/utils/bili_device.dart';
-import 'package:PiliBro/utils/id_utils.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
-import 'package:PiliBro/utils/utils.dart';
-import 'package:crypto/crypto.dart' show sha1;
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -45,87 +39,33 @@ abstract final class DailyCheckin {
         if (_vip) _vipPoints(),
         if (Pref.silver2coin) _silver2coin(),
       ]);
-      _dailyWatch().then((_) async {
-        if (!_vip) return;
-        final err = await _vipExp();
-        if (err != null) SmartDialog.showToast(err);
-      });
+      _dailyWatch();
     });
   }
 
-  static Future<String?> _dailyWatch() async {
-    final video = (await VideoHttp.videoIntro(bvid: 'BV19ZpB64E6D')).data;
-    final base = <String, dynamic>{
-      'session': sha1
-          .convert(
-            utf8.encode(
-              '${BiliDevice.buvid}${DateTime.now().millisecondsSinceEpoch}'
-              '${Utils.random.nextInt(1 << 30)}',
-            ),
-          )
-          .toString(),
-      'mid': Accounts.main.mid,
-      'aid': IdUtils.bv2av('BV19ZpB64E6D'),
-      'cid': video.cid!,
-      'type': 3,
-      'sub_type': 0,
-      'quality': 0,
-      'video_duration': video.duration,
-      'play_type': 1,
-      'network_type': 1,
-      'play_status': 0,
-      'user_status': 0,
-      'auto_play': 0,
-      'play_mode': 1,
-      'is_auto_qn': 1,
-      'cur_language': '',
-      'oaid': '',
-      'from': 7,
-      'from_spmid': 'tm.recommend.0.0',
-      'spmid': 'united.player-video-detail.0.0',
-      'extra': '{"from_outer_spmid":"tm.recommend.0.0"}',
-    };
-    final startTs = switch (
-      (await VideoHttp.heartBeatMobile(
-        Accounts.main.app,
-        Accounts.main as LoginAccount,
-        Accounts.main.accessKey!,
-        {
-          ...base,
-          'start_ts': 0,
-          'total_time': 0,
-          'paused_time': 0,
-          'played_time': 0,
-          'last_play_progress_time': 0,
-          'max_play_progress_time': 0,
-          'actual_played_time': 0,
-          'list_play_time': 0,
-          'miniplayer_play_time': 0,
-        },
-      )).data
-    ) {
-      {'data': {'ts': final ts}} => ts,
-      _ => 0,
-    };
-    await Future<void>.delayed(const Duration(seconds: 8));
-    await VideoHttp.heartBeatMobile(
-      Accounts.main.app,
-      Accounts.main as LoginAccount,
-      Accounts.main.accessKey!,
-      {
-        ...base,
-        'start_ts': startTs,
-        'total_time': 8,
-        'paused_time': 0,
-        'played_time': 8,
-        'last_play_progress_time': 120,
-        'max_play_progress_time': 120,
-        'actual_played_time': 8,
-        'list_play_time': 0,
-        'miniplayer_play_time': 0,
+  static Future<void> _dailyWatch() async {
+    final cid = (await VideoHttp.videoIntro(bvid: 'BV19ZpB64E6D')).data.cid!;
+    await Request().post(
+      Api.heartBeat,
+      data: {
+        'bvid': 'BV19ZpB64E6D',
+        'cid': cid,
+        'type': 3,
+        'played_time': DateTime.now().millisecondsSinceEpoch % 250 + 100,
+        'csrf': Accounts.main.csrf,
       },
+      options: _form(),
     );
-    return null;
+    if (_vip) {
+      await Future<void>.delayed(const Duration(seconds: 9));
+      final err = await _vipExp();
+      if (err != null) SmartDialog.showToast(err);
+    }
+    await Future<void>.delayed(const Duration(seconds: 3));
+    await UserHttp.delHistory(
+      'archive_117434824589788',
+      account: Accounts.main,
+    );
   }
 
   static Future<void> _report(List<Future<String?>> tasks) async {
