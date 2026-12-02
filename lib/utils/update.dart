@@ -380,14 +380,7 @@ abstract final class Update {
                   ),
                   child: Text(text),
                 );
-                return AlertDialog(
-                  insetPadding: isMajor ? EdgeInsets.zero : null,
-                  shape: isMajor ? const RoundedRectangleBorder() : null,
-                  title: const Text('🎉 发现新版本 '),
-                  content: SizedBox(
-                    width: isMajor ? double.maxFinite : null,
-                    height: isMajor ? double.maxFinite : 310,
-                    child: Column(
+                final body = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
@@ -491,9 +484,8 @@ abstract final class Update {
                           ],
                         ),
                       ],
-                    ),
-                  ),
-                  actions: [
+                    );
+                final actions = <Widget>[
                     if (isAuto) ...[
                       TextButton(
                         onPressed: () async {
@@ -544,8 +536,37 @@ abstract final class Update {
                       downloadBtn('targz', ext: 'tar.gz'),
                     ] else
                       downloadBtn('更新'),
-                  ],
-                );
+                ];
+                return isMajor
+                    ? Dialog.fullscreen(
+                        child: SafeArea(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  '🎉 发现新版本 ',
+                                  style: TextStyle(fontSize: 22),
+                                ),
+                                const SizedBox(height: 16),
+                                Expanded(child: body),
+                                const SizedBox(height: 12),
+                                OverflowBar(
+                                  alignment: MainAxisAlignment.end,
+                                  spacing: 8,
+                                  children: actions,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      )
+                    : AlertDialog(
+                        title: const Text('🎉 发现新版本 '),
+                        content: SizedBox(height: 310, child: body),
+                        actions: actions,
+                      );
               },
             );
           },
