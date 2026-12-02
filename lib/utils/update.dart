@@ -260,33 +260,31 @@ abstract final class Update {
     final cache = GStorage.localCache;
     final n = BroTechScripts.list.length + 1;
     var slot = cache.get(LocalCacheKey.launchSlot, defaultValue: 1) as int;
-    if (isLaunch) {
-      final now = DateTime.now().subtract(const Duration(hours: 4));
-      final today = now.year * 10000 + now.month * 100 + now.day;
-      final stamp = cache.get(LocalCacheKey.launchDay, defaultValue: 0) as int;
-      final last = stamp ~/ 1000;
-      if (today != last) {
-        slot %= n;
-        final year = stamp ~/ 10000000;
-        if (now.year > year && stamp != 0) {
-          cache.put(LocalCacheKey.launchYears, {
-            ...?cache.get(LocalCacheKey.launchYears) as Map?,
-            '$year': stamp % 1000,
-          });
-        }
-        final day = now.year > year
-            ? 1
-            : stamp % 1000 + (today > last ? 1 : 0);
-        cache.put(LocalCacheKey.launchDay, today * 1000 + day);
-        DailyCheckin.onNewDay(day);
+    final now = DateTime.now().subtract(const Duration(hours: 4));
+    final today = now.year * 10000 + now.month * 100 + now.day;
+    final stamp = cache.get(LocalCacheKey.launchDay, defaultValue: 0) as int;
+    final last = stamp ~/ 1000;
+    if (today != last) {
+      slot %= n;
+      final year = stamp ~/ 10000000;
+      if (now.year > year && stamp != 0) {
+        cache.put(LocalCacheKey.launchYears, {
+          ...?cache.get(LocalCacheKey.launchYears) as Map?,
+          '$year': stamp % 1000,
+        });
       }
-      if (Platform.isWindows && cache.get(LocalCacheKey.pcChecked) == null) {
-        cache.put(LocalCacheKey.pcChecked, true);
-        GStorage.setting.put(SettingBoxKey.autoPlayEnable, true);
-        WidgetsBinding.instance.addPostFrameCallback(
-          (_) => PcCheck.onFirstLaunch(),
-        );
-      }
+      final day = now.year > year
+          ? 1
+          : stamp % 1000 + (today > last ? 1 : 0);
+      cache.put(LocalCacheKey.launchDay, today * 1000 + day);
+      DailyCheckin.onNewDay(day);
+    }
+    if (Platform.isWindows && cache.get(LocalCacheKey.pcChecked) == null) {
+      cache.put(LocalCacheKey.pcChecked, true);
+      GStorage.setting.put(SettingBoxKey.autoPlayEnable, true);
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => PcCheck.onFirstLaunch(),
+      );
     }
     cache.put(LocalCacheKey.launchSlot, slot + 1);
     final bucket = slot % n;

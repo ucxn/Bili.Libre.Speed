@@ -39,6 +39,7 @@ class AvSettingsPage extends StatelessWidget {
     '弱网缓冲区和宽带缓冲区同步',
     '弱网缓冲大小',
     '弱网缓冲时长',
+    '精确拖动跳转（hr-seek）',
   };
 
   @override
