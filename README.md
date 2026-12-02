@@ -3,10 +3,10 @@
 支持各大CPU架构和操作系统，支持所有主流平台！
 
 ## ❤️ 我最喜欢的项目
-[![Version](https://img.shields.io/badge/version-6-orange.svg?logo=github&logoColor=white)](https://github.com/ucxn/ZTE-Stat_Max)&emsp;&nbsp;
+[![Version](https://img.shields.io/badge/edition-主流全品牌-orange.svg?logo=github&logoColor=white)](https://github.com/ucxn/ZTE-Stat_Max)&emsp;&nbsp;
 [![Platform](https://img.shields.io/badge/platform-Web-green.svg?logo=javascript&logoColor=white)](https://scriptcat.org/zh-CN)&nbsp;&emsp;
 [![Integration](https://img.shields.io/badge/集成-Home_Assistant-41BDF5.svg?logo=homeassistant&logoColor=white)](https://github.com/ucxn/ZTE-Stat_HA)&nbsp;&emsp;
-[![Reference:APL for Bro](https://img.shields.io/badge/开源-APL_Bro_0.1-3DA639?logo=opensourceinitiative&logoColor=white&labelColor=222222)](https://github.com/ucxn/ZTE-Stat_Max/HEAD/LICENSE/APL-Bro-License.txt)&nbsp;
+[![Reference:APL for Bro](https://img.shields.io/badge/开源-APL_Bro_哥哥科技-3DA639?logo=opensourceinitiative&logoColor=white&labelColor=222222)](https://github.com/ucxn/ZTE-Stat_Max/blob/HEAD/LICENSE/APL-Bro-License.txt)&nbsp;
 [![Reference:SUL-1.0](https://img.shields.io/badge/SUL-保留显著署名-EA4B71.svg?logo=n8n&logoColor=white&labelColor=040506)](https://github.com/ucxn/ZTE-Stat_Max/blob/main/LICENSE/SUL-1.0.md)&nbsp;
 [![BroWare P-BY 1.0](assets/images/icon.svg)](https://github.com/ucxn/ZTE-Stat_Max/blob/main/LICENSE/BR-PBY-1.0.md)
 
