@@ -112,6 +112,11 @@ abstract final class DevicePresets {
       SettingBoxKey.angleDegrees: 30,
       SettingBoxKey.exitOrientationMode: ExitOrientationMode.lockPlayer.index,
       SettingBoxKey.finalDirectionMask: 0,
+      SettingBoxKey.advancedAppRotationMode:
+          AppRotationMode.followSystem.index,
+      SettingBoxKey.advancedWindowedPlayerRotationMode:
+          WindowedPlayerRotationMode.followSystem.index,
+      SettingBoxKey.advancedGravityFollowSystemLock: true,
       SettingBoxKey.advancedEnterTriggerSource:
           OrientationTriggerSource.appGravity.index,
       SettingBoxKey.advancedExitTriggerSource:
@@ -155,7 +160,7 @@ abstract final class DevicePresets {
         angleDegrees: 55,
       ).toStorage(),
       SettingBoxKey.brotherFullscreenPhase: const BrotherPhaseConfig(
-        enterAction: BrotherDirectionAction.ratio,
+        enterAction: BrotherDirectionAction.keepCurrent,
         resumeAction: BrotherDirectionAction.keepCurrent,
         runtimeMode: BrotherRuntimeMode.followSystemAllowed,
         runtimeActivation: BrotherRuntimeActivation.immediate,

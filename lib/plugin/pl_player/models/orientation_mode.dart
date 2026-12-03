@@ -252,29 +252,29 @@ final class BrotherPhaseConfig {
 
   static const defaultApp = BrotherPhaseConfig(
     enterAction: BrotherDirectionAction.systemCurrent,
-    resumeAction: BrotherDirectionAction.keepCurrent,
-    runtimeMode: BrotherRuntimeMode.unspecified,
+    resumeAction: BrotherDirectionAction.startupDirection,
+    runtimeMode: BrotherRuntimeMode.noSensor,
     runtimeActivation: BrotherRuntimeActivation.immediate,
     allowedBasis: BrotherAllowedBasis.fixed,
     allowedMask: OrientationMask.all,
     gravityFollowSystemLock: true,
     angleDegrees: 30,
-    resumePortraitRuntimeMode: BrotherRuntimeMode.locked,
-    resumeLandscapeRuntimeMode: BrotherRuntimeMode.alwaysAutoAllowed,
-    runtimeLatchAxis: BrotherRuntimeLatchAxis.portrait,
+    resumeLandscapeRuntimeMode: BrotherRuntimeMode.inheritRequest,
+    runtimeLatchAxis: BrotherRuntimeLatchAxis.off,
     runtimeLatchMode: BrotherRuntimeMode.followSystemAllowed,
   );
 
   static const defaultWindowed = BrotherPhaseConfig(
     enterAction: BrotherDirectionAction.keepCurrent,
     resumeAction: BrotherDirectionAction.startupDirection,
-    runtimeMode: BrotherRuntimeMode.alwaysAutoAllowed,
+    runtimeMode: BrotherRuntimeMode.locked,
     runtimeActivation: BrotherRuntimeActivation.immediate,
     allowedBasis: BrotherAllowedBasis.fixed,
     allowedMask: OrientationMask.all,
     gravityFollowSystemLock: true,
     angleDegrees: 30,
-    resumeLandscapeRuntimeMode: BrotherRuntimeMode.followSystemAllowed,
+    resumePortraitRuntimeMode: BrotherRuntimeMode.locked,
+    resumeLandscapeRuntimeMode: BrotherRuntimeMode.locked,
     runtimeLatchAxis: BrotherRuntimeLatchAxis.off,
     runtimeLatchMode: BrotherRuntimeMode.locked,
   );
@@ -282,9 +282,9 @@ final class BrotherPhaseConfig {
   static const defaultFullscreen = BrotherPhaseConfig(
     enterAction: BrotherDirectionAction.video,
     resumeAction: BrotherDirectionAction.keepCurrent,
-    runtimeMode: BrotherRuntimeMode.locked,
+    runtimeMode: BrotherRuntimeMode.followSystemAllowed,
     runtimeActivation: BrotherRuntimeActivation.immediate,
-    allowedBasis: BrotherAllowedBasis.fixed,
+    allowedBasis: BrotherAllowedBasis.entryAxis,
     allowedMask: OrientationMask.all,
     gravityFollowSystemLock: true,
     angleDegrees: 30,

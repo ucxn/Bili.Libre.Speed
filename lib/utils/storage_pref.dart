@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'dart:math' show sqrt;
-
 import 'package:PiliBro/common/widgets/gesture/horizontal_drag_gesture_recognizer.dart'
     show deviceTouchSlop;
 import 'package:PiliBro/common/widgets/pair.dart';
@@ -330,13 +329,13 @@ abstract final class Pref {
   static AppRotationMode get advancedAppRotationMode =>
       AppRotationMode.values[_setting.get(
         SettingBoxKey.advancedAppRotationMode,
-        defaultValue: AppRotationMode.followSystem.index,
+        defaultValue: AppRotationMode.lockInitial.index,
       )];
 
   static WindowedPlayerRotationMode get advancedWindowedPlayerRotationMode =>
       WindowedPlayerRotationMode.values[_setting.get(
         SettingBoxKey.advancedWindowedPlayerRotationMode,
-        defaultValue: WindowedPlayerRotationMode.alwaysAuto.index,
+        defaultValue: WindowedPlayerRotationMode.inheritApp.index,
       )];
 
   static bool get advancedLandscapeEnter =>
@@ -348,13 +347,13 @@ abstract final class Pref {
   static OrientationTriggerSource get advancedEnterTriggerSource =>
       OrientationTriggerSource.values[_setting.get(
         SettingBoxKey.advancedEnterTriggerSource,
-        defaultValue: OrientationTriggerSource.system.index,
+        defaultValue: OrientationTriggerSource.appGravity.index,
       )];
 
   static OrientationTriggerSource get advancedExitTriggerSource =>
       OrientationTriggerSource.values[_setting.get(
         SettingBoxKey.advancedExitTriggerSource,
-        defaultValue: OrientationTriggerSource.system.index,
+        defaultValue: OrientationTriggerSource.appGravity.index,
       )];
 
   static OrientationTriggerContent get advancedTriggerContent =>
@@ -390,12 +389,12 @@ abstract final class Pref {
   static FullScreenAllowedOrientation get advancedFullScreenAllowedOrientation =>
       FullScreenAllowedOrientation.values[_setting.get(
         SettingBoxKey.advancedFullScreenAllowedOrientation,
-        defaultValue: FullScreenAllowedOrientation.all.index,
+        defaultValue: FullScreenAllowedOrientation.entryAxis.index,
       )];
 
   static bool get advancedGravityFollowSystemLock => _setting.get(
     SettingBoxKey.advancedGravityFollowSystemLock,
-    defaultValue: false,
+    defaultValue: true,
   );
 
   static int get advancedAngleDegrees =>
@@ -403,8 +402,7 @@ abstract final class Pref {
 
   static int get advancedAutoExitCauses => _setting.get(
     SettingBoxKey.advancedAutoExitCauses,
-    defaultValue:
-        FullscreenEntryCauseMask.manual | FullscreenEntryCauseMask.orientation,
+    defaultValue: FullscreenEntryCauseMask.all,
   );
 
   static int get advancedManualExitConfirmations => _setting.get(

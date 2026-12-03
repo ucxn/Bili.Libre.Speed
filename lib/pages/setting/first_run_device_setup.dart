@@ -12,7 +12,6 @@ enum DeviceFormFactor {
   foldable('折叠屏'),
   tablet('平板'),
   television('电视 / 遥控器设备');
-
   const DeviceFormFactor(this.label);
   final String label;
 }
@@ -35,6 +34,7 @@ abstract final class FirstRunDeviceSetup {
       if (hints.hingeAngle) return true;
       if (size.width > size.height) return true;
       if (size.width <= 0 || size.height / size.width < 1.5) return true;
+      if (size.shortestSide > 600) return true;
       if (hints.phoneCapable) return false;
       return true;
     } on PlatformException {
