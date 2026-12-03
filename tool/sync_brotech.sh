@@ -19,7 +19,7 @@ ucxn/ZTE-Stat_Max LICENSE/SUL-1.0.md ZTE/LICENSE/SUL-1.0.md
 ucxn/ZTE-Stat_Max LICENSE/suppfile.txt ZTE/LICENSE/名字信息.txt
 ucxn/ZTE-Stat_Max LICENSE/APL-Bro-License.txt ZTE/LICENSE/哥哥科技互惠专用许可证.txt
 ucxn/ZTE-Stat_Max LICENSE/BR-PBY-1.0.md ZTE/LICENSE/显著署名半商业许可证.md
-ucxn/ZTE-Stat_Max LICENSE/CopyRight.md ZTE/LICENSE/版权说明.md
+ucxn/ZTE-Stat_Max LICENSE/Readme.md ZTE/LICENSE/版权说明.md
 ucxn/ZTE-Stat_Max REDISTRIBUTION.md ZTE/再分发.md
 ucxn/ZTE-Stat_Max %E5%8F%91%E5%B1%95%E5%8F%B2%E6%95%85%E4%BA%8B.md ZTE/发展史.md
 ucxn/Bro-Stat .github/Contributing.md 贡献指南.md
