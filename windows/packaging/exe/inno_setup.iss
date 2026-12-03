@@ -47,6 +47,50 @@ Root: HKCU; Subkey: "Software\\Classes\\bilibili\\shell\\open\\command"; ValueTy
 Filename: "{app}\\{{EXECUTABLE_NAME}}"; Description: "{cm:LaunchProgram,{{DISPLAY_NAME}}}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [Code]
+function IsProcessorFeaturePresent(ProcessorFeature: DWORD): BOOL;
+  external 'IsProcessorFeaturePresent@kernel32.dll stdcall';
+
+function IsKnownNoAvx2Cpu: Boolean;
+var
+  Cpu: String;
+begin
+  Result := False;
+  if not RegQueryStringValue(HKEY_LOCAL_MACHINE,
+    'HARDWARE\DESCRIPTION\System\CentralProcessor\0', 'ProcessorNameString', Cpu) then
+    Exit;
+  Cpu := UpperCase(Cpu);
+  Result :=
+    (Pos('CORE(TM)2', Cpu) > 0) or
+    (Pos('PENTIUM', Cpu) > 0) or
+    (Pos('CELERON', Cpu) > 0) or
+    (Pos('ATOM', Cpu) > 0) or
+    (Pos('I3 CPU', Cpu) > 0) or (Pos('I5 CPU', Cpu) > 0) or (Pos('I7 CPU', Cpu) > 0) or
+    (Pos('I3-2', Cpu) > 0) or (Pos('I3-3', Cpu) > 0) or
+    (Pos('I5-2', Cpu) > 0) or (Pos('I5-3', Cpu) > 0) or
+    (Pos('I7-2', Cpu) > 0) or (Pos('I7-3', Cpu) > 0) or
+    (Pos(' V2 ', Cpu) > 0) or
+    (Pos('AMD FX', Cpu) > 0) or
+    (Pos('PHENOM', Cpu) > 0) or
+    (Pos('SEMPRON', Cpu) > 0) or
+    (Pos('TURION', Cpu) > 0);
+end;
+
+function HasAvx2OrUnknown: Boolean;
+var
+  Ver: TWindowsVersion;
+begin
+  Result := True;
+  try
+    GetWindowsVersionEx(Ver);
+    if (Ver.Major > 10) or ((Ver.Major = 10) and (Ver.Build >= 19041)) then
+      Result := IsProcessorFeaturePresent(40)
+    else
+      Result := not IsKnownNoAvx2Cpu;
+  except
+    Result := True;
+  end;
+end;
+
 function InitializeSetup: Boolean;
 var
   Code: Integer;
@@ -60,7 +104,9 @@ begin
       Msg := '你下载的是 ARM64（WoA）专用安装包，当前电脑为 x64 架构，无法安装。请下载 x64_AMD64 版本。';
   end
   else if ProcessorArchitecture = paX86 then
-    Msg := '当前系统为 32 位 Windows，无法安装 64 位版本，请下载 32 位（x86）版本。';
+    Msg := '当前系统为 32 位 Windows，无法安装 64 位版本，请下载 32 位（x86）版本。'
+  else if (Pos('aarch64', '{{OUTPUT_BASE_FILENAME}}') = 0) and (not HasAvx2OrUnknown) then
+    Msg := '当前电脑 CPU 不支持 AVX2（x86-64-v3）指令集，无法运行此安装版。请下载 RAR 绿色版。';
 
   if Msg <> '' then
   begin
