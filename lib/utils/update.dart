@@ -671,7 +671,8 @@ abstract final class Update {
       }
       await _downloadAndInstall(
         rawUrl: asset.url,
-        mirrorPrefix: mirrorPrefix,
+        // 无官方 SHA-256 时禁止应用内走镜像源，直接切回直连 GitHub
+        mirrorPrefix: asset.sha256 == null ? '' : mirrorPrefix,
         fileName: asset.name,
         expectedSha256: asset.sha256,
       );
