@@ -10,6 +10,7 @@ import 'package:PiliBro/services/comment_helper_service.dart';
 import 'package:PiliBro/services/playback_archive_service.dart';
 import 'package:PiliBro/services/playback_stats_service.dart';
 import 'package:PiliBro/services/traffic_stats_service.dart';
+import 'package:PiliBro/services/audio_log_service.dart';
 import 'package:PiliBro/services/watch_log_service.dart';
 import 'package:PiliBro/utils/accounts.dart';
 import 'package:PiliBro/utils/accounts/account.dart';
@@ -29,6 +30,7 @@ enum BackupPart {
   accounts('登录信息', text: true),
   playbackStats('倍速统计'),
   watchLog('观看日志'),
+  audioLog('音频历史'),
   launchYears('历年打开天数', text: true),
   replies('我的评论'),
   commentHelper('评论助手'),
@@ -111,7 +113,8 @@ abstract final class BackupService {
   }) async {
     final locked =
         parts.contains(BackupPart.playbackStats) ||
-        parts.contains(BackupPart.watchLog);
+        parts.contains(BackupPart.watchLog) ||
+        parts.contains(BackupPart.audioLog);
     if (locked) await PlaybackArchiveService.beginExplicitAccess();
     try {
       return {
@@ -146,6 +149,13 @@ abstract final class BackupService {
           for (final log in await WatchLogService.files())
             path.basename(log.path) == 'watchlog.jsonl'
                 ? await log.copy(to('watchlog.jsonl').path)
+                : log,
+        ];
+      case BackupPart.audioLog:
+        return [
+          for (final log in await AudioLogService.files())
+            path.basename(log.path) == 'audiolog.jsonl'
+                ? await log.copy(to('audiolog.jsonl').path)
                 : log,
         ];
       case BackupPart.replies:
@@ -277,7 +287,8 @@ abstract final class BackupService {
     }
     final locked =
         parts.containsKey(BackupPart.playbackStats) ||
-        parts.containsKey(BackupPart.watchLog);
+        parts.containsKey(BackupPart.watchLog) ||
+        parts.containsKey(BackupPart.audioLog);
     if (locked) await PlaybackArchiveService.beginExplicitAccess();
     try {
       for (final part in [
@@ -365,6 +376,8 @@ abstract final class BackupService {
         );
       case BackupPart.watchLog:
         await WatchLogService.restore(files);
+      case BackupPart.audioLog:
+        await AudioLogService.restore(files);
       case BackupPart.replies:
         await GStorage.restoreReplyHive(files.single);
       case BackupPart.commentHelper:

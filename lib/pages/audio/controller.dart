@@ -382,10 +382,10 @@ class AudioController extends GetxController
     return player?.play();
   }
 
-  Future<void> onPause() async {
+  Future<void> onPause({bool save = true}) async {
     await player?.pause();
     PlaybackFocus.onStop();
-    saveSnapshot();
+    if (save) saveSnapshot();
   }
 
   Future<void>? onSeek(Duration duration) {

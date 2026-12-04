@@ -98,11 +98,10 @@ abstract final class AudioPlaybackSession {
 
   static void stop() {
     final active = current.value;
-    active?.saveSnapshot(log: false);
     current.value = null;
     _arguments = null;
     WidgetsBinding.instance.removeObserver(_lifecycle);
-    active?.onPause();
+    active?.onPause(save: false);
     if (Get.isRegistered<AudioController>(tag: _tag)) {
       Get.delete<AudioController>(tag: _tag, force: true);
     }

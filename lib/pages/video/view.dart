@@ -31,6 +31,7 @@ import 'package:PiliBro/pages/common/common_intro_controller.dart';
 import 'package:PiliBro/pages/danmaku/view.dart';
 import 'package:PiliBro/pages/episode_panel/view.dart';
 import 'package:PiliBro/pages/video/ai_conclusion/view.dart';
+import 'package:PiliBro/models/common/video/video_type.dart' show VideoType;
 import 'package:PiliBro/pages/audio/mini_player.dart'
     show LastVideo, PlaybackBar;
 import 'package:PiliBro/pages/audio/session.dart';
@@ -279,6 +280,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       autoFullScreen: Pref.relatedAutoFullscreenMode,
     );
     if (!ok || !mounted) return;
+    _exitedRelatedVideo = null;
     route.addLocalHistoryEntry(
       LocalHistoryEntry(
         impliesAppBarDismissal: false,
@@ -286,6 +288,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         // 否则是整页离开（关闭全部、进小窗等 popUntil）顺带清栈，不切视频
         onRemove: () => scheduleMicrotask(() {
           if (!route.isCurrent) return;
+          if (PlaybackBar.videoEnabled && _exitedRelatedVideo == null) {
+            _exitedRelatedVideo = _snapshotLastVideo() ?? _completedSentinel;
+          }
           videoDetailController
             ..autoPlay = Pref.relatedBackRestore
                 ? status.isPlaying
@@ -478,9 +483,27 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     }
   }
 
-  /// Feeds the bottom playback bar; called only while it is enabled.
-  void _recordLastVideo() {
+  static const LastVideo _completedSentinel = (
+    videoType: VideoType.ugc,
+    aid: -1,
+    bvid: '',
+    cid: -1,
+    epId: null,
+    seasonId: null,
+    title: null,
+    cover: null,
+    upName: null,
+    upFace: null,
+    progressMs: null,
+  );
+
+  LastVideo? _exitedRelatedVideo;
+
+  LastVideo? _snapshotLastVideo() {
     final ctr = videoDetailController;
+    if (ctr.plPlayerController.playerStatus.isCompleted) {
+      return null;
+    }
     String? title;
     String? upName;
     String? upFace;
@@ -497,7 +520,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       final epTitle = ep?.showTitle ?? ep?.longTitle;
       title = epTitle == null ? item.title : '${item.title} $epTitle';
     }
-    final LastVideo video = (
+    return (
       videoType: ctr.videoType,
       aid: ctr.aid,
       bvid: ctr.bvid,
@@ -510,9 +533,23 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       upFace: upFace,
       progressMs: ctr.playedTime?.inMilliseconds,
     );
+  }
+
+  /// Feeds the bottom playback bar; called only while it is enabled.
+  void _recordLastVideo() {
+    final captured = _exitedRelatedVideo;
+    final LastVideo? video = captured == null
+        ? _snapshotLastVideo()
+        : (identical(captured, _completedSentinel) ? null : captured);
     // Dispose runs while the tree is locked; update the bar after the frame.
+    if (video == null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => PlaybackBar.clearLastVideo(),
+      );
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback(
-      (_) => PlaybackBar.saveLastVideo(video),
+      (_) => PlaybackBar.stageLastVideo(video),
     );
   }
 

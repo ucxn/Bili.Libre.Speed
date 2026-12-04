@@ -59,13 +59,37 @@ abstract final class PlaybackBar {
   /// The video page left most recently, shown when no audio session exists.
   static final lastVideo = Rxn<LastVideo>();
 
-  static void saveLastVideo(LastVideo video) {
+  static bool _videoDirty = false;
+  static int _videoStageTs = 0;
+
+  /// Pure in-memory staging when leaving a video page: zero encode, zero disk I/O.
+  static void stageLastVideo(LastVideo video) {
     lastVideo.value = video;
-    final ts = DateTime.now().millisecondsSinceEpoch;
+    _videoStageTs = DateTime.now().millisecondsSinceEpoch;
+    _videoDirty = true;
+  }
+
+  /// Clear video bar (e.g. completed video or manual close) and mark dirty for flush.
+  static void clearLastVideo() {
+    if (lastVideo.value != null) {
+      lastVideo.value = null;
+      _videoDirty = true;
+    }
+  }
+
+  /// Called only on app backgrounding (mobile) or app exit (desktop).
+  static void flushPendingVideo() {
+    if (!_videoDirty) return;
+    _videoDirty = false;
+    final video = lastVideo.value;
+    if (video == null) {
+      GStorage.setting.delete(SettingBoxKey.lastVideoState);
+      return;
+    }
     GStorage.setting.put(
       SettingBoxKey.lastVideoState,
       jsonEncode([
-        ts,
+        _videoStageTs,
         video.videoType.index,
         video.aid,
         video.bvid,
@@ -338,7 +362,7 @@ class PlaybackMiniBar extends StatelessWidget {
         tooltip: '切换为音频收听',
         icon: const Icon(Icons.queue_music_rounded),
         onPressed: () {
-          PlaybackBar.lastVideo.value = null;
+          PlaybackBar.clearLastVideo();
           // The listener API behind the audio page serves UGC only; PGC is
           // heard in the video page with just its audio stream opened.
           if (video.videoType != VideoType.ugc) {
@@ -372,7 +396,7 @@ class PlaybackMiniBar extends StatelessWidget {
       IconButton(
         tooltip: '关闭',
         icon: const Icon(Icons.close_rounded),
-        onPressed: () => PlaybackBar.lastVideo.value = null,
+        onPressed: PlaybackBar.clearLastVideo,
       ),
     ],
   );

@@ -250,6 +250,12 @@ class _PlaybackStatsPageState extends State<PlaybackStatsPage> {
               title: Text(
                 '今年打开 B 站 ${(GStorage.localCache.get(LocalCacheKey.launchDay, defaultValue: 0) as int) % 1000} 天',
               ),
+              subtitle: WatchLogService.deepArchiveHit
+                  ? const Text(
+                      '这是一次深度归档',
+                      style: TextStyle(color: Colors.red),
+                    )
+                  : null,
               trailing: const Icon(Icons.chevron_right),
               onTap: _showLaunchYears,
             ),

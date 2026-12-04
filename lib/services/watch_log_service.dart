@@ -16,6 +16,7 @@ abstract final class WatchLogService {
   static bool _ready = false;
   static int? _ac;
   static int _from = 0;
+  static bool deepArchiveHit = false;
 
   static Future<void> _run(Future<void> Function() op) =>
       _chain = _chain.then((_) async {
@@ -35,15 +36,13 @@ abstract final class WatchLogService {
     _ac = null;
     if (await _hot.exists()) {
       try {
+        final chunk = await _hot
+            .openRead(0, 1024)
+            .transform(const Utf8Decoder(allowMalformed: true))
+            .join();
+        if (chunk.contains('\uFFFD')) deepArchiveHit = true;
         final head =
-            jsonDecode(
-                  await _hot
-                      .openRead(0, 1024)
-                      .transform(utf8.decoder)
-                      .transform(const LineSplitter())
-                      .first,
-                )
-                as Map;
+            jsonDecode(const LineSplitter().convert(chunk).first) as Map;
         _ac = head['ac'] as int?;
         _from = head['from'] as int? ?? 0;
       } catch (_) {}

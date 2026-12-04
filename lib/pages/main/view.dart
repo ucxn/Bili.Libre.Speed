@@ -108,6 +108,8 @@ class _MainAppState extends PopScopeState<MainApp>
         ..checkUnreadDynamic()
         ..checkDefaultSearch(true)
         ..checkUnread(_mainController.useBottomNav);
+    } else if (state == AppLifecycleState.paused) {
+      PlaybackBar.flushPendingVideo();
     }
   }
 

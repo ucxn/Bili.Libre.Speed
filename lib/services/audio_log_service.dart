@@ -79,13 +79,14 @@ abstract final class AudioLogService {
 
   static Future<int?> _firstTs(File file) async {
     try {
-      final firstLine = await file
-          .openRead(0, 1024)
-          .transform(utf8.decoder)
-          .transform(const LineSplitter())
-          .first;
-      final list = jsonDecode(firstLine) as List;
-      return (list[0] as num).toInt();
+      final head = await file
+          .openRead(0, 32)
+          .transform(const Utf8Decoder(allowMalformed: true))
+          .join();
+      if (!head.startsWith('[')) return null;
+      final comma = head.indexOf(',');
+      if (comma <= 1) return null;
+      return int.tryParse(head.substring(1, comma));
     } catch (_) {
       return null;
     }
@@ -167,4 +168,58 @@ abstract final class AudioLogService {
     }
     return result;
   }
+
+  /// Returns all hot (.jsonl) and archived (.jsonl.gz) audio log files for backup.
+  static Future<List<File>> files() async {
+    await _chain;
+    final out = <File>[];
+    if (await dir.exists()) {
+      await for (final e in dir.list()) {
+        if (e is File && e.path.endsWith('.jsonl')) {
+          out.add(e);
+        }
+      }
+    }
+    if (await archiveDir.exists()) {
+      await for (final e in archiveDir.list()) {
+        if (e is File && e.path.endsWith('.jsonl.gz')) {
+          out.add(e);
+        }
+      }
+    }
+    out.sort((a, b) => path.basename(a.path).compareTo(path.basename(b.path)));
+    return out;
+  }
+
+  static Future<void> restore(Iterable<File> sources) => _run(() async {
+    if (await dir.exists()) {
+      await for (final e in dir.list()) {
+        if (e is File && e.path.endsWith('.jsonl')) {
+          await e.delete();
+        }
+      }
+    }
+    if (await archiveDir.exists()) {
+      await for (final e in archiveDir.list()) {
+        if (e is File && e.path.endsWith('.jsonl.gz')) {
+          await e.delete();
+        }
+      }
+    }
+    await dir.create(recursive: true);
+    _dirReady = true;
+    var archiveReady = false;
+    for (final f in sources) {
+      final name = path.basename(f.path);
+      if (name.endsWith('.jsonl.gz')) {
+        if (!archiveReady) {
+          await archiveDir.create(recursive: true);
+          archiveReady = true;
+        }
+        await f.copy(path.join(archiveDir.path, name));
+      } else if (name.endsWith('.jsonl')) {
+        await f.copy(path.join(dir.path, name));
+      }
+    }
+  });
 }
