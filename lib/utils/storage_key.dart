@@ -1,5 +1,4 @@
 // ignore_for_file: constant_identifier_names
-
 abstract final class SettingBoxKey {
   static const String btmProgressBehavior = 'btmProgressBehavior',
       fixedBottomProgress = 'fixedBottomProgress',
@@ -346,7 +345,7 @@ abstract final class SettingBoxKey {
       webviewUaType = 'webviewUaType',
       webviewUaCustom = 'webviewUaCustom';
 
-  static const String minimizeOnExit = 'minimizeOnExit',
+  static const String exitBehavior = 'exitBehavior',
       windowSize = 'windowSize',
       windowPosition = 'windowPosition',
       isWindowMaximized = 'isWindowMaximized',
