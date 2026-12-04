@@ -157,6 +157,16 @@ class _AboutPageState extends State<AboutPage> {
             ),
           ),
           ListTile(
+            onTap: () => Update.checkUpdate(false, 1),
+            title: const Text('模拟更新弹窗（旧版撑满样式）'),
+            leading: const Icon(Icons.crop_free_outlined),
+          ),
+          ListTile(
+            onTap: () => Update.checkUpdate(false, 2),
+            title: const Text('模拟更新弹窗（新版原生全屏）'),
+            leading: const Icon(Icons.fullscreen_outlined),
+          ),
+          ListTile(
             title: Text(
               '''Build Time: ${DateFormatUtils.format(BuildConfig.buildTime, format: DateFormatUtils.longFormatDs)}
 Commit Hash: ${BuildConfig.commitHash}''',
