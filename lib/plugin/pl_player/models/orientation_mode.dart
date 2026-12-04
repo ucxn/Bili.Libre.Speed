@@ -251,30 +251,27 @@ final class BrotherPhaseConfig {
   });
 
   static const defaultApp = BrotherPhaseConfig(
-    enterAction: BrotherDirectionAction.systemCurrent,
-    resumeAction: BrotherDirectionAction.startupDirection,
+    enterAction: BrotherDirectionAction.keepCurrent,
+    resumeAction: BrotherDirectionAction.keepCurrent,
     runtimeMode: BrotherRuntimeMode.noSensor,
     runtimeActivation: BrotherRuntimeActivation.immediate,
     allowedBasis: BrotherAllowedBasis.fixed,
     allowedMask: OrientationMask.all,
     gravityFollowSystemLock: true,
     angleDegrees: 30,
-    resumeLandscapeRuntimeMode: BrotherRuntimeMode.inheritRequest,
     runtimeLatchAxis: BrotherRuntimeLatchAxis.off,
     runtimeLatchMode: BrotherRuntimeMode.followSystemAllowed,
   );
 
   static const defaultWindowed = BrotherPhaseConfig(
     enterAction: BrotherDirectionAction.keepCurrent,
-    resumeAction: BrotherDirectionAction.startupDirection,
-    runtimeMode: BrotherRuntimeMode.locked,
+    resumeAction: BrotherDirectionAction.keepCurrent,
+    runtimeMode: BrotherRuntimeMode.noSensor,
     runtimeActivation: BrotherRuntimeActivation.immediate,
     allowedBasis: BrotherAllowedBasis.fixed,
     allowedMask: OrientationMask.all,
     gravityFollowSystemLock: true,
     angleDegrees: 30,
-    resumePortraitRuntimeMode: BrotherRuntimeMode.locked,
-    resumeLandscapeRuntimeMode: BrotherRuntimeMode.locked,
     runtimeLatchAxis: BrotherRuntimeLatchAxis.off,
     runtimeLatchMode: BrotherRuntimeMode.locked,
   );

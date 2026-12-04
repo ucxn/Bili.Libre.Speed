@@ -1,3 +1,5 @@
+import 'dart:async' show Timer;
+
 import 'package:PiliBro/grpc/bilibili/app/listener/v1.pbenum.dart'
     show PlaylistSource;
 import 'package:PiliBro/http/fav.dart';
@@ -23,12 +25,18 @@ abstract final class OneKeyListen {
   static Future<void> play() async {
     final folderId = mediaId ?? await selectFolder();
     if (folderId == null) return;
-    // 第一次用时，没动过听视频模式开关的人替他打开；动过的不管
-    if (!GStorage.setting.containsKey(SettingBoxKey.enableAudioFirst)) {
+    final first = !GStorage.setting.containsKey(SettingBoxKey.enableAudioFirst);
+    if (first) {
       AudioFirstMode.enabled.value = true;
       GStorage.setting.put(SettingBoxKey.enableAudioFirst, true);
     }
-    await _launch(folderId);
+    if (await _launch(folderId) && first) {
+      showDialog<void>(
+        context: Get.context!,
+        barrierDismissible: false,
+        builder: (_) => const _FirstListenGuide(),
+      );
+    }
   }
 
   /// 长按：只改选中的收藏夹，不立即播放。
@@ -91,7 +99,7 @@ abstract final class OneKeyListen {
     }
   }
 
-  static Future<void> _launch(int mediaId) async {
+  static Future<bool> _launch(int mediaId) async {
     final res = await FavHttp.userFavFolderDetail(
       mediaId: mediaId,
       pn: 1,
@@ -101,7 +109,7 @@ abstract final class OneKeyListen {
       final playlist = favPlaylist(response.medias!);
       if (playlist.isEmpty) {
         SmartDialog.showToast('该收藏夹第一页没有可听的视频');
-        return;
+        return false;
       }
       final first = playlist.first.item;
       // 后面的页由听视频页接着读
@@ -115,8 +123,282 @@ abstract final class OneKeyListen {
         favPn: response.hasMore! ? 2 : null,
         favOrder: FavOrderType.mtime,
       );
+      return true;
     } else {
       res.toast();
+      return false;
     }
+  }
+}
+
+class _FirstListenGuide extends StatefulWidget {
+  const _FirstListenGuide();
+
+  @override
+  State<_FirstListenGuide> createState() => _FirstListenGuideState();
+}
+
+class _FirstListenGuideState extends State<_FirstListenGuide> {
+  int _sec = 5;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (_sec <= 1) {
+        t.cancel();
+        setState(() => _sec = 0);
+      } else {
+        setState(() => _sec--);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return PopScope(
+      canPop: false,
+      child: Dialog.fullscreen(
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            color: cs.primaryContainer,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.headphones_rounded,
+                            size: 30,
+                            color: cs.onPrimaryContainer,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        Text(
+                          '你好，欢迎爱听歌的朋友！',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: cs.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          '我们已经为您开启了音视频快速切换功能～',
+                          style: TextStyle(
+                            fontSize: 16,
+                            height: 1.6,
+                            color: cs.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          '以后一旦你想听歌，只需要在首页的右上角按钮处就可以切换。',
+                          style: TextStyle(
+                            fontSize: 16,
+                            height: 1.6,
+                            color: cs.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '（位于搜索框和消息图标之间）',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 28),
+                        Container(
+                          padding: const EdgeInsets.fromLTRB(14, 16, 14, 12),
+                          decoration: BoxDecoration(
+                            color: cs.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: cs.outlineVariant),
+                          ),
+                          child: Column(
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Container(
+                                      height: 40,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: cs.surfaceContainerHigh,
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.search,
+                                            size: 20,
+                                            color: cs.onSurfaceVariant,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            '哥哥科技',
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              color: cs.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    width: 40,
+                                    height: 40,
+                                    decoration: BoxDecoration(
+                                      color: cs.primaryContainer,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: cs.primary,
+                                        width: 2,
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      Icons.headphones,
+                                      size: 20,
+                                      color: cs.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Icon(
+                                    Icons.notifications_none,
+                                    size: 22,
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  CircleAvatar(
+                                    radius: 15,
+                                    backgroundColor: cs.secondaryContainer,
+                                    child: Icon(
+                                      Icons.person,
+                                      size: 18,
+                                      color: cs.onSecondaryContainer,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Align(
+                                alignment: const Alignment(0.32, 0),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: cs.primary,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                    '▲ 音视频快速切换按钮',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: cs.onPrimary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceAround,
+                                children: [
+                                  for (final t in const [
+                                    '直播',
+                                    '推荐',
+                                    '热门',
+                                    '分区',
+                                    '番剧',
+                                    '影视',
+                                  ])
+                                    Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          t,
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: t == '推荐'
+                                                ? FontWeight.bold
+                                                : FontWeight.normal,
+                                            color: t == '推荐'
+                                                ? cs.primary
+                                                : cs.onSurfaceVariant,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Container(
+                                          width: 18,
+                                          height: 2.5,
+                                          decoration: BoxDecoration(
+                                            color: t == '推荐'
+                                                ? cs.primary
+                                                : Colors.transparent,
+                                            borderRadius: BorderRadius.circular(
+                                              2,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton(
+                    onPressed: _sec > 0
+                        ? null
+                        : () {
+                            AudioFirstMode.audio.value = false;
+                            GStorage.setting.put(
+                              SettingBoxKey.preferAudioEntry,
+                              false,
+                            );
+                            Navigator.of(context).pop();
+                          },
+                    child: Text(_sec > 0 ? '知道了 (${_sec}s)' : '知道了'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

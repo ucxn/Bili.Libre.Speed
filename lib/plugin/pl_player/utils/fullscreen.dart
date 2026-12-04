@@ -59,14 +59,14 @@ Future<void>? portraitDownMode() {
 
 Future<void>? landscapeLeftMode() {
   if (Platform.isAndroid) {
-    return _setPreferredOrientations(4, const [.landscapeLeft]);
+    return _setAndroidOrientation(AndroidRequestedOrientation.landscape);
   }
   return _setPreferredOrientations(4, const [.landscapeLeft]);
 }
 
 Future<void>? landscapeRightMode() {
   if (Platform.isAndroid) {
-    return _setPreferredOrientations(8, const [.landscapeRight]);
+    return _setAndroidOrientation(AndroidRequestedOrientation.reverseLandscape);
   }
   return _setPreferredOrientations(8, const [.landscapeRight]);
 }
