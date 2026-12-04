@@ -30,14 +30,13 @@ class WindowController {
   set windowMaximizedPref(bool value) {
     _setting.put(SettingBoxKey.isWindowMaximized, value);
   }
-
   Timer? _moveTimer;
   Timer? _resizeTimer;
   static const _kDuration = Duration(milliseconds: 200);
-
-  late bool minimizeOnExit = Pref.minimizeOnExit;
+  late int exitBehavior = Pref.exitBehavior;
   late bool pauseOnMinimize = Pref.pauseOnMinimize;
-  late bool isPlaying = false;
+  bool _hiddenPlaying = false;
+  bool _minimizedPlaying = false;
 
   void init() {
     assert(_window == null);
@@ -59,6 +58,15 @@ class WindowController {
       case WindowBlurredEvent():
         break;
       case WindowMinimizedEvent():
+        if (pauseOnMinimize) {
+          if (PlPlayerController.instance case final player?) {
+            if (_minimizedPlaying = player.playerStatus.isPlaying) {
+              player.pause();
+            }
+          } else {
+            _minimizedPlaying = false;
+          }
+        }
         break;
       case WindowMaximizedEvent():
         windowMaximizedPref = _isMaximized = true;
@@ -66,6 +74,10 @@ class WindowController {
       case WindowRestoredEvent():
         if (_isMaximized) {
           windowMaximizedPref = _isMaximized = false;
+        }
+        if (pauseOnMinimize && _minimizedPlaying) {
+          _minimizedPlaying = false;
+          PlPlayerController.instance?.play();
         }
         break;
       case WindowMovedEvent():
@@ -86,10 +98,10 @@ class WindowController {
         break;
       case WindowCloseRequestedEvent():
         event.request.cancel();
-        if (TrayController.instance.showTrayIcon && minimizeOnExit) {
-          _hide();
-        } else {
+        if (exitBehavior == 2) {
           onClose();
+        } else {
+          _hide(exitBehavior == 0);
         }
         break;
       case WindowPropertyChangedEvent():
@@ -122,24 +134,6 @@ class WindowController {
     });
   }
 
-  void _playIfNeeded() {
-    if (pauseOnMinimize && isPlaying) {
-      PlPlayerController.instance?.play();
-    }
-  }
-
-  void _pauseIfNeeded() {
-    if (pauseOnMinimize) {
-      if (PlPlayerController.instance case final player?) {
-        if (isPlaying = player.playerStatus.isPlaying) {
-          player.pause();
-        }
-      } else {
-        isPlaying = false;
-      }
-    }
-  }
-
   bool _closing = false;
   static const _closeCleanupTimeout = Duration(seconds: 5);
 
@@ -169,8 +163,18 @@ class WindowController {
     }
   }
 
-  void _hide() {
-    _pauseIfNeeded();
+  void _hide(bool pause) {
+    if (pause) {
+      if (PlPlayerController.instance case final player?) {
+        if (_hiddenPlaying = player.playerStatus.isPlaying) {
+          player.pause();
+        }
+      } else {
+        _hiddenPlaying = false;
+      }
+    } else {
+      _hiddenPlaying = false;
+    }
     // https://github.com/leanflutter/window_manager/issues/571
     _setOpacityOnWindows(0.0);
     _window?.hide();
@@ -180,13 +184,16 @@ class WindowController {
     _window
       ?..focus()
       ..show();
-    _playIfNeeded();
+    if (_hiddenPlaying) {
+      _hiddenPlaying = false;
+      PlPlayerController.instance?.play();
+    }
   }
 
   void toggleVisibility() {
     final window = _window;
     if (window == null) return;
-    window.isVisible ? _hide() : show();
+    window.isVisible ? _hide(exitBehavior == 0) : show();
   }
 
   void dispose() {

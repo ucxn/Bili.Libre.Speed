@@ -51,7 +51,6 @@ import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
-
 abstract final class Pref {
   static bool get enableAudioFirst =>
       _setting.get(SettingBoxKey.enableAudioFirst, defaultValue: false);
@@ -1791,8 +1790,8 @@ abstract final class Pref {
   static double get fullScreenSCScale =>
       _setting.get(SettingBoxKey.fullScreenSCScale, defaultValue: 1.0);
 
-  static bool get minimizeOnExit =>
-      _setting.get(SettingBoxKey.minimizeOnExit, defaultValue: true);
+  static int get exitBehavior =>
+      _setting.get(SettingBoxKey.exitBehavior, defaultValue: 0);
 
   static Size get windowSize {
     final List<double>? size = (_setting.get(SettingBoxKey.windowSize) as List?)

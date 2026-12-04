@@ -41,13 +41,13 @@ import 'package:material_ui/material_ui.dart' hide RefreshIndicator;
 
 List<SettingsModel> get extraSettings => [
   if (PlatformUtils.isDesktop) ...[
-    SwitchModel(
-      title: '退出时最小化',
+    NormalModel(
+      title: '退出时行为',
+      getSubtitle: () =>
+          '关闭窗口时收到托盘、后台继续播放或彻底退出，当前：「${_exitBehaviorLabels[Pref.exitBehavior]}」',
       leading: const Icon(Icons.exit_to_app),
-      setKey: SettingBoxKey.minimizeOnExit,
-      defaultVal: true,
-      onChanged: (value) => WindowController.instance.minimizeOnExit = value,
-    ),
+      onTap: _showExitBehaviorDialog,
+    ), // 故意不和显示托盘图标联动，原子化设置，一件事情管一样。我不是说启发式没有意义，启发式有意义，但是我的意思是说不擅自修改设置或者迎合小白用户。也就是不做额外的防呆。
     NormalModel(
       title: '缓存路径',
       getSubtitle: () => downloadPath,
@@ -289,7 +289,7 @@ List<SettingsModel> get extraSettings => [
   NormalModel(
     title: '检查更新',
     getSubtitle: () =>
-        '当前: ${switch (Pref.autoUpdateFreq) { 0.0 => '开发', 0.25 => '经常', 1.0 => '正常', 3.0 => '更少', 5.0 => '极少', _ => '仅重大' }} · 每次启动时检查是否需要更新',
+        '当前: ${switch (Pref.autoUpdateFreq) { 0.0 => '开发', 0.25 => '经常', 1.0 => '正常', 3.0 => '更少', 5.0 => '极少', _ => '仅重大' }} · 每 10n 次启动时检查一次是否有新版本',
     leading: const Icon(Icons.system_update_alt),
     onTap: _showAutoUpdateDialog,
   ),
@@ -724,5 +724,33 @@ Future<void> _showWebviewUaDialog(
     GStorage.setting.put(SettingBoxKey.webviewUaCustom, value),
     GStorage.setting.put(SettingBoxKey.webviewUaType, type),
   ]);
+  setState();
+}
+
+const _exitBehaviorLabels = [
+  '收到托盘并暂停播放',
+  '收到托盘并继续播放',
+  '彻底关闭应用程序',
+];
+
+Future<void> _showExitBehaviorDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  final value = await showDialog<int>(
+    context: context,
+    builder: (context) => SelectDialog<int>(
+      title: '退出时行为',
+      value: Pref.exitBehavior,
+      values: const [
+        (0, '收到托盘并暂停播放'),
+        (1, '收到托盘并继续播放'),
+        (2, '彻底关闭应用程序'),
+      ],
+    ),
+  );
+  if (value == null) return;
+  await GStorage.setting.put(SettingBoxKey.exitBehavior, value);
+  WindowController.instance.exitBehavior = value;
   setState();
 }
