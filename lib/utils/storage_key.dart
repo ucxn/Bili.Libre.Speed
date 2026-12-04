@@ -342,7 +342,7 @@ abstract final class SettingBoxKey {
       webviewUaType = 'webviewUaType',
       webviewUaCustom = 'webviewUaCustom';
 
-  static const String minimizeOnExit = 'minimizeOnExit',
+  static const String exitBehavior = 'exitBehavior',
       windowSize = 'windowSize',
       windowPosition = 'windowPosition',
       isWindowMaximized = 'isWindowMaximized',

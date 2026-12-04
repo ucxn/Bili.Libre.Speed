@@ -97,7 +97,8 @@ List<SettingsModel> get audioSettings => [
     ),
   if (PlatformUtils.isDesktop)
     SwitchModel(
-      title: '最小化时暂停/还原时播放',
+      title: '最小化时暂停',
+      subtitle: '窗口最小化到后台时暂停播放，还原窗口时自动恢复',
       leading: const Icon(Icons.pause_circle_outline),
       setKey: SettingBoxKey.pauseOnMinimize,
       defaultVal: false,
