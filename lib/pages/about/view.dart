@@ -41,7 +41,7 @@ class AboutPage extends StatefulWidget {
 class _AboutPageState extends State<AboutPage> {
   final currentVersion = BuildConfig.displayVersionName;
   RxString cacheSize = ''.obs;
-  final offlineSize = ''.obs;
+  final offlineBytes = (-1).obs;
 
   late int _pressCount = 0;
 
@@ -51,16 +51,17 @@ class _AboutPageState extends State<AboutPage> {
     getCacheSize();
     final ds = Get.find<DownloadService>();
     ds.waitForInitialization.then((_) {
-      final (v, a) = ds.usage;
-      final t = v + a;
-      offlineSize.value = '${t.formatSize}${t < 1024 ? '' : 'iB'}';
+      if (mounted) {
+        final (v, a) = ds.usage;
+        offlineBytes.value = v + a;
+      }
     });
   }
 
   @override
   void dispose() {
     cacheSize.close();
-    offlineSize.close();
+    offlineBytes.close();
     super.dispose();
   }
 
@@ -236,12 +237,24 @@ Commit Hash: ${BuildConfig.commitHash}''',
             },
             leading: const Icon(Icons.delete_outline),
             title: Obx(() => Text('清除缓存（${cacheSize.value}）')),
-            subtitle: Obx(
-              () => Text(
-                '其中：离线下载占用闪存：${offlineSize.value}',
-                style: subTitleStyle,
-              ),
-            ),
+            subtitle: Obx(() {
+              final t = offlineBytes.value;
+              return Text(
+                '另有：离线下载占用闪存：${t < 0 ? '' : t == 0 ? '0' : '【${t.formatSize}${t < 1024 ? '' : 'iB'}】'}',
+                style: t > 192 << 20
+                    ? TextStyle(
+                        fontSize: 13,
+                        color: t > 1024 << 20
+                            ? Colors.red
+                            : t > 600 << 20
+                            ? Colors.purple
+                            : t > 360 << 20
+                            ? Colors.blue
+                            : Colors.green,
+                      )
+                    : subTitleStyle,
+              );
+            }),
           ),
           ListTile(
             title: const Text('备份与恢复'),
