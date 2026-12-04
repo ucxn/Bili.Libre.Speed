@@ -116,7 +116,11 @@ abstract final class SettingBoxKey {
       showBatteryLevel = 'showBatteryLevel',
       playerVolume = 'playerVolume',
       maxVolume = 'maxVolume',
-      vivoFixedVolume = 'vivoFixedVolume';
+      vivoFixedVolume = 'vivoFixedVolume',
+      audioLogKeepCycles = 'audioLogKeepCycles',
+      restorePlaybackBarOnLaunch = 'restorePlaybackBarOnLaunch',
+      lastAudioState = 'lastAudioState',
+      lastVideoState = 'lastVideoState';
 
   static const String enableVerticalExpand = 'enableVerticalExpand',
       feedBackEnable = 'feedBackEnable',
@@ -342,7 +346,7 @@ abstract final class SettingBoxKey {
       webviewUaType = 'webviewUaType',
       webviewUaCustom = 'webviewUaCustom';
 
-  static const String exitBehavior = 'exitBehavior',
+  static const String minimizeOnExit = 'minimizeOnExit',
       windowSize = 'windowSize',
       windowPosition = 'windowPosition',
       isWindowMaximized = 'isWindowMaximized',

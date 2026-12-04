@@ -11,6 +11,7 @@ import 'package:PiliBro/http/loading_state.dart';
 import 'package:PiliBro/models_new/history/list.dart';
 import 'package:PiliBro/pages/history/base_controller.dart';
 import 'package:PiliBro/pages/history/controller.dart';
+import 'package:PiliBro/pages/history/widgets/audio_history_tab.dart';
 import 'package:PiliBro/pages/history/widgets/item.dart';
 import 'package:PiliBro/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliBro/utils/grid.dart';
@@ -150,7 +151,9 @@ class _HistoryPageState extends State<HistoryPage>
                         children: [
                           KeepAliveWrapper(child: child),
                           ...tabs.map(
-                            (item) => HistoryPage(type: item.type),
+                            (item) => item.type == 'local_audio'
+                                ? const AudioHistoryTab()
+                                : HistoryPage(type: item.type),
                           ),
                         ],
                       ),

@@ -512,7 +512,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     );
     // Dispose runs while the tree is locked; update the bar after the frame.
     WidgetsBinding.instance.addPostFrameCallback(
-      (_) => PlaybackBar.lastVideo.value = video,
+      (_) => PlaybackBar.saveLastVideo(video),
     );
   }
 

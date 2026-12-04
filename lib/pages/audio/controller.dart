@@ -26,6 +26,7 @@ import 'package:PiliBro/models/common/video/base_quality.dart';
 import 'package:PiliBro/models/common/video/video_type.dart';
 import 'package:PiliBro/models_new/download/bili_download_entry_info.dart';
 import 'package:PiliBro/models/video/play/url.dart' as http_model show Volume;
+import 'package:PiliBro/pages/audio/mini_player.dart' show LastAudio, PlaybackBar;
 import 'package:PiliBro/pages/audio/web_item.dart';
 import 'package:PiliBro/pages/common/common_intro_controller.dart'
     show FavMixin;
@@ -123,6 +124,27 @@ class AudioController extends GetxController
   bool _web = false;
   // 收藏夹还没读的下一页
   int? _favPn;
+  int? favMediaId;
+
+  void saveSnapshot({bool log = true}) {
+    if (isOffline) return;
+    final item = audioItem.value;
+    final cidVal = subId.isNotEmpty ? subId.first.toInt() : oid.toInt();
+    final posMs = player?.state.position.inMilliseconds ?? 0;
+    final LastAudio snap = (
+      tsMs: DateTime.now().millisecondsSinceEpoch,
+      oid: oid.toInt(),
+      cid: cidVal,
+      itemType: itemType,
+      posMs: posMs,
+      title: item?.arc.title,
+      cover: item?.arc.cover,
+      upName: item?.owner.name,
+      upFace: item?.owner.avatar,
+      favId: favMediaId,
+    );
+    PlaybackBar.saveLastAudio(snap, log: log);
+  }
   late final FavOrderType _favOrder;
 
   late double speed = 1.0;
@@ -202,6 +224,9 @@ class AudioController extends GetxController
     oid = Int64(offline?.avid ?? args['oid']);
     final id = args['id'];
     this.id = id != null ? Int64(id) : oid;
+    if (args['from'] == PlaylistSource.MEDIA_LIST && id is int) {
+      favMediaId = id;
+    }
     subId = offline != null
         ? [Int64(offline.cid)]
         : (args['subId'] as List<int>?)?.map(Int64.new).toList() ?? [oid];
@@ -360,6 +385,7 @@ class AudioController extends GetxController
   Future<void> onPause() async {
     await player?.pause();
     PlaybackFocus.onStop();
+    saveSnapshot();
   }
 
   Future<void>? onSeek(Duration duration) {
@@ -981,6 +1007,7 @@ class AudioController extends GetxController
   }
 
   Future<void>? playOrPause() {
+    if (isPlaying()) saveSnapshot();
     return player?.playOrPause();
   }
 
@@ -1060,6 +1087,7 @@ class AudioController extends GetxController
 
   void playIndex(int index, {List<Int64>? subId}) {
     if (index == this.index && subId == null) return;
+    saveSnapshot();
     this.index = index;
     final audioItem = playlist![index];
     final item = audioItem.item;

@@ -1,11 +1,11 @@
 import 'dart:async' show Timer;
-
 import 'package:PiliBro/grpc/bilibili/app/listener/v1.pbenum.dart'
     show PlaylistSource;
 import 'package:PiliBro/http/fav.dart';
 import 'package:PiliBro/http/loading_state.dart';
 import 'package:PiliBro/models/common/fav_order_type.dart';
 import 'package:PiliBro/models_new/fav/fav_folder/list.dart';
+import 'package:PiliBro/pages/audio/mini_player.dart' show PlaybackBar;
 import 'package:PiliBro/pages/audio/view.dart';
 import 'package:PiliBro/pages/audio/web_item.dart';
 import 'package:PiliBro/utils/accounts.dart';
@@ -21,21 +21,39 @@ abstract final class OneKeyListen {
   static int? get mediaId =>
       GStorage.setting.get(SettingBoxKey.oneKeyListenMediaId) as int?;
 
-  /// 点击：播放已选收藏夹；没设置过就先选一次，选完立刻播放。
+  /// 点击：优先续播上次音频进度；无记录时播放已选收藏夹（没设置过就先选一次）。
   static Future<void> play() async {
-    final folderId = mediaId ?? await selectFolder();
-    if (folderId == null) return;
-    final first = !GStorage.setting.containsKey(SettingBoxKey.enableAudioFirst);
-    if (first) {
+    final first = !GStorage.setting.containsKey(
+      SettingBoxKey.restorePlaybackBarOnLaunch,
+    );
+    void enableFirstIfNeeded() {
+      if (!first) return;
       AudioFirstMode.enabled.value = true;
-      GStorage.setting.put(SettingBoxKey.enableAudioFirst, true);
+      GStorage.setting.putAll({
+        SettingBoxKey.enableAudioFirst: true,
+        SettingBoxKey.restorePlaybackBarOnLaunch: true,
+      });
     }
-    if (await _launch(folderId) && first) {
+    void showGuideIfNeeded() {
+      if (!first) return;
       showDialog<void>(
         context: Get.context!,
         barrierDismissible: false,
         builder: (_) => const _FirstListenGuide(),
       );
+    }
+    final saved = PlaybackBar.lastAudio.value ?? PlaybackBar.loadSavedAudio();
+    if (saved != null) {
+      enableFirstIfNeeded();
+      PlaybackBar.openAudio(saved);
+      showGuideIfNeeded();
+      return;
+    }
+    final folderId = mediaId ?? await selectFolder();
+    if (folderId == null) return;
+    enableFirstIfNeeded();
+    if (await _launch(folderId)) {
+      showGuideIfNeeded();
     }
   }
 
@@ -139,7 +157,7 @@ class _FirstListenGuide extends StatefulWidget {
 }
 
 class _FirstListenGuideState extends State<_FirstListenGuide> {
-  int _sec = 5;
+  int _sec = 8;
   Timer? _timer;
 
   @override

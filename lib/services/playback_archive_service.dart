@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:isolate' show Isolate;
 
 import 'package:PiliBro/services/playback_stats_service.dart';
+import 'package:PiliBro/services/audio_log_service.dart';
 import 'package:PiliBro/services/watch_log_service.dart';
 import 'package:PiliBro/utils/storage.dart';
 import 'package:hive_ce/hive.dart';
@@ -87,6 +88,7 @@ abstract final class PlaybackArchiveService {
     // idempotent — a hot log begun after the cutover is left alone.
     if (int.tryParse(GStorage.playbackArchiveId ?? '') case final id?) {
       await WatchLogService.rotate(id ~/ 1000);
+      await AudioLogService.rotate(id ~/ 1000);
     }
     await _mergePending();
     await Hive.deleteBoxFromDisk('playbackStatsPending');

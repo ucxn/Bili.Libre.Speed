@@ -14,6 +14,7 @@ import 'package:PiliBro/utils/audio_first_mode.dart';
 import 'package:PiliBro/utils/desktop/window_controller.dart';
 import 'package:PiliBro/utils/ios/pip_helper.dart';
 import 'package:PiliBro/utils/platform_utils.dart';
+import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/storage_key.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -63,6 +64,20 @@ List<SettingsModel> get audioSettings => [
     defaultVal: true,
     needReboot: true,
   ),
+  const SwitchModel(
+    title: '启动时恢复底部播放条',
+    subtitle: '重新打开软件时，按上次离开时的顺序在底栏恢复视频或音频播放条',
+    leading: Icon(Icons.restore_rounded),
+    setKey: SettingBoxKey.restorePlaybackBarOnLaunch,
+    defaultVal: false,
+  ),
+  NormalModel(
+    title: '音频历史保留旬数',
+    getSubtitle: () =>
+        '每 10 天一旬，超过「${Pref.audioLogKeepCycles}」旬的记录在每月 8/18/28 日维护时压缩归档',
+    leading: const Icon(Icons.inventory_2_outlined),
+    onTap: _showAudioLogKeepCyclesDialog,
+  ),
   if (PlatformUtils.isMobile)
     NormalModel(
       title: '后台播放与声音',
@@ -97,8 +112,7 @@ List<SettingsModel> get audioSettings => [
     ),
   if (PlatformUtils.isDesktop)
     SwitchModel(
-      title: '最小化时暂停',
-      subtitle: '窗口最小化到后台时暂停播放，还原窗口时自动恢复',
+      title: '最小化时暂停/还原时播放',
       leading: const Icon(Icons.pause_circle_outline),
       setKey: SettingBoxKey.pauseOnMinimize,
       defaultVal: false,
@@ -162,4 +176,46 @@ class AudioSettingsPage extends StatelessWidget {
       ),
     );
   }
+}
+
+Future<void> _showAudioLogKeepCyclesDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  final controller = TextEditingController(
+    text: Pref.audioLogKeepCycles.toString(),
+  );
+  final value = await showDialog<int>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('音频历史保留旬数'),
+      content: TextField(
+        controller: controller,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        decoration: const InputDecoration(
+          hintText: '输入整数（每 10 天为一旬，默认 3）',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('取消'),
+        ),
+        TextButton(
+          onPressed: () {
+            final parsed = int.tryParse(controller.text.trim());
+            if (parsed != null && parsed >= 0) {
+              Navigator.of(context).pop(parsed);
+            }
+          },
+          child: const Text('确定'),
+        ),
+      ],
+    ),
+  );
+  controller.dispose();
+  if (value == null) return;
+  await GStorage.setting.put(SettingBoxKey.audioLogKeepCycles, value);
+  setState();
 }

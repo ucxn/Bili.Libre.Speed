@@ -71,8 +71,9 @@ class HistoryController
     if (isRefresh && type == null) {
       final tab = data.tab;
       if (tabs.isEmpty && tab != null && tab.isNotEmpty) {
-        tabs.value = tab;
-        tabController = TabController(length: tab.length + 1, vsync: this);
+        final merged = [...tab, HistoryTab(type: 'local_audio', name: '音频')];
+        tabs.value = merged;
+        tabController = TabController(length: merged.length + 1, vsync: this);
       }
     }
 

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io' show File;
 
 import 'package:PiliBro/common/widgets/image/network_img_layer.dart';
@@ -9,6 +10,9 @@ import 'package:PiliBro/pages/audio/session.dart';
 import 'package:PiliBro/pages/audio/view.dart';
 import 'package:PiliBro/utils/page_utils.dart';
 import 'package:PiliBro/utils/path_utils.dart';
+import 'package:PiliBro/services/audio_log_service.dart';
+import 'package:PiliBro/utils/storage.dart';
+import 'package:PiliBro/utils/storage_key.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,6 +32,19 @@ typedef LastVideo = ({
   int? progressMs,
 });
 
+typedef LastAudio = ({
+  int tsMs,
+  int oid,
+  int cid,
+  int itemType,
+  int posMs,
+  String? title,
+  String? cover,
+  String? upName,
+  String? upFace,
+  int? favId,
+});
+
 /// The bottom playback bar, independent of AudioFirstMode. [audioEnabled] and
 /// [videoEnabled] are read once per launch: when [videoEnabled] is false the
 /// video page does not record [lastVideo]; when both are false MainLayout gets
@@ -36,8 +53,131 @@ abstract final class PlaybackBar {
   static final bool audioEnabled = Pref.showAudioMiniPlayer;
   static final bool videoEnabled = Pref.showVideoMiniPlayer;
 
+  /// The audio item left/paused most recently (pure data, decoupled from live player).
+  static final lastAudio = Rxn<LastAudio>();
+
   /// The video page left most recently, shown when no audio session exists.
   static final lastVideo = Rxn<LastVideo>();
+
+  static void saveLastVideo(LastVideo video) {
+    lastVideo.value = video;
+    final ts = DateTime.now().millisecondsSinceEpoch;
+    GStorage.setting.put(
+      SettingBoxKey.lastVideoState,
+      jsonEncode([
+        ts,
+        video.videoType.index,
+        video.aid,
+        video.bvid,
+        video.cid,
+        video.epId,
+        video.seasonId,
+        video.title,
+        video.cover,
+        video.upName,
+        video.upFace,
+        video.progressMs,
+      ]),
+    );
+  }
+
+  static void saveLastAudio(LastAudio audio, {bool log = true}) {
+    if (audioEnabled) {
+      lastAudio.value = audio;
+    }
+    GStorage.setting.put(
+      SettingBoxKey.lastAudioState,
+      jsonEncode([
+        audio.tsMs,
+        audio.oid,
+        audio.cid,
+        audio.itemType,
+        audio.posMs,
+        audio.title,
+        audio.cover,
+        audio.upName,
+        audio.upFace,
+        audio.favId,
+      ]),
+    );
+    if (log) AudioLogService.record(audio);
+  }
+
+  static LastAudio? loadSavedAudio() {
+    final raw = GStorage.setting.get(SettingBoxKey.lastAudioState) as String?;
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final list = jsonDecode(raw) as List;
+      if (list.length < 10) return null;
+      return (
+        tsMs: (list[0] as num).toInt(),
+        oid: (list[1] as num).toInt(),
+        cid: (list[2] as num).toInt(),
+        itemType: (list[3] as num).toInt(),
+        posMs: (list[4] as num).toInt(),
+        title: list[5] as String?,
+        cover: list[6] as String?,
+        upName: list[7] as String?,
+        upFace: list[8] as String?,
+        favId: (list[9] as num?)?.toInt(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static (int, LastVideo)? _loadSavedVideo() {
+    final raw = GStorage.setting.get(SettingBoxKey.lastVideoState) as String?;
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final list = jsonDecode(raw) as List;
+      if (list.length < 12) return null;
+      final vtIdx = (list[1] as num).toInt();
+      if (vtIdx < 0 || vtIdx >= VideoType.values.length) return null;
+      return (
+        (list[0] as num).toInt(),
+        (
+          videoType: VideoType.values[vtIdx],
+          aid: (list[2] as num).toInt(),
+          bvid: list[3] as String,
+          cid: (list[4] as num).toInt(),
+          epId: (list[5] as num?)?.toInt(),
+          seasonId: (list[6] as num?)?.toInt(),
+          title: list[7] as String?,
+          cover: list[8] as String?,
+          upName: list[9] as String?,
+          upFace: list[10] as String?,
+          progressMs: (list[11] as num?)?.toInt(),
+        ),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static void restoreOnLaunch() {
+    if (!Pref.restorePlaybackBarOnLaunch) return;
+    final a = audioEnabled ? loadSavedAudio() : null;
+    final v = videoEnabled ? _loadSavedVideo() : null;
+    if (a != null && (v == null || a.tsMs >= v.$1)) {
+      lastAudio.value = a;
+    } else if (v != null) {
+      lastVideo.value = v.$2;
+    }
+  }
+
+  static Future<void>? openAudio(LastAudio audio) {
+    return AudioPage.toAudioPage(
+      id: audio.favId,
+      oid: audio.oid,
+      subId: [audio.cid],
+      itemType: audio.itemType,
+      from: audio.favId != null
+          ? PlaylistSource.MEDIA_LIST
+          : PlaylistSource.UP_ARCHIVE,
+      start: audio.posMs > 0 ? Duration(milliseconds: audio.posMs) : null,
+    );
+  }
 }
 
 /// Floating capsule laid out by MainLayout above the bottom navigation.
@@ -59,6 +199,11 @@ class PlaybackMiniBar extends StatelessWidget {
         return const SizedBox.shrink();
       }
       return _audio(context, controller);
+    }
+    if (PlaybackBar.audioEnabled &&
+        AudioPlaybackSession.visiblePages.value == 0) {
+      final savedAudio = PlaybackBar.lastAudio.value;
+      if (savedAudio != null) return _savedAudio(context, savedAudio);
     }
     final video = PlaybackBar.lastVideo.value;
     if (video == null) return const SizedBox.shrink();
@@ -121,11 +266,54 @@ class PlaybackMiniBar extends StatelessWidget {
         IconButton(
           tooltip: '关闭音频播放',
           icon: const Icon(Icons.close_rounded),
-          onPressed: AudioPlaybackSession.stop,
+          onPressed: () {
+            PlaybackBar.lastAudio.value = null;
+            AudioPlaybackSession.stop();
+          },
         ),
       ],
     );
   }
+
+  Widget _savedAudio(BuildContext context, LastAudio audio) => _bar(
+    context,
+    cover: NetworkImgLayer(
+      src: audio.cover,
+      width: 44,
+      height: 44,
+      type: .avatar,
+    ),
+    title: audio.title ?? '上次收听的音频',
+    artist: audio.upName,
+    avatar: audio.upFace,
+    onTap: () => PlaybackBar.openAudio(audio),
+    actions: [
+      IconButton(
+        tooltip: '继续播放',
+        icon: const Icon(Icons.play_arrow_rounded),
+        onPressed: () => PlaybackBar.openAudio(audio),
+      ),
+      if (audio.itemType == 1)
+        IconButton(
+          tooltip: '切换为视频观看',
+          icon: const Icon(Icons.queue_music_rounded),
+          onPressed: () {
+            PlaybackBar.lastAudio.value = null;
+            PageUtils.toVideoPage(
+              aid: audio.oid,
+              cid: audio.cid,
+              progress: audio.posMs,
+              forceVideo: true,
+            );
+          },
+        ),
+      IconButton(
+        tooltip: '关闭',
+        icon: const Icon(Icons.close_rounded),
+        onPressed: () => PlaybackBar.lastAudio.value = null,
+      ),
+    ],
+  );
 
   Widget _video(BuildContext context, LastVideo video) => _bar(
     context,
