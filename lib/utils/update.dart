@@ -332,8 +332,8 @@ abstract final class Update {
   }
 
   // 检查更新
-  static Future<void> checkUpdate([bool isAuto = true]) async {
-    if (kDebugMode) return;
+  static Future<void> checkUpdate([bool isAuto = true, int preview = 0]) async {
+    if (kDebugMode && preview == 0) return;
     SmartDialog.dismiss();
     try {
       final options = Options(
@@ -357,20 +357,20 @@ abstract final class Update {
       }
       final version = (data['tag_name'] ?? data['target_commitish']).toString();
       final updateIgnore = GStorage.localCache.get(LocalCacheKey.updateIgnore);
-      if (isAuto && updateIgnore is Map) {
+      if (preview == 0 && isAuto && updateIgnore is Map) {
         final ignoredVersion = updateIgnore['version']?.toString();
         if (updateIgnore['temporary'] == true || ignoredVersion == version) {
           return;
         }
         GStorage.localCache.delete(LocalCacheKey.updateIgnore);
       }
-      if (BuildConfig.commitHash == data['target_commitish']) {
+      if (preview == 0 && BuildConfig.commitHash == data['target_commitish']) {
         if (!isAuto) {
           SmartDialog.showToast('已是最新版本');
         }
       } else {
-        var isMajor = false;
-        if (isAuto) {
+        var isMajor = preview != 0;
+        if (preview == 0 && isAuto) {
           final score =
               (_parseVer(version) - _parseVer(BuildConfig.versionName)).abs() *
                   650 +
@@ -396,7 +396,7 @@ abstract final class Update {
 
         SmartDialog.show(
           useSystem: true,
-          clickMaskDismiss: !isMajor,
+          clickMaskDismiss: preview != 0 || !isMajor,
           animationType: SmartAnimationType.centerFade_otherSlide,
           builder: (context) {
             final colorScheme = ColorScheme.of(context);
@@ -518,7 +518,7 @@ abstract final class Update {
                       ],
                     );
                 final actions = <Widget>[
-                    if (isAuto) ...[
+                    if (isAuto || preview != 0) ...[
                       TextButton(
                         onPressed: () async {
                           await GStorage.localCache.put(
@@ -569,7 +569,19 @@ abstract final class Update {
                     ] else
                       downloadBtn('更新'),
                 ];
-                return isMajor
+                return preview == 1
+                    ? AlertDialog(
+                        insetPadding: EdgeInsets.zero,
+                        shape: const RoundedRectangleBorder(),
+                        title: const Text('🎉 发现新版本 '),
+                        content: SizedBox(
+                          width: double.maxFinite,
+                          height: double.maxFinite,
+                          child: body,
+                        ),
+                        actions: actions,
+                      )
+                    : isMajor
                     ? Dialog.fullscreen(
                         child: SafeArea(
                           child: Padding(
