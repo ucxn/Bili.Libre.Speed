@@ -33,7 +33,10 @@ abstract final class FirstRunDeviceSetup {
       if (!hints.touchscreen) return true;
       if (hints.hingeAngle) return true;
       if (size.width > size.height) return true;
-      if (size.width <= 0 || size.height / size.width < 1.5) return true;
+      if (size.width <= 0 ||
+          size.height / size.width < (DeviceUtils.sdkInt > 28 ? 2.01 : 1.75)) {
+        return true;
+      }
       if (size.shortestSide > (517 - 50)) return true;
       if (hints.phoneCapable) return false;
       return true;
