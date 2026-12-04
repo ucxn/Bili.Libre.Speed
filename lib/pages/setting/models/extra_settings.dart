@@ -289,7 +289,7 @@ List<SettingsModel> get extraSettings => [
   NormalModel(
     title: '检查更新',
     getSubtitle: () =>
-        '当前: ${switch (Pref.autoUpdateFreq) { 0.0 => '开发', 0.25 => '经常', 1.0 => '正常', 3.0 => '更少', 5.0 => '极少', _ => '仅重大' }} · 每次启动时检查是否需要更新',
+        '当前: ${switch (Pref.autoUpdateFreq) { 0.0 => '开发', 0.25 => '经常', 1.0 => '正常', 3.0 => '更少', 5.0 => '极少', _ => '仅重大' }} · 每 10n 次启动时检查一次是否有新版本',
     leading: const Icon(Icons.system_update_alt),
     onTap: _showAutoUpdateDialog,
   ),
