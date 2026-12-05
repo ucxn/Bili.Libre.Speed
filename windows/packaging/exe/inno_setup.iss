@@ -21,7 +21,6 @@ UninstallDisplayIcon={app}\\{{EXECUTABLE_NAME}}
 PrivilegesRequired={{PRIVILEGES_REQUIRED}}
 ArchitecturesInstallIn64BitMode=x64compatible
 
-
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
@@ -30,6 +29,9 @@ Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.i
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: checkedonce
 
 [Files]
+#ifdef CPU_CHECK_DLL
+Source: "{#CPU_CHECK_DLL}"; Flags: dontcopy noencryption
+#endif
 Source: "{{SOURCE_DIR}}\\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files
 
@@ -50,45 +52,38 @@ Filename: "{app}\\{{EXECUTABLE_NAME}}"; Description: "{cm:LaunchProgram,{{DISPLA
 function IsProcessorFeaturePresent(ProcessorFeature: DWORD): BOOL;
   external 'IsProcessorFeaturePresent@kernel32.dll stdcall';
 
-function IsKnownNoAvx2Cpu: Boolean;
-var
-  Cpu: String;
-begin
-  Result := False;
-  if not RegQueryStringValue(HKEY_LOCAL_MACHINE,
-    'HARDWARE\DESCRIPTION\System\CentralProcessor\0', 'ProcessorNameString', Cpu) then
-    Exit;
-  Cpu := UpperCase(Cpu);
-  Result :=
-    (Pos('CORE(TM)2', Cpu) > 0) or
-    (Pos('PENTIUM', Cpu) > 0) or
-    (Pos('CELERON', Cpu) > 0) or
-    (Pos('ATOM', Cpu) > 0) or
-    (Pos('I3 CPU', Cpu) > 0) or (Pos('I5 CPU', Cpu) > 0) or (Pos('I7 CPU', Cpu) > 0) or
-    (Pos('I3-2', Cpu) > 0) or (Pos('I3-3', Cpu) > 0) or
-    (Pos('I5-2', Cpu) > 0) or (Pos('I5-3', Cpu) > 0) or
-    (Pos('I7-2', Cpu) > 0) or (Pos('I7-3', Cpu) > 0) or
-    (Pos(' V2 ', Cpu) > 0) or
-    (Pos('AMD FX', Cpu) > 0) or
-    (Pos('PHENOM', Cpu) > 0) or
-    (Pos('SEMPRON', Cpu) > 0) or
-    (Pos('TURION', Cpu) > 0);
-end;
+#ifdef CPU_CHECK_DLL
+function PcCheckV3: Integer;
+  external 'PcCheckV3@files:cpu_check_v3.dll cdecl delayload';
+#endif
 
-function HasAvx2OrUnknown: Boolean;
+function HasAvx2Support: Boolean;
 var
   Ver: TWindowsVersion;
 begin
-  Result := True;
+  Result := False;
+  // Step 1: Fast-path via OS API on Win10 2004+ / Win11 (zero temp DLL extraction)
   try
     GetWindowsVersionEx(Ver);
     if (Ver.Major > 10) or ((Ver.Major = 10) and (Ver.Build >= 19041)) then
-      Result := IsProcessorFeaturePresent(40)
-    else
-      Result := not IsKnownNoAvx2Cpu;
+    begin
+      if IsProcessorFeaturePresent(40) then
+      begin
+        Result := True;
+        Exit;
+      end;
+    end;
   except
-    Result := True;
   end;
+
+  // Step 2: Exact hardware CPUID check (only runs if Step 1 did not confirm AVX2)
+#ifdef CPU_CHECK_DLL
+  try
+    Result := (PcCheckV3 = 1);
+  except
+    Result := False;
+  end;
+#endif
 end;
 
 function InitializeSetup: Boolean;
@@ -105,7 +100,7 @@ begin
   end
   else if ProcessorArchitecture = paX86 then
     Msg := '当前系统为 32 位 Windows，无法安装 64 位版本，请下载 32 位（x86）版本。'
-  else if (Pos('aarch64', '{{OUTPUT_BASE_FILENAME}}') = 0) and (not HasAvx2OrUnknown) then
+  else if (Pos('aarch64', '{{OUTPUT_BASE_FILENAME}}') = 0) and (not HasAvx2Support) then
     Msg := '当前电脑 CPU 不支持 AVX2（x86-64-v3）指令集，无法运行此安装版。请下载 RAR 绿色版。';
 
   if Msg <> '' then
