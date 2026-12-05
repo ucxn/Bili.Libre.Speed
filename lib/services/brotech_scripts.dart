@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-
 import 'package:PiliBro/utils/android/android_helper.dart';
 import 'package:PiliBro/utils/path_utils.dart';
 import 'package:PiliBro/utils/storage.dart';
@@ -24,6 +23,10 @@ abstract final class BroTechScripts {
     (name: 'TP-LINK', id: 6674),
     (name: 'H3C', id: 8075),
   ];
+
+  static const _githubFallbackUrls = <int, String>{
+    6194: 'https://raw.githubusercontent.com/ucxn/ZTE-Stat_Max/main/new.user.js',
+  };
 
   static File file(int index) => File(
     path.join(appSupportDirPath, 'BroTech', '${list[index].id}.user.js'),
@@ -147,13 +150,17 @@ abstract final class BroTechScripts {
     WebViewEnvironment? webViewEnvironment,
   }) async {
     final target = file(index);
-    if (!await target.exists()) {
-      return (ok: false, changed: false, message: '本地还没有缓存文件');
+    String? url;
+    if (await target.exists()) {
+      final meta = UserScriptMeta.parse(await target.readAsString());
+      final fromMeta = meta.first('downloadURL') ?? meta.first('updateURL');
+      if (fromMeta != null &&
+          (fromMeta.startsWith('http://') || fromMeta.startsWith('https://'))) {
+        url = fromMeta;
+      }
     }
-    final meta = UserScriptMeta.parse(await target.readAsString());
-    final url = meta.first('downloadURL') ?? meta.first('updateURL');
-    if (url == null ||
-        (!url.startsWith('http://') && !url.startsWith('https://'))) {
+    url ??= _githubFallbackUrls[list[index].id];
+    if (url == null) {
       return (ok: false, changed: false, message: '脚本头里没有找到更新地址');
     }
     final start = DateTime.now();
@@ -289,8 +296,12 @@ class UserScriptMeta {
   factory UserScriptMeta.parse(String source) {
     final values = <String, List<String>>{};
     var noframes = false;
-    final start = source.indexOf('==UserScript==');
-    final end = source.indexOf('==/UserScript==');
+    final startMatch = RegExp(
+      r'^//\s*==UserScript==',
+      multiLine: true,
+    ).firstMatch(source);
+    final start = startMatch?.start ?? source.indexOf('==UserScript==');
+    final end = start > -1 ? source.indexOf('==/UserScript==', start) : -1;
     if (start > -1 && end > start) {
       for (final raw in const LineSplitter().convert(
         source.substring(start, end),
