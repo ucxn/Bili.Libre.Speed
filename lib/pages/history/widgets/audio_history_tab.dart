@@ -74,9 +74,9 @@ class _AudioHistoryTabState extends State<AudioHistoryTab>
     return ListTile(
       dense: true,
       leading: const Icon(Icons.inventory_2_outlined, size: 20),
-      title: const Text('音频历史保留旬数'),
+      title: const Text('历史记录保存时限'),
       subtitle: Text(
-        '当前保留 ${Pref.audioLogKeepCycles} 旬，更早的历史将在每月数次的例行维护中归档',
+        '更早的历史记录将在例行维护中归档',
         style: TextStyle(fontSize: 12, color: theme.colorScheme.outline),
       ),
       trailing: const Icon(Icons.chevron_right),
