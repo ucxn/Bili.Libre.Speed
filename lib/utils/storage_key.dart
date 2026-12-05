@@ -119,7 +119,8 @@ abstract final class SettingBoxKey {
       audioLogKeepCycles = 'audioLogKeepCycles',
       restorePlaybackBarOnLaunch = 'restorePlaybackBarOnLaunch',
       lastAudioState = 'lastAudioState',
-      lastVideoState = 'lastVideoState';
+      lastVideoState = 'lastVideoState',
+      oneKeyListenFolderTrack = 'oneKeyListenFolderTrack';
 
   static const String enableVerticalExpand = 'enableVerticalExpand',
       feedBackEnable = 'feedBackEnable',

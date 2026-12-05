@@ -105,6 +105,12 @@ abstract final class PlaybackBar {
     );
   }
 
+  /// Manual close or folder switch: clear in-memory bar and remove persisted state.
+  static void clearLastAudio() {
+    lastAudio.value = null;
+    GStorage.setting.delete(SettingBoxKey.lastAudioState);
+  }
+
   static void saveLastAudio(LastAudio audio, {bool log = true}) {
     if (audioEnabled) {
       lastAudio.value = audio;
@@ -291,8 +297,8 @@ class PlaybackMiniBar extends StatelessWidget {
           tooltip: '关闭音频播放',
           icon: const Icon(Icons.close_rounded),
           onPressed: () {
-            PlaybackBar.lastAudio.value = null;
             AudioPlaybackSession.stop();
+            PlaybackBar.clearLastAudio();
           },
         ),
       ],
@@ -334,7 +340,7 @@ class PlaybackMiniBar extends StatelessWidget {
       IconButton(
         tooltip: '关闭',
         icon: const Icon(Icons.close_rounded),
-        onPressed: () => PlaybackBar.lastAudio.value = null,
+        onPressed: PlaybackBar.clearLastAudio,
       ),
     ],
   );

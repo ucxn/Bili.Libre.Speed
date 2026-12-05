@@ -101,7 +101,11 @@ abstract final class AudioPlaybackSession {
     current.value = null;
     _arguments = null;
     WidgetsBinding.instance.removeObserver(_lifecycle);
-    active?.onPause(save: false);
+    if (active != null) {
+      if (active.isPlaying()) active.recordAudioLog();
+      active.player?.pause();
+      PlaybackFocus.onStop();
+    }
     if (Get.isRegistered<AudioController>(tag: _tag)) {
       Get.delete<AudioController>(tag: _tag, force: true);
     }

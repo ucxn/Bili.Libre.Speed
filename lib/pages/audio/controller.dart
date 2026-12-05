@@ -27,6 +27,8 @@ import 'package:PiliBro/models/common/video/video_type.dart';
 import 'package:PiliBro/models_new/download/bili_download_entry_info.dart';
 import 'package:PiliBro/models/video/play/url.dart' as http_model show Volume;
 import 'package:PiliBro/pages/audio/mini_player.dart' show LastAudio, PlaybackBar;
+import 'package:PiliBro/pages/mine/one_key_listen.dart' show OneKeyListen;
+import 'package:PiliBro/services/audio_log_service.dart';
 import 'package:PiliBro/pages/audio/web_item.dart';
 import 'package:PiliBro/pages/common/common_intro_controller.dart'
     show FavMixin;
@@ -126,12 +128,12 @@ class AudioController extends GetxController
   int? _favPn;
   int? favMediaId;
 
-  void saveSnapshot({bool log = true}) {
-    if (isOffline) return;
+  LastAudio? _buildSnapshot() {
+    if (isOffline) return null;
     final item = audioItem.value;
     final cidVal = subId.isNotEmpty ? subId.first.toInt() : oid.toInt();
     final posMs = player?.state.position.inMilliseconds ?? 0;
-    final LastAudio snap = (
+    return (
       tsMs: DateTime.now().millisecondsSinceEpoch,
       oid: oid.toInt(),
       cid: cidVal,
@@ -143,7 +145,16 @@ class AudioController extends GetxController
       upFace: item?.owner.avatar,
       favId: favMediaId,
     );
-    PlaybackBar.saveLastAudio(snap, log: log);
+  }
+
+  void saveSnapshot({bool log = true}) {
+    final snap = _buildSnapshot();
+    if (snap != null) PlaybackBar.saveLastAudio(snap, log: log);
+  }
+
+  void recordAudioLog() {
+    final snap = _buildSnapshot();
+    if (snap != null) AudioLogService.record(snap);
   }
   late final FavOrderType _favOrder;
 
@@ -382,10 +393,11 @@ class AudioController extends GetxController
     return player?.play();
   }
 
-  Future<void> onPause({bool save = true}) async {
+  Future<void> onPause() async {
+    final wasPlaying = isPlaying();
     await player?.pause();
     PlaybackFocus.onStop();
-    if (save) saveSnapshot();
+    if (wasPlaying) saveSnapshot();
   }
 
   Future<void>? onSeek(Duration duration) {
@@ -1087,7 +1099,7 @@ class AudioController extends GetxController
 
   void playIndex(int index, {List<Int64>? subId}) {
     if (index == this.index && subId == null) return;
-    saveSnapshot();
+    if (isPlaying()) saveSnapshot();
     this.index = index;
     final audioItem = playlist![index];
     final item = audioItem.item;
@@ -1095,6 +1107,9 @@ class AudioController extends GetxController
     this.subId =
         subId ??
         (item.subId.isNotEmpty ? item.subId : [audioItem.parts.first.subId]);
+    if (favMediaId case final fid?) {
+      OneKeyListen.rememberTrack(fid, oid.toInt(), this.subId.first.toInt());
+    }
     itemType = item.itemType;
     _web = audioItem.playable == -50;
     _queryPlayUrl().then((res) {

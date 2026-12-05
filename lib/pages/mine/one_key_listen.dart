@@ -1,4 +1,5 @@
 import 'dart:async' show Timer;
+import 'dart:convert' show jsonDecode, jsonEncode;
 import 'package:PiliBro/grpc/bilibili/app/listener/v1.pbenum.dart'
     show PlaylistSource;
 import 'package:PiliBro/http/fav.dart';
@@ -21,7 +22,35 @@ abstract final class OneKeyListen {
   static int? get mediaId =>
       GStorage.setting.get(SettingBoxKey.oneKeyListenMediaId) as int?;
 
-  /// 点击：优先续播上次音频进度；无记录时播放已选收藏夹（没设置过就先选一次）。
+  static ({int oid, int cid})? rememberedTrack(int folderId) {
+    final raw =
+        GStorage.setting.get(SettingBoxKey.oneKeyListenFolderTrack) as String?;
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final map = jsonDecode(raw) as Map;
+      final pair = map['$folderId'];
+      if (pair is List && pair.length >= 2) {
+        return (oid: (pair[0] as num).toInt(), cid: (pair[1] as num).toInt());
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// 仅在收藏夹听歌切集时写一次，不记秒数、播放期间零开销。
+  static void rememberTrack(int folderId, int oid, int cid) {
+    Map<String, dynamic> map = {};
+    final raw =
+        GStorage.setting.get(SettingBoxKey.oneKeyListenFolderTrack) as String?;
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        map = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      } catch (_) {}
+    }
+    map['$folderId'] = [oid, cid];
+    GStorage.setting.put(SettingBoxKey.oneKeyListenFolderTrack, jsonEncode(map));
+  }
+
+  /// 点击：播放已选收藏夹（记住每个收藏夹上次切到的那一首；没设置过就先选一次）。
   static Future<void> play() async {
     final first = !GStorage.setting.containsKey(
       SettingBoxKey.restorePlaybackBarOnLaunch,
@@ -42,15 +71,21 @@ abstract final class OneKeyListen {
         builder: (_) => const _FirstListenGuide(),
       );
     }
-    final saved = PlaybackBar.lastAudio.value ?? PlaybackBar.loadSavedAudio();
-    if (saved != null) {
+    final folderId = mediaId ?? await selectFolder();
+    if (folderId == null) return;
+    final track = rememberedTrack(folderId);
+    if (track != null) {
       enableFirstIfNeeded();
-      PlaybackBar.openAudio(saved);
+      AudioPage.toAudioPage(
+        itemType: 1,
+        oid: track.oid,
+        subId: [track.cid],
+        id: folderId,
+        from: PlaylistSource.MEDIA_LIST,
+      );
       showGuideIfNeeded();
       return;
     }
-    final folderId = mediaId ?? await selectFolder();
-    if (folderId == null) return;
     enableFirstIfNeeded();
     if (await _launch(folderId)) {
       showGuideIfNeeded();
@@ -109,6 +144,7 @@ abstract final class OneKeyListen {
         SettingBoxKey.oneKeyListenMediaId: folder.id,
         SettingBoxKey.oneKeyListenFavTitle: folder.title,
       });
+      PlaybackBar.clearLastAudio();
       SmartDialog.showToast('已设置：${folder.title}');
       return folder.id;
     } else {
