@@ -11,7 +11,11 @@ DefaultDirName={{INSTALL_DIR_NAME}}
 DisableProgramGroupPage=yes
 OutputDir=.
 OutputBaseFilename={{OUTPUT_BASE_FILENAME}}
+#ifdef INNO7_X64
+Compression=lzma2/ultra64
+#else
 Compression=lzma
+#endif
 SolidCompression=yes
 SetupIconFile={{SETUP_ICON_FILE}}
 #ifdef INNO7_X64
