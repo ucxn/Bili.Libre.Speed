@@ -130,7 +130,7 @@ abstract final class PlaybackBar {
         audio.favId,
       ]),
     );
-    if (log && audio.title != null) AudioLogService.record(audio);
+    if (log) AudioLogService.record(audio);
   }
 
   static LastAudio? loadSavedAudio() {
@@ -207,7 +207,6 @@ abstract final class PlaybackBar {
           : PlaylistSource.UP_ARCHIVE,
       extraId: audio.favId != null ? 2 : null,
       start: audio.posMs > 0 ? Duration(milliseconds: audio.posMs) : null,
-      seedAudio: audio,
     );
   }
 }
