@@ -14,7 +14,12 @@ OutputBaseFilename={{OUTPUT_BASE_FILENAME}}
 Compression=lzma
 SolidCompression=yes
 SetupIconFile={{SETUP_ICON_FILE}}
+#ifdef INNO7_X64
+SetupArchitecture=x64
+WizardStyle=modern dynamic
+#else
 WizardStyle=modern
+#endif
 CloseApplications=yes
 RestartApplications=no
 UninstallDisplayIcon={app}\{{EXECUTABLE_NAME}}
@@ -99,6 +104,10 @@ var
   Code: Integer;
   Msg: String;
 begin
+#ifdef INNO7_X64
+  if not HasAvx2Support then
+    Msg := '当前电脑 CPU 不支持 AVX2（x86-64-v3）指令集，无法运行此安装版。请下载 RAR 绿色版。';
+#else
   if (Pos('aarch64', '{{OUTPUT_BASE_FILENAME}}') > 0) and (ProcessorArchitecture <> paARM64) then
   begin
     if ProcessorArchitecture = paX86 then
@@ -110,6 +119,7 @@ begin
     Msg := '当前系统为 32 位 Windows，无法安装 64 位版本，请下载 32 位（x86）版本。'
   else if (Pos('aarch64', '{{OUTPUT_BASE_FILENAME}}') = 0) and (not HasAvx2Support) then
     Msg := '当前电脑 CPU 不支持 AVX2（x86-64-v3）指令集，无法运行此安装版。请下载 RAR 绿色版。';
+#endif
 
   if Msg <> '' then
   begin
@@ -136,6 +146,8 @@ begin
   SysDrive := UpperCase(Copy(ExpandConstant('{sd}'), 1, 1));
   if UpperCase(DriveLetter) = SysDrive then
     WizardForm.DirEdit.Text := ExpandConstant('{autopf}\PiliBro')
+  else if IsAdminInstallMode then
+    WizardForm.DirEdit.Text := DriveLetter + ':\Program Files\PiliBro'
   else
     WizardForm.DirEdit.Text := DriveLetter + ':\PiliBro';
 end;

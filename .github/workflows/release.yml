@@ -505,10 +505,12 @@ jobs:
           flutter-version-file: pubspec.yaml
           cache: ${{ inputs.tag == '' }}
 
-      - name: Add Inno Setup and WinRAR
+      - name: Add Inno Setup 7 and WinRAR
         shell: pwsh
         run: |
-          choco install innosetup
+          $is7 = Join-Path $env:RUNNER_TEMP 'innosetup-7.1.1-x64.exe'
+          Invoke-WebRequest -Uri 'https://files.jrsoftware.org/is/7/innosetup-7.1.1-x64.exe' -OutFile $is7
+          Start-Process -FilePath $is7 -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ALLUSERS' -Wait
           choco install winrar --version=7.20.0 -y --no-progress --params="'/English'"
 
           $rar = @(
@@ -526,7 +528,7 @@ jobs:
       - name: Add Chinese language file for Inno Setup
         shell: pwsh
         run: |
-          Copy-Item "windows/packaging/exe/ChineseSimplified.isl" "C:\Program Files (x86)\Inno Setup 6\Languages\ChineseSimplified.isl"
+          Copy-Item "windows/packaging/exe/ChineseSimplified.isl" "C:\Program Files\Inno Setup 7\Languages\ChineseSimplified.isl"
 
       - name: Set and Extract version
         shell: pwsh
@@ -550,14 +552,14 @@ jobs:
           New-Item -ItemType Directory -Force -Path "assets/BroTech/general/COPYING/License" | Out-Null
           flutter build windows --release --dart-define-from-file=pili_release.json --no-pub
 
-      - name: Build 32-bit CPUID check helper DLL
+      - name: Build 64-bit CPUID check helper DLL
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           if (-not $vsPath) { throw 'Visual Studio C++ tools not found.' }
-          $vcvars = Join-Path $vsPath 'VC\Auxiliary\Build\vcvars32.bat'
+          $vcvars = Join-Path $vsPath 'VC\Auxiliary\Build\vcvars64.bat'
           $src = (Resolve-Path 'windows/packaging/exe/cpu_check_v3.brotech').Path
           $dllOut = Join-Path $env:RUNNER_TEMP 'cpu_check_v3.dll'
           cmd /c "`"$vcvars`" && cl /nologo /O2 /GS- /LD /Tc`"$src`" /link /NOENTRY /NODEFAULTLIB /OUT:`"$dllOut`""
@@ -600,7 +602,7 @@ jobs:
           $iss = $iss -replace 'OutputDir=\.', ('OutputDir=' + $outDir.FullName)
           $x64Iss = Join-Path $env:RUNNER_TEMP 'pilibro_x64.iss'
           [System.IO.File]::WriteAllText($x64Iss, $iss, [System.Text.UTF8Encoding]::new($true))
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DCPU_CHECK_DLL=$env:CPU_CHECK_DLL" "/DALLOW_PRIVILEGE_DIALOG" $x64Iss
+          & "C:\Program Files\Inno Setup 7\ISCC.exe" "/DCPU_CHECK_DLL=$env:CPU_CHECK_DLL" "/DALLOW_PRIVILEGE_DIALOG" "/DINNO7_X64" $x64Iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Sign Windows x64 setup
