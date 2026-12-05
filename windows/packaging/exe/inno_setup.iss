@@ -17,6 +17,10 @@ SetupIconFile={{SETUP_ICON_FILE}}
 #ifdef INNO7_X64
 SetupArchitecture=x64
 WizardStyle=modern dynamic
+WizardBackImageFile={{WIZARD_BG_LIGHT}}
+WizardBackImageFileDynamicDark={{WIZARD_BG_DARK}}
+WizardImageFile=
+WizardSmallImageFile=
 #else
 WizardStyle=modern
 #endif

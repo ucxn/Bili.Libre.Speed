@@ -582,6 +582,8 @@ jobs:
           $srcDir = (Resolve-Path "build/windows/x64/runner/Release").Path
           $exe = 'pilibro.exe'
           $iconPath = (Resolve-Path "windows/runner/resources/app_icon.ico").Path
+          $bgLight = (Resolve-Path "windows/packaging/exe/wizard_bg_light.png").Path
+          $bgDark = (Resolve-Path "windows/packaging/exe/wizard_bg_dark.png").Path
           $outDir = New-Item -ItemType Directory -Force -Path "PiliBro-Win-Setup"
           $outBase = "PiliBro_windows_${{ env.artifact_version }}_x64_AMD64"
           $iss = Get-Content "windows/packaging/exe/inno_setup.iss" -Raw -Encoding UTF8
@@ -594,6 +596,8 @@ jobs:
             '{{INSTALL_DIR_NAME}}'     = '{autopf}\PiliBro'
             '{{OUTPUT_BASE_FILENAME}}' = $outBase
             '{{SETUP_ICON_FILE}}'      = $iconPath
+            '{{WIZARD_BG_LIGHT}}'      = $bgLight
+            '{{WIZARD_BG_DARK}}'       = $bgDark
             '{{EXECUTABLE_NAME}}'      = $exe
             '{{PRIVILEGES_REQUIRED}}'  = 'admin'
             '{{SOURCE_DIR}}'           = $srcDir
