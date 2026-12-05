@@ -17,12 +17,14 @@ SetupIconFile={{SETUP_ICON_FILE}}
 WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
-UninstallDisplayIcon={app}\\{{EXECUTABLE_NAME}}
+UninstallDisplayIcon={app}\{{EXECUTABLE_NAME}}
 PrivilegesRequired={{PRIVILEGES_REQUIRED}}
+#ifdef ALLOW_PRIVILEGE_DIALOG
+PrivilegesRequiredOverridesAllowed=dialog
+#endif
 ArchitecturesInstallIn64BitMode=x64compatible
 
 [Languages]
-Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 
 [Tasks]
@@ -32,21 +34,21 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 #ifdef CPU_CHECK_DLL
 Source: "{#CPU_CHECK_DLL}"; Flags: dontcopy noencryption
 #endif
-Source: "{{SOURCE_DIR}}\\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{{SOURCE_DIR}}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files
 
 [Icons]
-Name: "{autoprograms}\\{{DISPLAY_NAME}}"; Filename: "{app}\\{{EXECUTABLE_NAME}}"
-Name: "{autodesktop}\\{{DISPLAY_NAME}}"; Filename: "{app}\\{{EXECUTABLE_NAME}}"; Tasks: desktopicon
+Name: "{autoprograms}\{{DISPLAY_NAME}}"; Filename: "{app}\{{EXECUTABLE_NAME}}"
+Name: "{autodesktop}\{{DISPLAY_NAME}}"; Filename: "{app}\{{EXECUTABLE_NAME}}"; Tasks: desktopicon
 
 [Registry]
-Root: HKCU; Subkey: "Software\\Classes\\bilibili"; ValueType: string; ValueData: "URL:Bilibili Protocol"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\\Classes\\bilibili"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
-Root: HKCU; Subkey: "Software\\Classes\\bilibili\\DefaultIcon"; ValueType: string; ValueData: "{app}\\{{EXECUTABLE_NAME}},0"
-Root: HKCU; Subkey: "Software\\Classes\\bilibili\\shell\\open\\command"; ValueType: string; ValueData: """{app}\\{{EXECUTABLE_NAME}}"" ""%1"""
+Root: HKCU; Subkey: "Software\Classes\bilibili"; ValueType: string; ValueData: "URL:Bilibili Protocol"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\bilibili"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\bilibili\DefaultIcon"; ValueType: string; ValueData: "{app}\{{EXECUTABLE_NAME}},0"
+Root: HKCU; Subkey: "Software\Classes\bilibili\shell\open\command"; ValueType: string; ValueData: """{app}\{{EXECUTABLE_NAME}}"" ""%1"""
 
 [Run]
-Filename: "{app}\\{{EXECUTABLE_NAME}}"; Description: "{cm:LaunchProgram,{{DISPLAY_NAME}}}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+Filename: "{app}\{{EXECUTABLE_NAME}}"; Description: "{cm:LaunchProgram,{{DISPLAY_NAME}}}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [Code]
 function IsProcessorFeaturePresent(ProcessorFeature: DWORD): BOOL;
@@ -55,6 +57,12 @@ function IsProcessorFeaturePresent(ProcessorFeature: DWORD): BOOL;
 #ifdef CPU_CHECK_DLL
 function PcCheckV3: Integer;
   external 'PcCheckV3@files:cpu_check_v3.dll cdecl delayload';
+
+function GetLogicalDrives: DWORD;
+  external 'GetLogicalDrives@kernel32.dll stdcall';
+
+function GetDriveType(lpRootPathName: String): UINT;
+  external 'GetDriveTypeW@kernel32.dll stdcall';
 #endif
 
 function HasAvx2Support: Boolean;
@@ -117,6 +125,80 @@ begin
   end;
   Result := True;
 end;
+
+#ifdef CPU_CHECK_DLL
+procedure OnDriveButtonClick(Sender: TObject);
+var
+  DriveLetter: Char;
+  SysDrive: String;
+begin
+  DriveLetter := Chr(TNewButton(Sender).Tag);
+  SysDrive := UpperCase(Copy(ExpandConstant('{sd}'), 1, 1));
+  if UpperCase(DriveLetter) = SysDrive then
+    WizardForm.DirEdit.Text := ExpandConstant('{autopf}\PiliBro')
+  else
+    WizardForm.DirEdit.Text := DriveLetter + ':\PiliBro';
+end;
+
+procedure InitializeWizard;
+var
+  Mask: DWORD;
+  I, Col, Row, Count: Integer;
+  DriveLetter: Char;
+  Root, Cap: String;
+  FreeBytes, TotalBytes: Int64;
+  FreeGB: Int64;
+  DriveLabel: TNewStaticText;
+  Btn: TNewButton;
+  BtnWidth, BtnHeight, GapX, GapY, StartTop: Integer;
+begin
+  DriveLabel := TNewStaticText.Create(WizardForm.SelectDirPage);
+  DriveLabel.Parent := WizardForm.SelectDirPage;
+  DriveLabel.Caption := '快捷选择安装盘符：';
+  DriveLabel.Left := WizardForm.DirEdit.Left;
+  DriveLabel.Top := WizardForm.DirEdit.Top + WizardForm.DirEdit.Height + ScaleY(14);
+
+  StartTop := DriveLabel.Top + DriveLabel.Height + ScaleY(6);
+  GapX := ScaleX(8);
+  GapY := ScaleY(8);
+  BtnHeight := ScaleY(26);
+  BtnWidth := (WizardForm.SelectDirPage.Width - WizardForm.DirEdit.Left - GapX * 3) div 4;
+
+  Mask := GetLogicalDrives;
+  Count := 0;
+  for I := 0 to 25 do
+  begin
+    if ((Mask and (1 shl I)) <> 0) and (Count < 8) then
+    begin
+      DriveLetter := Chr(Ord('A') + I);
+      Root := DriveLetter + ':\';
+      if GetDriveType(Root) = 3 then
+      begin
+        Col := Count mod 4;
+        Row := Count div 4;
+        if GetSpaceOnDisk64(Root, FreeBytes, TotalBytes) then
+        begin
+          FreeGB := FreeBytes div 1073741824;
+          Cap := DriveLetter + '盘 (' + IntToStr(FreeGB) + 'G)';
+        end
+        else
+          Cap := DriveLetter + '盘';
+
+        Btn := TNewButton.Create(WizardForm.SelectDirPage);
+        Btn.Parent := WizardForm.SelectDirPage;
+        Btn.Caption := Cap;
+        Btn.Tag := Ord(DriveLetter);
+        Btn.Left := WizardForm.DirEdit.Left + Col * (BtnWidth + GapX);
+        Btn.Top := StartTop + Row * (BtnHeight + GapY);
+        Btn.Width := BtnWidth;
+        Btn.Height := BtnHeight;
+        Btn.OnClick := @OnDriveButtonClick;
+        Count := Count + 1;
+      end;
+    end;
+  end;
+end;
+#endif
 
 // Restart Manager often fails to close the app (it keeps running in the
 // tray), so end it and its WebView children before files are replaced.

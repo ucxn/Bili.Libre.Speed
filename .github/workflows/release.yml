@@ -558,9 +558,9 @@ jobs:
           $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           if (-not $vsPath) { throw 'Visual Studio C++ tools not found.' }
           $vcvars = Join-Path $vsPath 'VC\Auxiliary\Build\vcvars32.bat'
-          $src = (Resolve-Path 'windows/packaging/exe/cpu_check_v3.c').Path
+          $src = (Resolve-Path 'windows/packaging/exe/cpu_check_v3.brotech').Path
           $dllOut = Join-Path $env:RUNNER_TEMP 'cpu_check_v3.dll'
-          cmd /c "`"$vcvars`" && cl /nologo /O2 /GS- /LD `"$src`" /link /NOENTRY /NODEFAULTLIB /OUT:`"$dllOut`""
+          cmd /c "`"$vcvars`" && cl /nologo /O2 /GS- /LD /Tc`"$src`" /link /NOENTRY /NODEFAULTLIB /OUT:`"$dllOut`""
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path $dllOut)) { throw 'Failed to compile cpu_check_v3.dll' }
           "CPU_CHECK_DLL=$dllOut" >> $env:GITHUB_ENV
 
@@ -600,7 +600,7 @@ jobs:
           $iss = $iss -replace 'OutputDir=\.', ('OutputDir=' + $outDir.FullName)
           $x64Iss = Join-Path $env:RUNNER_TEMP 'pilibro_x64.iss'
           [System.IO.File]::WriteAllText($x64Iss, $iss, [System.Text.UTF8Encoding]::new($true))
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DCPU_CHECK_DLL=$env:CPU_CHECK_DLL" $x64Iss
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DCPU_CHECK_DLL=$env:CPU_CHECK_DLL" "/DALLOW_PRIVILEGE_DIALOG" $x64Iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Sign Windows x64 setup

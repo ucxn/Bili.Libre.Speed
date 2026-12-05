@@ -11,6 +11,5 @@ display_name: PiliBro B站 哥哥科技
 # 这里的路径是相对于项目根目录的路径； 图标格式必须是ico格式，不能是png或其它
 setup_icon_file: windows\runner\resources\app_icon.ico
 locales:
-  - en
   - zh
 privileges_required: admin
