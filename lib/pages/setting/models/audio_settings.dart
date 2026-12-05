@@ -14,7 +14,6 @@ import 'package:PiliBro/utils/audio_first_mode.dart';
 import 'package:PiliBro/utils/desktop/window_controller.dart';
 import 'package:PiliBro/utils/ios/pip_helper.dart';
 import 'package:PiliBro/utils/platform_utils.dart';
-import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/storage_key.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -70,13 +69,6 @@ List<SettingsModel> get audioSettings => [
     leading: Icon(Icons.restore_rounded),
     setKey: SettingBoxKey.restorePlaybackBarOnLaunch,
     defaultVal: false,
-  ),
-  NormalModel(
-    title: '音频历史保留旬数',
-    getSubtitle: () =>
-        '每 10 天一旬，超过「${Pref.audioLogKeepCycles}」旬的记录在每月 8/18/28 日维护时压缩归档',
-    leading: const Icon(Icons.inventory_2_outlined),
-    onTap: _showAudioLogKeepCyclesDialog,
   ),
   if (PlatformUtils.isMobile)
     NormalModel(
@@ -176,46 +168,4 @@ class AudioSettingsPage extends StatelessWidget {
       ),
     );
   }
-}
-
-Future<void> _showAudioLogKeepCyclesDialog(
-  BuildContext context,
-  VoidCallback setState,
-) async {
-  final controller = TextEditingController(
-    text: Pref.audioLogKeepCycles.toString(),
-  );
-  final value = await showDialog<int>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('音频历史保留旬数'),
-      content: TextField(
-        controller: controller,
-        autofocus: true,
-        keyboardType: TextInputType.number,
-        decoration: const InputDecoration(
-          hintText: '输入整数（每 10 天为一旬，默认 3）',
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('取消'),
-        ),
-        TextButton(
-          onPressed: () {
-            final parsed = int.tryParse(controller.text.trim());
-            if (parsed != null && parsed >= 0) {
-              Navigator.of(context).pop(parsed);
-            }
-          },
-          child: const Text('确定'),
-        ),
-      ],
-    ),
-  );
-  controller.dispose();
-  if (value == null) return;
-  await GStorage.setting.put(SettingBoxKey.audioLogKeepCycles, value);
-  setState();
 }

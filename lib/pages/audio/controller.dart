@@ -127,10 +127,13 @@ class AudioController extends GetxController
   // 收藏夹还没读的下一页
   int? _favPn;
   int? favMediaId;
+  LastAudio? _seedAudio;
 
   LastAudio? _buildSnapshot() {
     if (isOffline) return null;
     final item = audioItem.value;
+    final seed =
+        _seedAudio != null && _seedAudio!.oid == oid.toInt() ? _seedAudio : null;
     final cidVal = subId.isNotEmpty ? subId.first.toInt() : oid.toInt();
     final posMs = player?.state.position.inMilliseconds ?? 0;
     return (
@@ -139,10 +142,10 @@ class AudioController extends GetxController
       cid: cidVal,
       itemType: itemType,
       posMs: posMs,
-      title: item?.arc.title,
-      cover: item?.arc.cover,
-      upName: item?.owner.name,
-      upFace: item?.owner.avatar,
+      title: item?.arc.title ?? seed?.title,
+      cover: item?.arc.cover ?? seed?.cover,
+      upName: item?.owner.name ?? seed?.upName,
+      upFace: item?.owner.avatar ?? seed?.upFace,
       favId: favMediaId,
     );
   }
@@ -154,7 +157,7 @@ class AudioController extends GetxController
 
   void recordAudioLog() {
     final snap = _buildSnapshot();
-    if (snap != null) AudioLogService.record(snap);
+    if (snap != null && snap.title != null) AudioLogService.record(snap);
   }
   late final FavOrderType _favOrder;
 
@@ -235,9 +238,12 @@ class AudioController extends GetxController
     oid = Int64(offline?.avid ?? args['oid']);
     final id = args['id'];
     this.id = id != null ? Int64(id) : oid;
-    if (args['from'] == PlaylistSource.MEDIA_LIST && id is int) {
+    if (id is int &&
+        (args['from'] == PlaylistSource.USER_FAVOURITE ||
+            args['favPn'] != null)) {
       favMediaId = id;
     }
+    _seedAudio = args['seedAudio'] as LastAudio?;
     subId = offline != null
         ? [Int64(offline.cid)]
         : (args['subId'] as List<int>?)?.map(Int64.new).toList() ?? [oid];
@@ -280,15 +286,20 @@ class AudioController extends GetxController
     }
 
     if (args['playlist'] case final List<DetailItem> list?) {
-      isLocal = true;
-      playlist = list;
-      index = list.indexWhere((e) => e.item.oid == oid);
-      _web = list[index!].playable == -50;
-      _updateCurrItem(list[index!]);
-      if (args['favPn'] case final int pn?) {
-        _favPn = pn;
-        _favOrder = args['favOrder'];
-        _next = '';
+      final idx = list.indexWhere((e) => e.item.oid == oid);
+      if (idx != -1) {
+        isLocal = true;
+        playlist = list;
+        index = idx;
+        _web = list[idx].playable == -50;
+        _updateCurrItem(list[idx]);
+        if (args['favPn'] case final int pn?) {
+          _favPn = pn;
+          _favOrder = args['favOrder'];
+          _next = '';
+        }
+      } else {
+        _queryPlayList(isInit: true);
       }
     } else {
       _queryPlayList(isInit: true);
@@ -480,6 +491,8 @@ class AudioController extends GetxController
           this.index = index;
           _updateCurrItem(response.list[index]);
           playlist = response.list;
+        } else if (isUgc) {
+          await _fallbackWebIntro(response.list);
         }
       } else if (isLoadPrev) {
         _prev = response.reachStart ? null : response.paginationReply.prev;
@@ -493,10 +506,32 @@ class AudioController extends GetxController
           playlist?.addAll(response.list);
         }
       }
-    } else if (!(isInit && res is Error && res.code == -404)) {
-      // 首次取列表的 -404 交给 _queryPlayUrl 处理：自己的私密稿件不在 gRPC 里
-      res.toast();
+    } else {
+      if (isInit && isUgc && await _fallbackWebIntro(null)) {
+        return;
+      }
+      if (!(isInit && res is Error && res.code == -404)) {
+        // 首次取列表的 -404 交给 _queryPlayUrl 处理：自己的私密稿件不在 gRPC 里
+        res.toast();
+      }
     }
+  }
+
+  Future<bool> _fallbackWebIntro(List<DetailItem>? existingList) async {
+    final intro = await VideoHttp.videoIntro(
+      bvid: IdUtils.av2bv(oid.toInt()),
+    );
+    if (intro case Success(:final response)) {
+      final item = viewDetailItem(response, subId);
+      playlist = existingList != null && existingList.isNotEmpty
+          ? [item, ...existingList]
+          : [item];
+      index = 0;
+      _web = response.isViewSelf == true;
+      _updateCurrItem(item);
+      return true;
+    }
+    return false;
   }
 
   @pragma('vm:notify-debugger-on-exception')
@@ -1112,12 +1147,9 @@ class AudioController extends GetxController
     }
     itemType = item.itemType;
     _web = audioItem.playable == -50;
-    _queryPlayUrl().then((res) {
-      if (res) {
-        _videoDetailController = null;
-        _updateCurrItem(audioItem);
-      }
-    });
+    _videoDetailController = null;
+    _updateCurrItem(audioItem);
+    _queryPlayUrl();
   }
 
   @override

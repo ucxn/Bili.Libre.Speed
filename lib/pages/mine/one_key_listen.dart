@@ -81,7 +81,8 @@ abstract final class OneKeyListen {
         oid: track.oid,
         subId: [track.cid],
         id: folderId,
-        from: PlaylistSource.MEDIA_LIST,
+        extraId: 2,
+        from: PlaylistSource.USER_FAVOURITE,
       );
       showGuideIfNeeded();
       return;
@@ -172,7 +173,8 @@ abstract final class OneKeyListen {
         oid: first.oid.toInt(),
         subId: [first.subId.first.toInt()],
         id: mediaId,
-        from: PlaylistSource.MEDIA_LIST,
+        extraId: 2,
+        from: PlaylistSource.USER_FAVOURITE,
         playlist: playlist,
         favPn: response.hasMore! ? 2 : null,
         favOrder: FavOrderType.mtime,

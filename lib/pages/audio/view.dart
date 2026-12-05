@@ -20,6 +20,7 @@ import 'package:PiliBro/models/common/fav_order_type.dart';
 import 'package:PiliBro/models/common/image_preview_type.dart';
 import 'package:PiliBro/models/common/image_type.dart';
 import 'package:PiliBro/pages/audio/controller.dart';
+import 'package:PiliBro/pages/audio/mini_player.dart' show LastAudio;
 import 'package:PiliBro/pages/audio/session.dart';
 import 'package:PiliBro/models_new/download/bili_download_entry_info.dart';
 import 'package:PiliBro/services/download/download_service.dart';
@@ -78,6 +79,7 @@ class AudioPage extends StatefulWidget {
     List<DetailItem>? playlist,
     int? favPn,
     FavOrderType? favOrder,
+    LastAudio? seedAudio,
     bool off = false,
   }) {
     final args = {
@@ -94,6 +96,7 @@ class AudioPage extends StatefulWidget {
       'playlist': ?playlist,
       'favPn': ?favPn,
       'favOrder': ?favOrder,
+      'seedAudio': ?seedAudio,
     };
     PipOverlayService.close();
     AudioPlaybackSession.prepare(args);
