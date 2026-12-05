@@ -505,10 +505,9 @@ jobs:
           flutter-version-file: pubspec.yaml
           cache: ${{ inputs.tag == '' }}
 
-      - name: Add fastforge, Inno Setup and WinRAR
+      - name: Add Inno Setup and WinRAR
         shell: pwsh
         run: |
-          dart pub global activate fastforge
           choco install innosetup
           choco install winrar --version=7.20.0 -y --no-progress --params="'/English'"
 
@@ -544,19 +543,66 @@ jobs:
         shell: pwsh
         run: lib/scripts/media_kit_windows_d3d11.ps1
 
-      - name: Build Windows
+      - name: Build Windows x64
         shell: pwsh
-        run: fastforge package --platform windows --targets exe --flutter-build-args="dart-define-from-file=pili_release.json,no-pub" --skip-clean
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path "assets/BroTech/general/COPYING/License" | Out-Null
+          flutter build windows --release --dart-define-from-file=pili_release.json --no-pub
 
-      - name: Prepare Upload
+      - name: Sign Windows x64 binary
+        shell: pwsh
+        env:
+          SIGN_KEYSTORE_BASE64: ${{ secrets.SIGN_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: lib/scripts/sign_windows.ps1 -Files "build/windows/x64/runner/Release/pilibro.exe"
+
+      - name: Package Windows x64 setup
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $srcDir = (Resolve-Path "build/windows/x64/runner/Release").Path
+          $exe = 'pilibro.exe'
+          $iconPath = (Resolve-Path "windows/runner/resources/app_icon.ico").Path
+          $outDir = New-Item -ItemType Directory -Force -Path "PiliBro-Win-Setup"
+          $outBase = "PiliBro_windows_${{ env.artifact_version }}_x64_AMD64"
+          $iss = Get-Content "windows/packaging/exe/inno_setup.iss" -Raw -Encoding UTF8
+          $replacements = @{
+            '{{APP_ID}}'               = '5ef970f9-2b9e-4155-b7d6-a9d4dbd6b226'
+            '{{APP_VERSION}}'          = $env:version
+            '{{DISPLAY_NAME}}'         = 'PiliBro B站 哥哥科技'
+            '{{PUBLISHER_NAME}}'       = '哥哥科技'
+            '{{PUBLISHER_URL}}'        = 'https://github.com/ucxn/Bili.Libre.Speed'
+            '{{INSTALL_DIR_NAME}}'     = '{autopf}\PiliBro'
+            '{{OUTPUT_BASE_FILENAME}}' = $outBase
+            '{{SETUP_ICON_FILE}}'      = $iconPath
+            '{{EXECUTABLE_NAME}}'      = $exe
+            '{{PRIVILEGES_REQUIRED}}'  = 'admin'
+            '{{SOURCE_DIR}}'           = $srcDir
+          }
+          foreach ($k in $replacements.Keys) { $iss = $iss.Replace($k, $replacements[$k]) }
+          $iss = $iss -replace 'OutputDir=\.', ('OutputDir=' + $outDir.FullName)
+          $x64Iss = Join-Path $env:RUNNER_TEMP 'pilibro_x64.iss'
+          [System.IO.File]::WriteAllText($x64Iss, $iss, [System.Text.UTF8Encoding]::new($true))
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" $x64Iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Sign Windows x64 setup
+        shell: pwsh
+        env:
+          SIGN_KEYSTORE_BASE64: ${{ secrets.SIGN_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: lib/scripts/sign_windows.ps1 -Files "PiliBro-Win-Setup/PiliBro_windows_${{ env.artifact_version }}_x64_AMD64.exe"
+
+      - name: Prepare Portable Directory
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path "Release/PiliBro-Win" | Out-Null
-          New-Item -ItemType Directory -Force -Path "PiliBro-Win-Setup" | Out-Null
           Move-Item "build/windows/x64/runner/Release/*" "Release/PiliBro-Win/"
-          Get-ChildItem "dist" -Recurse -Filter *.exe | ForEach-Object {
-            Move-Item $_.FullName "PiliBro-Win-Setup/PiliBro_windows_${{ env.artifact_version }}_x64_AMD64.exe"
-          }
 
       - name: Portable uses generic x86_64 libmpv
         if: ${{ inputs.tag != '' }}
@@ -648,6 +694,15 @@ jobs:
           New-Item -ItemType Directory -Force -Path "assets/BroTech/general/COPYING/License" | Out-Null
           flutter build windows --release --dart-define-from-file=pili_release.json --no-pub
 
+      - name: Sign Windows ARM64 binary
+        shell: pwsh
+        env:
+          SIGN_KEYSTORE_BASE64: ${{ secrets.SIGN_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: lib/scripts/sign_windows.ps1 -Files "build/windows/arm64/runner/Release/pilibro.exe"
+
       - name: Package Windows ARM64 setup
         shell: pwsh
         run: |
@@ -679,6 +734,15 @@ jobs:
           [System.IO.File]::WriteAllText($armIss, $iss, [System.Text.UTF8Encoding]::new($true))
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" $armIss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Sign Windows ARM64 setup
+        shell: pwsh
+        env:
+          SIGN_KEYSTORE_BASE64: ${{ secrets.SIGN_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: lib/scripts/sign_windows.ps1 -Files "PiliBro-Win-ARM64-Setup/PiliBro_WoA_${{ env.artifact_version }}_aarch64.exe"
 
       - name: Upload Windows ARM64 setup
         uses: actions/upload-artifact@v7
