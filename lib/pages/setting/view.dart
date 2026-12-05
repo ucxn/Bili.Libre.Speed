@@ -18,6 +18,7 @@ import 'package:PiliBro/pages/webdav/view.dart';
 import 'package:PiliBro/utils/accounts.dart';
 import 'package:PiliBro/utils/accounts/account.dart';
 import 'package:PiliBro/utils/extension/size_ext.dart';
+import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:PiliBro/utils/utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -257,7 +258,7 @@ class _SettingPageState extends State<SettingPage> {
           leading: _items.last.icon,
           title: Text(_items.last.type.title, style: titleStyle),
         ),
-        if (!Pref.hideSettingGateway) // 光荣榜
+        if (!Pref.hideSettingGateway)
           ListTile(
             onTap: () => Get.to(() => const BroTechPage()),
             leading: Icon(MdiIcons.routerWireless),

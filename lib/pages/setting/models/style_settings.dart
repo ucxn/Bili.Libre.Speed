@@ -1011,7 +1011,7 @@ Future<void> _showMineButtonsDialog(
         } else if (out.contains(MineButtonType.download)) {
           out.add(MineButtonType.gateway);
         } else {
-          out.add(core[Random().nextInt(core.length)]);
+          out.add(core[math.Random().nextInt(core.length)]);
         }
       }
     } else {
