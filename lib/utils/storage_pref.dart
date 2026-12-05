@@ -1923,6 +1923,9 @@ abstract final class Pref {
           .toList() ??
       MineButtonType.kDefault;
 
+  static bool get hideSettingGateway =>
+      _setting.get(SettingBoxKey.hideSettingGateway, defaultValue: false);
+
   static bool get blockAtOnlyReply =>
       _setting.get(SettingBoxKey.blockAtOnlyReply, defaultValue: false);
 

@@ -13,7 +13,6 @@ import 'package:PiliBro/common/widgets/scroll_physics.dart'
     show kSpringDescription;
 import 'package:PiliBro/common/widgets/stateful_builder.dart';
 import 'package:PiliBro/models/common/bar_hide_type.dart';
-import 'package:PiliBro/models/common/time_display_mode.dart';
 import 'package:PiliBro/models/common/dynamic/dynamic_badge_mode.dart';
 import 'package:PiliBro/models/common/dynamic/up_panel_position.dart';
 import 'package:PiliBro/models/common/home_tab_type.dart';
@@ -24,6 +23,7 @@ import 'package:PiliBro/models/common/msg/msg_unread_type.dart';
 import 'package:PiliBro/models/common/nav_bar_config.dart';
 import 'package:PiliBro/models/common/theme/theme_color_type.dart';
 import 'package:PiliBro/models/common/theme/theme_type.dart';
+import 'package:PiliBro/models/common/time_display_mode.dart';
 import 'package:PiliBro/pages/main/controller.dart';
 import 'package:PiliBro/pages/mine/controller.dart';
 import 'package:PiliBro/pages/setting/models/model.dart';
@@ -183,7 +183,7 @@ List<SettingsModel> get styleSettings => [
     title: '我的页快捷按钮',
     leading: const Icon(Icons.apps_outlined),
     getSubtitle: () =>
-        '当前显示：倍速设置、${Pref.mineButtons.map((item) => '${item.label}、').join()}网关管理',
+        '当前显示：${Pref.mineButtons.map((item) => item.label).join('、')}',
   ),
   NormalModel(
     onTap: _showMineTabsDialog,
@@ -990,9 +990,45 @@ Future<void> _showMineButtonsDialog(
     ),
   );
   if (res != null) {
+    if (!GStorage.setting.containsKey(SettingBoxKey.mineButtons) &&
+        res.contains(MineButtonType.gateway)) {
+      await GStorage.setting.put(SettingBoxKey.hideSettingGateway, true);
+    }
+    final out = List<MineButtonType>.of(res);
+    // 补齐默认排布
+    if (out.length > 3) {
+      const core = [
+        MineButtonType.playSpeed,
+        MineButtonType.playbackStats,
+        MineButtonType.gateway,
+      ];
+      if (!core.any(out.contains)) {
+        if (out.contains(MineButtonType.oneKeyListen) ||
+            out.contains(MineButtonType.orientation)) {
+          out.add(MineButtonType.playbackStats);
+        } else if (out.contains(MineButtonType.networkPolicy)) {
+          out.add(MineButtonType.playSpeed);
+        } else if (out.contains(MineButtonType.download)) {
+          out.add(MineButtonType.gateway);
+        } else {
+          out.add(core[Random().nextInt(core.length)]);
+        }
+      }
+    } else {
+      const fill = [
+        MineButtonType.gateway,
+        MineButtonType.playSpeed,
+        MineButtonType.playbackStats,
+        MineButtonType.audioSettings,
+      ];
+      for (final item in fill) {
+        if (out.length > 3) break;
+        if (!out.contains(item)) out.add(item);
+      }
+    }
     await GStorage.setting.put(
       SettingBoxKey.mineButtons,
-      res.map((item) => item.index).toList(),
+      out.map((item) => item.index).toList(),
     );
     setState();
   }

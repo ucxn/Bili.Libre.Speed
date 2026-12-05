@@ -11,9 +11,12 @@ enum MineButtonType implements EnumWithLabel {
   creator('创作中心'),
   download('离线缓存'),
   audioSettings('特色播放'),
-  playbackStats('播放统计');
+  playbackStats('播放统计'),
+  playSpeed('倍速设置'),
+  gateway('网关管理');
 
   static const List<MineButtonType> kDefault = [
+    .playSpeed,
     .history,
     .oneKeyListen,
     .later,
@@ -24,6 +27,7 @@ enum MineButtonType implements EnumWithLabel {
     .download,
     .audioSettings,
     .playbackStats,
+    .gateway,
   ];
 
   @override

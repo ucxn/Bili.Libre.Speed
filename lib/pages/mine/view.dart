@@ -14,6 +14,7 @@ import 'package:PiliBro/models/common/mine_button_type.dart';
 import 'package:PiliBro/models/common/mine_tab_type.dart';
 import 'package:PiliBro/models/common/nav_bar_config.dart';
 import 'package:PiliBro/models_new/fav/fav_folder/list.dart';
+import 'package:PiliBro/pages/brotech/view.dart';
 import 'package:PiliBro/pages/coin_log/controller.dart';
 import 'package:PiliBro/pages/common/common_page.dart';
 import 'package:PiliBro/pages/exp_log/controller.dart';
@@ -24,7 +25,6 @@ import 'package:PiliBro/pages/login_devices/view.dart';
 import 'package:PiliBro/pages/login_log/controller.dart';
 import 'package:PiliBro/pages/main/controller.dart';
 import 'package:PiliBro/pages/member_video_web/archive/view.dart';
-import 'package:PiliBro/pages/brotech/view.dart';
 import 'package:PiliBro/pages/mine/controller.dart';
 import 'package:PiliBro/pages/mine/one_key_listen.dart';
 import 'package:PiliBro/pages/mine/widgets/fav_item.dart';
@@ -172,6 +172,8 @@ class _MediaPageState extends CommonPageState<MinePage>
     .download => Icon(CustomIcons.folderDownloadOutline, color: color),
     .audioSettings => Icon(MdiIcons.headphonesSettings, color: color),
     .playbackStats => Icon(Icons.insights_outlined, color: color),
+    .playSpeed => Icon(Icons.speed_outlined, color: color),
+    .gateway => Icon(MdiIcons.routerNetwork, color: color),
   };
 
   // 网格里一键听歌、创作中心有自己的按钮，这两项只有从 ⋯ 菜单点才走到这里
@@ -192,8 +194,9 @@ class _MediaPageState extends CommonPageState<MinePage>
       case .orientation:
         Get.toNamed('/orientationSettings');
       case .creator:
-        final offset = (context.findRenderObject()! as RenderBox)
-            .localToGlobal(Offset.zero);
+        final offset = (context.findRenderObject()! as RenderBox).localToGlobal(
+          Offset.zero,
+        );
         showMenu<void>(
           context: context,
           position: RelativeRect.fromLTRB(offset.dx, offset.dy, 0, 0),
@@ -205,6 +208,10 @@ class _MediaPageState extends CommonPageState<MinePage>
         Get.toNamed('/audioSettings');
       case .playbackStats:
         Get.toNamed('/playbackStats');
+      case .playSpeed:
+        Get.toNamed('/playSpeedSet');
+      case .gateway:
+        Get.to(() => const BroTechPage());
     }
   }
 
@@ -231,11 +238,6 @@ class _MediaPageState extends CommonPageState<MinePage>
   // 四个一行，最后一行用空位补齐，免得剩下的按钮被拉开
   List<Widget> _buildActionRows(Color primary) {
     final buttons = <Widget>[
-      _actionButton(
-        icon: Icon(Icons.speed_outlined, color: primary),
-        title: '倍速设置',
-        onTap: () => Get.toNamed('/playSpeedSet'),
-      ),
       for (final type in Pref.mineButtons)
         switch (type) {
           .oneKeyListen => Flexible(
@@ -268,11 +270,6 @@ class _MediaPageState extends CommonPageState<MinePage>
             onTap: () => _mineTap(type, context),
           ),
         },
-      _actionButton(
-        icon: Icon(MdiIcons.routerNetwork, color: primary),
-        title: '网关管理',
-        onTap: () => Get.to(() => const BroTechPage()),
-      ),
     ];
     return [
       for (var i = 0; i < buttons.length; i += 4)
@@ -397,8 +394,9 @@ class _MediaPageState extends CommonPageState<MinePage>
         children: [
           const SizedBox(width: 8),
           if (widget.showBackBtn) const BackButton(),
-          if (((GStorage.setting.get(SettingBoxKey.mineButtons) as List?)
-                      ?.length ??
+          if (((GStorage.setting.get(
+                    SettingBoxKey.mineButtons,
+                  ) as List?)?.length ??
                   0) <
               MineButtonType.values.length)
             _moreMenu(),
@@ -792,10 +790,11 @@ class _MediaPageState extends CommonPageState<MinePage>
     );
     controller.dispose();
     if (input == null || input.isEmpty) return;
-    final url = RegExp(
-      r'^https?://',
-      caseSensitive: false,
-    ).hasMatch(input)
+    final url =
+        RegExp(
+          r'^https?://',
+          caseSensitive: false,
+        ).hasMatch(input)
         ? input
         : 'https://$input';
     _openInternalWeb(url);

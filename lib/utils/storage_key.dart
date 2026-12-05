@@ -311,6 +311,7 @@ abstract final class SettingBoxKey {
       enableEmoteTooltip = 'enableEmoteTooltip',
       mineTabs = 'mineTabs',
       mineButtons = 'mineButtons',
+      hideSettingGateway = 'hideSettingGateway',
       oneKeyListenMediaId = 'oneKeyListenMediaId',
       oneKeyListenFavTitle = 'oneKeyListenFavTitle',
       buvid = 'buvid',

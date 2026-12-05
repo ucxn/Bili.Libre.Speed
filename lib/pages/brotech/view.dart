@@ -9,6 +9,8 @@ import 'package:PiliBro/utils/device_utils.dart';
 import 'package:PiliBro/utils/permission_handler.dart';
 import 'package:PiliBro/utils/platform_utils.dart';
 import 'package:PiliBro/utils/storage.dart';
+import 'package:PiliBro/utils/storage_key.dart';
+import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -120,6 +122,10 @@ class _BroTechPageState extends State<BroTechPage> {
   void _onHostSubmitted(String value) {
     if (value.trim() != '哥哥科技') return;
     GStorage.localCache.put(_consentKey, _unlockMatch);
+    GStorage.setting.put(
+      SettingBoxKey.hideSettingGateway,
+      !Pref.hideSettingGateway,
+    );
     _host.clear();
     SmartDialog.showToast('已解锁账号密码');
   }

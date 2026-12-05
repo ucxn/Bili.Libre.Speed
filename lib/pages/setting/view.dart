@@ -1,12 +1,14 @@
 import 'dart:io' show Platform;
+
 import 'package:PiliBro/common/widgets/custom_icon.dart';
 import 'package:PiliBro/common/widgets/flutter/list_tile.dart';
 import 'package:PiliBro/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliBro/common/widgets/view_safe_area.dart';
+import 'package:PiliBro/desktop_icon.dart';
 import 'package:PiliBro/http/login.dart';
 import 'package:PiliBro/models/common/setting_type.dart';
-import 'package:PiliBro/pages/brotech/view.dart';
 import 'package:PiliBro/pages/about/view.dart';
+import 'package:PiliBro/pages/brotech/view.dart';
 import 'package:PiliBro/pages/login/controller.dart';
 import 'package:PiliBro/pages/setting/common_setting.dart';
 import 'package:PiliBro/pages/setting/pc_check.dart';
@@ -14,7 +16,6 @@ import 'package:PiliBro/pages/setting/tv_remote_setup.dart';
 import 'package:PiliBro/pages/setting/widgets/multi_select_dialog.dart';
 import 'package:PiliBro/pages/webdav/view.dart';
 import 'package:PiliBro/utils/accounts.dart';
-import 'package:PiliBro/desktop_icon.dart';
 import 'package:PiliBro/utils/accounts/account.dart';
 import 'package:PiliBro/utils/extension/size_ext.dart';
 import 'package:PiliBro/utils/utils.dart';
@@ -229,8 +230,7 @@ class _SettingPageState extends State<SettingPage> {
                 subtitle: item.subtitle == null
                     ? null
                     : Text(
-                        item.type == SettingType.extraSetting &&
-                                Accounts.x
+                        item.type == SettingType.extraSetting && Accounts.x
                             ? item.subtitle!.replaceAll('ai', 'AI')
                             : item.subtitle!,
                         style: subTitleStyle,
@@ -257,11 +257,12 @@ class _SettingPageState extends State<SettingPage> {
           leading: _items.last.icon,
           title: Text(_items.last.type.title, style: titleStyle),
         ),
-        ListTile(
-          onTap: () => Get.to(() => const BroTechPage()),
-          leading: Icon(MdiIcons.routerWireless),
-          title: Text('路由器高级统计与增强（Bro-Stat）', style: titleStyle),
-        ),
+        if (!Pref.hideSettingGateway) // 光荣榜
+          ListTile(
+            onTap: () => Get.to(() => const BroTechPage()),
+            leading: Icon(MdiIcons.routerWireless),
+            title: Text('路由器高级统计与增强（Bro-Stat）', style: titleStyle),
+          ),
       ],
     );
   }
