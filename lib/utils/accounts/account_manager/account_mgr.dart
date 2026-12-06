@@ -70,9 +70,10 @@ class AccountManager extends Interceptor {
       return handler.next(options);
     }
 
-    options.headers
-      ..addAll(account.headers)
-      ..['referer'] ??= HttpString.baseUrl;
+    if (options.extra['webOnly'] != true) {
+      options.headers.addAll(account.headers);
+    }
+    options.headers['referer'] ??= HttpString.baseUrl;
 
     // app端不需要管理cookie
     if (isApp) {

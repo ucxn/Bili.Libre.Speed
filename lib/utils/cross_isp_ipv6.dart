@@ -6,7 +6,7 @@ import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:PiliBro/utils/video_utils.dart';
 
 typedef CrossIspPickResult = ({
-  String url,
+  String? url,
   int cdnIndex,
   CDNService cdn,
   String host,
@@ -30,6 +30,24 @@ abstract final class CrossIspIpv6 {
     (name: '移动', prefix: prefixCm),
     (name: '电信', prefix: prefixCt),
   ];
+
+  static const List<CDNService> _domesticFallbackCdns = [
+    CDNService.alib,
+    CDNService.alio1,
+    CDNService.cosb,
+    CDNService.coso1,
+    CDNService.hwb,
+    CDNService.hwo1,
+    CDNService.hw_08c,
+    CDNService.hw_08h,
+    CDNService.hw_08ct,
+    CDNService.tf_hw,
+    CDNService.tf_tx,
+  ];
+
+  static final HttpClient _probeClient = HttpClient()
+    ..autoUncompress = false
+    ..idleTimeout = const Duration(seconds: 10);
 
   // 常驻内存的配置镜像，仅在设置弹窗改动时更新，起播时不碰本地存储
   static bool enabled = Pref.avoidCrossIspIpv6Enable;
@@ -156,22 +174,82 @@ abstract final class CrossIspIpv6 {
     return li >= 0 && ri >= 0 && ((matrix >> (li * 3 + ri)) & 1) != 0;
   }
 
-  static Future<int> _lookupFirstIpv6Prefix(String host) async {
+  // 直接查 AAAA 并遍历全部返回记录，任一记录命中跨网即返回其 /16 前缀
+  static Future<int> _lookupBlockedIpv6Prefix(
+    String host,
+    int localPrefix,
+  ) async {
     final literal = InternetAddress.tryParse(host);
-    if (literal != null) return _globalUnicastPrefix16(literal);
+    if (literal != null) {
+      final p = _globalUnicastPrefix16(literal);
+      return shouldBlock(localPrefix, p) ? p : 0;
+    }
     try {
       final addrs = await InternetAddress.lookup(
         host,
-        type: InternetAddressType.any,
+        type: InternetAddressType.IPv6,
       ).timeout(const Duration(milliseconds: 1200));
       for (final addr in addrs) {
         final p = _globalUnicastPrefix16(addr);
-        if (p != 0) return p;
+        if (shouldBlock(localPrefix, p)) return p;
       }
       return 0;
     } catch (_) {
       return 0;
     }
+  }
+
+  // 探测 301/302/307/308 跳转目标，拦截调度节点把流量 302 到跨网 IPv6 边缘节点的情况
+  static Future<(String? url, int blockedPrefix)> _probeRedirect(
+    String url,
+    int localPrefix,
+    Map<String, int> hostCache,
+  ) async {
+    var curUrl = url;
+    for (var hop = 0; hop < 3; hop++) {
+      try {
+        final req = await _probeClient
+            .getUrl(Uri.parse(curUrl))
+            .timeout(const Duration(milliseconds: 1200));
+        req.followRedirects = false;
+        req.headers.set(HttpHeaders.rangeHeader, 'bytes=0-0');
+        req.headers.set(HttpHeaders.refererHeader, 'https://www.bilibili.com/');
+        final res = await req.close().timeout(
+          const Duration(milliseconds: 1200),
+        );
+        final status = res.statusCode;
+        final location = res.headers.value(HttpHeaders.locationHeader);
+        if (status >= 301 &&
+            status <= 308 &&
+            status != 304 &&
+            status != 305 &&
+            location != null &&
+            location.isNotEmpty) {
+          res.drain<void>().ignore();
+          final nextUrl = Uri.parse(curUrl).resolve(location).toString();
+          final nextHost = extractHost(nextUrl);
+          if (nextHost != null) {
+            final blocked =
+                hostCache[nextHost] ??= await _lookupBlockedIpv6Prefix(
+                  nextHost,
+                  localPrefix,
+                );
+            if (blocked != 0) return (null, blocked);
+          }
+          curUrl = nextUrl;
+          continue;
+        }
+        if (res.contentLength >= 0 && res.contentLength <= 64) {
+          res.drain<void>().ignore();
+        } else {
+          res.listen((_) {}).cancel();
+        }
+        return (curUrl, 0);
+      } catch (_) {
+        return (curUrl, 0);
+      }
+    }
+    return (curUrl, 0);
   }
 
   static Future<CrossIspPickResult?> pickCandidate(
@@ -187,8 +265,7 @@ abstract final class CrossIspIpv6 {
 
     var firstBlockedPrefix = 0;
 
-    for (var i = startCdnIndex; i < cdnPriority.length; i++) {
-      final cdn = cdnPriority[i];
+    Future<CrossIspPickResult?> tryCdn(CDNService cdn, int cdnIdx) async {
       for (final url in VideoUtils.iterCdnCandidateUrls(
         playUrls,
         defaultCDNService: cdn,
@@ -196,23 +273,58 @@ abstract final class CrossIspIpv6 {
       )) {
         final host = extractHost(url);
         if (host == null) continue;
-        final remotePrefix =
-            hostCache[host] ??= await _lookupFirstIpv6Prefix(host);
-        if (!shouldBlock(localPrefix, remotePrefix)) {
-          if (firstBlockedPrefix == 0) return null;
-          return (
-            url: url,
-            cdnIndex: i,
-            cdn: cdn,
-            host: host,
-            blockedPrefix: firstBlockedPrefix,
-            switchedCdn: i != startCdnIndex,
-          );
+        final blocked =
+            hostCache[host] ??= await _lookupBlockedIpv6Prefix(
+              host,
+              localPrefix,
+            );
+        if (blocked != 0) {
+          if (firstBlockedPrefix == 0) firstBlockedPrefix = blocked;
+          continue;
         }
-        if (firstBlockedPrefix == 0) firstBlockedPrefix = remotePrefix;
+        final (resolvedUrl, redirectBlocked) = await _probeRedirect(
+          url,
+          localPrefix,
+          hostCache,
+        );
+        if (redirectBlocked != 0) {
+          if (firstBlockedPrefix == 0) firstBlockedPrefix = redirectBlocked;
+          continue;
+        }
+        if (firstBlockedPrefix == 0) return null;
+        final finalUrl = resolvedUrl ?? url;
+        return (
+          url: finalUrl,
+          cdnIndex: cdnIdx,
+          cdn: cdn,
+          host: extractHost(finalUrl) ?? host,
+          blockedPrefix: firstBlockedPrefix,
+          switchedCdn: cdnIdx != startCdnIndex,
+        );
       }
+      return null;
     }
 
-    return null;
+    for (var i = startCdnIndex; i < cdnPriority.length; i++) {
+      final pick = await tryCdn(cdnPriority[i], i);
+      if (pick != null) return pick;
+      if (firstBlockedPrefix == 0) return null;
+    }
+
+    // 用户配置的 CDN 顺序全部命中跨网 IPv6 时，再顺延尝试其余国内镜像节点
+    for (final cdn in _domesticFallbackCdns) {
+      if (cdnPriority.contains(cdn)) continue;
+      final pick = await tryCdn(cdn, -1);
+      if (pick != null) return pick;
+    }
+
+    return (
+      url: null,
+      cdnIndex: -1,
+      cdn: cdnPriority[startCdnIndex],
+      host: '',
+      blockedPrefix: firstBlockedPrefix,
+      switchedCdn: false,
+    );
   }
 }
