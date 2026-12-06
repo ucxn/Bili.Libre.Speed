@@ -27,6 +27,7 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
   int _matrix = CrossIspIpv6.matrix;
   int _start = CrossIspIpv6.startMinutes;
   int _end = CrossIspIpv6.endMinutes;
+  bool _strict = CrossIspIpv6.strictMatch;
 
   int? _localPrefix = CrossIspIpv6.cachedLocalPrefix;
   late bool _probing = _localPrefix == null;
@@ -143,13 +144,25 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
         Row(
           children: [
             Expanded(
-              child: Text(
-                '3×3 运营商拦截矩阵（勾选 = 拦截）',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: colorScheme.onSurface,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '3×3 运营商拦截矩阵（勾选 = 拦截）',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: colorScheme.onSurface,
+                    ),
+                  ),
+                  Text(
+                    '纵行 = 本端宽带　横列 = 对端节点',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: colorScheme.outline,
+                    ),
+                  ),
+                ],
               ),
             ),
             TextButton(
@@ -165,6 +178,7 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
             ),
           ],
         ),
+        const SizedBox(height: 4),
         Table(
           border: TableBorder.all(
             color: colorScheme.outlineVariant,
@@ -177,12 +191,38 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
                 color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
               ),
               children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                  child: Text(
-                    '本机 \\ 目标',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: colorScheme.outline),
+                CustomPaint(
+                  painter: _DiagonalCellPainter(colorScheme.outlineVariant),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Align(
+                          alignment: Alignment.topRight,
+                          child: Text(
+                            '对端 →',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Align(
+                          alignment: Alignment.bottomLeft,
+                          child: Text(
+                            '↓ 本端',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 for (final isp in isps)
@@ -206,19 +246,27 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
             for (var li = 0; li < isps.length; li++)
               TableRow(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-                    child: Column(
-                      children: [
-                        Text(isps[li].name, style: const TextStyle(fontSize: 13)),
-                        Text(
-                          isps[li].prefix.toRadixString(16),
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: colorScheme.outline,
+                  ColoredBox(
+                    color: colorScheme.surfaceContainerHighest.withValues(
+                      alpha: 0.35,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 6,
+                        horizontal: 4,
+                      ),
+                      child: Column(
+                        children: [
+                          Text(isps[li].name, style: const TextStyle(fontSize: 13)),
+                          Text(
+                            isps[li].prefix.toRadixString(16),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: colorScheme.outline,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                   for (var ri = 0; ri < isps.length; ri++)
@@ -330,9 +378,66 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
                 const SizedBox(height: 8),
                 _buildMatrixTable(colorScheme),
               ],
+              const Divider(height: 16),
+              Text(
+                '多条 IPv6 判定方式',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.onSurface,
+                ),
+              ),
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(
+                  !_strict
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                  color: !_strict ? colorScheme.primary : colorScheme.outline,
+                ),
+                title: const Text('白名单模式（首条优先，默认）'),
+                subtitle: Text(
+                  '信任系统最长前缀匹配排序，只看首选 IPv6，同网即放行',
+                  style: TextStyle(fontSize: 12, color: colorScheme.outline),
+                ),
+                onTap: () {
+                  if (!_strict) return;
+                  CrossIspIpv6.strictMatch = false;
+                  GStorage.setting.put(
+                    SettingBoxKey.avoidCrossIspIpv6Strict,
+                    false,
+                  );
+                  setState(() => _strict = false);
+                },
+              ),
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(
+                  _strict
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                  color: _strict ? colorScheme.primary : colorScheme.outline,
+                ),
+                title: const Text('黑名单模式（严查全部）'),
+                subtitle: Text(
+                  '域名返回的多条 IPv6 中只要混入跨网前缀即拦截',
+                  style: TextStyle(fontSize: 12, color: colorScheme.outline),
+                ),
+                onTap: () {
+                  if (_strict) return;
+                  CrossIspIpv6.strictMatch = true;
+                  GStorage.setting.put(
+                    SettingBoxKey.avoidCrossIspIpv6Strict,
+                    true,
+                  );
+                  setState(() => _strict = true);
+                },
+              ),
               const Divider(height: 24),
               Text(
-                '说明：起播前按当前 CDN 顺序逐个检查候选域名的首条公网 IPv6，命中跨网则顺延至下一个同网或纯 IPv4 候选；若全部候选均命中拦截，自动兜底保留原首顺位 CDN，不会中断播放。',
+                '说明：起播前严格按当前 CDN 顺序逐个检查候选域名的 IPv6，命中跨网则顺延至列表内下一个同网或纯 IPv4 候选；若列表内全部候选均命中拦截，兜底保留原首顺位 CDN 并提示，不会跳出你设定的 CDN 列表。',
                 style: TextStyle(fontSize: 12, color: colorScheme.outline),
               ),
             ],
@@ -347,4 +452,25 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
       ],
     );
   }
+}
+
+class _DiagonalCellPainter extends CustomPainter {
+  const _DiagonalCellPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawLine(
+      Offset.zero,
+      Offset(size.width, size.height),
+      Paint()
+        ..color = color
+        ..strokeWidth = 0.8,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_DiagonalCellPainter oldDelegate) =>
+      oldDelegate.color != color;
 }

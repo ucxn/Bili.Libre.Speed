@@ -453,7 +453,8 @@ abstract final class SettingBoxKey {
       avoidCrossIspIpv6Mode = 'avoidCrossIspIpv6Mode',
       avoidCrossIspIpv6Matrix = 'avoidCrossIspIpv6Matrix',
       avoidCrossIspIpv6Start = 'avoidCrossIspIpv6Start',
-      avoidCrossIspIpv6End = 'avoidCrossIspIpv6End';
+      avoidCrossIspIpv6End = 'avoidCrossIspIpv6End',
+      avoidCrossIspIpv6Strict = 'avoidCrossIspIpv6Strict';
 }
 
 abstract final class LocalCacheKey {

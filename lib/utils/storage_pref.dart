@@ -1945,11 +1945,14 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.avoidCrossIspIpv6Mode, defaultValue: 0);
 
   static int get avoidCrossIspIpv6Matrix =>
-      _setting.get(SettingBoxKey.avoidCrossIspIpv6Matrix, defaultValue: 0xEE);
+      _setting.get(SettingBoxKey.avoidCrossIspIpv6Matrix, defaultValue: 0xE2);
 
   static int get avoidCrossIspIpv6Start =>
       _setting.get(SettingBoxKey.avoidCrossIspIpv6Start, defaultValue: 1020);
 
   static int get avoidCrossIspIpv6End =>
       _setting.get(SettingBoxKey.avoidCrossIspIpv6End, defaultValue: 1380);
+
+  static bool get avoidCrossIspIpv6Strict =>
+      _setting.get(SettingBoxKey.avoidCrossIspIpv6Strict, defaultValue: false);
 }
