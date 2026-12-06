@@ -1955,4 +1955,7 @@ abstract final class Pref {
 
   static bool get avoidCrossIspIpv6Strict =>
       _setting.get(SettingBoxKey.avoidCrossIspIpv6Strict, defaultValue: false);
+
+  static bool get avoidCrossIspIpv6Toast =>
+      _setting.get(SettingBoxKey.avoidCrossIspIpv6Toast, defaultValue: true);
 }

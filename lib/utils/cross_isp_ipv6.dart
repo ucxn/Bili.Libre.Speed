@@ -45,6 +45,7 @@ abstract final class CrossIspIpv6 {
   static int endMinutes = Pref.avoidCrossIspIpv6End;
   // false = 白名单模式（仅看系统 RFC 6724 排第一的 IPv6）；true = 黑名单模式（任一 IPv6 命中即拦）
   static bool strictMatch = Pref.avoidCrossIspIpv6Strict;
+  static bool showToast = Pref.avoidCrossIspIpv6Toast;
 
   static int? _cachedLocalPrefix;
   static Future<int>? _inFlightLocalProbe;

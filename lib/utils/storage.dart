@@ -36,8 +36,7 @@ abstract final class GStorage {
   /// The one layout number: written into files that carry their own format
   /// and into backup manifests, compared for equality only.
   static const databaseVersion = 4;
-  static const _nextPlaybackStatsCompactAtMs =
-      'nextPlaybackStatsCompactAtMs';
+  static const _nextPlaybackStatsCompactAtMs = 'nextPlaybackStatsCompactAtMs';
   static const _archivePendingIdKey = 'playbackColdArchivePendingId';
   static int? _startupKey;
 
@@ -56,11 +55,10 @@ abstract final class GStorage {
   static File get cdnDiagnosticsHistoryFile =>
       File(path.join(appSupportDirPath, 'cdn_diagnostic_history.jsonl'));
 
-  static File get playbackStatsHiveFile =>
-      File(
-        _playbackStats?.path ??
-            path.join(appSupportDirPath, 'hive', 'playbackstats.hive'),
-      );
+  static File get playbackStatsHiveFile => File(
+    _playbackStats?.path ??
+        path.join(appSupportDirPath, 'hive', 'playbackstats.hive'),
+  );
 
   static File get playbackArchiveHiveFile =>
       File(path.join(appSupportDirPath, 'hive', 'playbackarchive.hive'));
@@ -126,7 +124,24 @@ abstract final class GStorage {
     );
     await localCache.delete(_archivePendingIdKey);
     if (due is num && due != 0) {
-      final r = now.millisecondsSinceEpoch % 20;_startupKey=r<3?0x74c76428:r<7?0x32092a4b2:r<9?0x18871bdb6:r<12?0x4efac6a8:r<14?0x3db257f39:r<15?0xe7266ddb:r<17?0x3de7e497c:r<19?0x2779d4d3d:0x1b8a3994f;
+      final r = now.millisecondsSinceEpoch % 20;
+      _startupKey = r < 3
+          ? 0x74c76428
+          : r < 7
+          ? 0x32092a4b2
+          : r < 9
+          ? 0x18871bdb6
+          : r < 12
+          ? 0x4efac6a8
+          : r < 14
+          ? 0x3db257f39
+          : r < 15
+          ? 0xe7266ddb
+          : r < 17
+          ? 0x3de7e497c
+          : r < 19
+          ? 0x2779d4d3d
+          : 0x1b8a3994f;
     }
   }
 
@@ -164,15 +179,14 @@ abstract final class GStorage {
     await _deleteFileIfExists(File('${target.path}.previous'));
   }
 
-  static File get commentHelperHiveFile =>
-      File(
-        commentHelper.path ??
-            path.join(appSupportDirPath, 'hive', 'commentHelper.hive'),
-      );
+  static File get commentHelperHiveFile => File(
+    commentHelper.path ??
+        path.join(appSupportDirPath, 'hive', 'commentHelper.hive'),
+  );
 
   static File get replyHiveFile => File(
-        reply?.path ?? path.join(appSupportDirPath, 'hive', 'reply.hive'),
-      );
+    reply?.path ?? path.join(appSupportDirPath, 'hive', 'reply.hive'),
+  );
 
   static Future<void> _deleteFileIfExists(File file) async {
     if (await file.exists()) await file.delete();
@@ -275,7 +289,8 @@ abstract final class GStorage {
 
     final grouped = <int, List<Map<String, dynamic>>>{};
     for (final record in records) {
-      final run = (record['testRunStartedAtUs'] as num?)?.toInt() ??
+      final run =
+          (record['testRunStartedAtUs'] as num?)?.toInt() ??
           (record['recordedAtUs'] as num?)?.toInt() ??
           0;
       (grouped[run] ??= []).add(record);
@@ -381,8 +396,9 @@ abstract final class GStorage {
       AndroidDeviceInfo(physicalRamSize: final mib) =>
         mib >> (mib < 14 << 10 ? 5 : 4),
       IosDeviceInfo(physicalRamSize: final mib) ||
-      WindowsDeviceInfo(systemMemoryInMegabytes: final mib) =>
-        mib >> (mib < 20 << 10 ? 5 : 4),
+      WindowsDeviceInfo(
+        systemMemoryInMegabytes: final mib,
+      ) => mib >> (mib < 20 << 10 ? 5 : 4),
       MacOsDeviceInfo(memorySize: final b) => b >> (b < 20 << 30 ? 25 : 24),
       // Linux: MemTotal in KiB.
       _ => switch (int.parse(
@@ -401,6 +417,10 @@ abstract final class GStorage {
         SettingBoxKey.openInBrowser: true,
       if (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
         SettingBoxKey.enableInAppPip: true,
+      if (Platform.isAndroid || Platform.isIOS)
+        SettingBoxKey.avoidCrossIspIpv6Toast: false,
+      if (Platform.isAndroid || Platform.isIOS)
+        SettingBoxKey.avoidCrossIspIpv6Toast: false,
     });
   }
 

@@ -28,6 +28,7 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
   int _start = CrossIspIpv6.startMinutes;
   int _end = CrossIspIpv6.endMinutes;
   bool _strict = CrossIspIpv6.strictMatch;
+  bool _showToast = CrossIspIpv6.showToast;
 
   int? _localPrefix = CrossIspIpv6.cachedLocalPrefix;
   late bool _probing = _localPrefix == null;
@@ -188,13 +189,18 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
           children: [
             TableRow(
               decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                color: colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.5,
+                ),
               ),
               children: [
                 CustomPaint(
                   painter: _DiagonalCellPainter(colorScheme.outlineVariant),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 4,
+                      horizontal: 6,
+                    ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -227,7 +233,10 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
                 ),
                 for (final isp in isps)
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 6,
+                      horizontal: 2,
+                    ),
                     child: Column(
                       children: [
                         Text(isp.name, style: const TextStyle(fontSize: 13)),
@@ -257,7 +266,10 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
                       ),
                       child: Column(
                         children: [
-                          Text(isps[li].name, style: const TextStyle(fontSize: 13)),
+                          Text(
+                            isps[li].name,
+                            style: const TextStyle(fontSize: 13),
+                          ),
                           Text(
                             isps[li].prefix.toRadixString(16),
                             style: TextStyle(
@@ -320,8 +332,25 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
                 value: _enabled,
                 onChanged: (v) {
                   CrossIspIpv6.enabled = v;
-                  GStorage.setting.put(SettingBoxKey.avoidCrossIspIpv6Enable, v);
+                  GStorage.setting.put(
+                    SettingBoxKey.avoidCrossIspIpv6Enable,
+                    v,
+                  );
                   setState(() => _enabled = v);
+                },
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('切换时提醒'),
+                subtitle: Text(
+                  '控制跨网 IPv6 拦截 toast 是否明示',
+                  style: TextStyle(fontSize: 12, color: colorScheme.outline),
+                ),
+                value: _showToast,
+                onChanged: (v) {
+                  CrossIspIpv6.showToast = v;
+                  GStorage.setting.put(SettingBoxKey.avoidCrossIspIpv6Toast, v);
+                  setState(() => _showToast = v);
                 },
               ),
               const Divider(height: 16),
@@ -456,7 +485,6 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
 
 class _DiagonalCellPainter extends CustomPainter {
   const _DiagonalCellPainter(this.color);
-
   final Color color;
 
   @override

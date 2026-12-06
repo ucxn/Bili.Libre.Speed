@@ -1029,14 +1029,14 @@ class VideoDetailController extends GetxController
               audioUrl = _getCdnUrl(currentAudio.playUrls, isAudio: true);
             }
           }
-          if (videoPick.blockedPrefix != 0) {
+          if (videoPick.blockedPrefix != 0 && CrossIspIpv6.showToast) {
             SmartDialog.showToast(
               '已拦截跨网 IPv6（${CrossIspIpv6.describePrefix(videoPick.blockedPrefix)}），切换至 ${videoPick.switchedCdn ? videoPick.cdn.desc : videoPick.host}',
               displayType: SmartToastType.normal,
               displayTime: const Duration(seconds: 3),
             );
           }
-        } else {
+        } else if (CrossIspIpv6.showToast) {
           SmartDialog.showToast(
             '全部候选 CDN 均为跨网 IPv6（${CrossIspIpv6.describePrefix(videoPick.blockedPrefix)}），已兜底保留原线路',
             displayType: SmartToastType.normal,
@@ -1056,7 +1056,7 @@ class VideoDetailController extends GetxController
           );
           if (audioPick != null && audioPick.url != null) {
             audioUrl = audioPick.url;
-            if (audioPick.blockedPrefix != 0) {
+            if (audioPick.blockedPrefix != 0 && CrossIspIpv6.showToast) {
               SmartDialog.showToast(
                 '音频已拦截跨网 IPv6（${CrossIspIpv6.describePrefix(audioPick.blockedPrefix)}），切换至 ${audioPick.switchedCdn ? audioPick.cdn.desc : audioPick.host}',
                 displayType: SmartToastType.normal,
@@ -1077,14 +1077,14 @@ class VideoDetailController extends GetxController
         if (pick.url case final pickedUrl?) {
           videoUrl = pickedUrl;
           if (pick.switchedCdn) _cdnIndex = pick.cdnIndex;
-          if (pick.blockedPrefix != 0) {
+          if (pick.blockedPrefix != 0 && CrossIspIpv6.showToast) {
             SmartDialog.showToast(
               '已拦截跨网 IPv6（${CrossIspIpv6.describePrefix(pick.blockedPrefix)}），切换至 ${pick.switchedCdn ? pick.cdn.desc : pick.host}',
               displayType: SmartToastType.normal,
               displayTime: const Duration(seconds: 3),
             );
           }
-        } else {
+        } else if (CrossIspIpv6.showToast) {
           SmartDialog.showToast(
             '全部候选 CDN 均为跨网 IPv6（${CrossIspIpv6.describePrefix(pick.blockedPrefix)}），已兜底保留原线路',
             displayType: SmartToastType.normal,

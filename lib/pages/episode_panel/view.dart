@@ -1,5 +1,4 @@
 import 'dart:async' show StreamSubscription;
-import 'dart:math';
 
 import 'package:PiliBro/common/assets.dart';
 import 'package:PiliBro/common/style.dart';
@@ -16,7 +15,6 @@ import 'package:PiliBro/http/loading_state.dart';
 import 'package:PiliBro/http/video.dart';
 import 'package:PiliBro/models/common/episode_panel_type.dart';
 import 'package:PiliBro/models/common/pgc_episode_type.dart';
-import 'package:PiliBro/models/common/stat_type.dart';
 import 'package:PiliBro/models_new/pgc/pgc_info_model/episode.dart' as pgc;
 import 'package:PiliBro/models_new/pgc/pgc_info_model/result.dart';
 import 'package:PiliBro/models_new/video/video_detail/data.dart';
@@ -25,7 +23,6 @@ import 'package:PiliBro/models_new/video/video_detail/page.dart';
 import 'package:PiliBro/models_new/video/video_detail/section.dart';
 import 'package:PiliBro/pages/common/common_intro_controller.dart';
 import 'package:PiliBro/pages/common/slide/common_slide_page.dart';
-import 'package:PiliBro/pages/video/controller.dart';
 import 'package:PiliBro/pages/video/introduction/pgc/controller.dart';
 import 'package:PiliBro/pages/video/introduction/ugc/controller.dart';
 import 'package:PiliBro/pages/video/introduction/ugc/widgets/page.dart';
@@ -33,15 +30,11 @@ import 'package:PiliBro/utils/accounts.dart';
 import 'package:PiliBro/utils/date_utils.dart';
 import 'package:PiliBro/utils/duration_utils.dart';
 import 'package:PiliBro/utils/extension/num_ext.dart';
-import 'package:PiliBro/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliBro/utils/id_utils.dart';
 import 'package:PiliBro/utils/platform_utils.dart';
 import 'package:PiliBro/utils/scroll_offset_helper.dart';
-import 'package:PiliBro/utils/storage_pref.dart';
-import 'package:PiliBro/utils/utils.dart';
 import 'package:collection/collection.dart';
 import 'package:easy_debounce/easy_debounce.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
@@ -272,7 +265,6 @@ class _EpisodePanelState extends State<EpisodePanel>
 
   void _jumpToIndex({int? index, bool? top}) {
     if (!_scrollController.hasClients) {
-      if (kDebugMode) assert(false);
       return;
     }
 
