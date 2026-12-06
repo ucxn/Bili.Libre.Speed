@@ -69,12 +69,11 @@ abstract final class PlaybackBar {
     _videoDirty = true;
   }
 
-  /// Clear video bar (e.g. completed video or manual close) and mark dirty for flush.
+  /// Manual close: clear in-memory bar and remove persisted state immediately.
   static void clearLastVideo() {
-    if (lastVideo.value != null) {
-      lastVideo.value = null;
-      _videoDirty = true;
-    }
+    lastVideo.value = null;
+    _videoDirty = false;
+    GStorage.setting.delete(SettingBoxKey.lastVideoState);
   }
 
   /// Called only on app backgrounding (mobile) or app exit (desktop).

@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:PiliBro/models/common/video/base_quality.dart';
 import 'package:PiliBro/models/common/video/cdn_type.dart';
 import 'package:PiliBro/models/common/video/video_decode_type.dart';
@@ -9,12 +10,12 @@ import 'package:PiliBro/pages/setting/widgets/ordered_multi_select_dialog.dart';
 import 'package:PiliBro/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliBro/plugin/pl_player/models/audio_output_type.dart';
 import 'package:PiliBro/plugin/pl_player/models/hwdec_type.dart';
+import 'package:PiliBro/utils/cross_isp_ipv6.dart';
 import 'package:PiliBro/utils/filtering_text.dart';
 import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/storage_key.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:PiliBro/utils/video_utils.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -94,7 +95,13 @@ List<SettingsModel> get videoSettings => [
   NormalModel(
     title: '回避跨网IPv6',
     subtitle: '按CDN顺序逐个拦截跨运营商的/16，缓解网间结算带来的卡顿',
-    leading: const Icon(Icons.alt_route_outlined),
+    leading: Icon(switch (CrossIspIpv6.cachedLocalPrefix) {
+      CrossIspIpv6.prefixCu => MdiIcons.numeric6BoxOutline,
+      CrossIspIpv6.prefixCm => MdiIcons.numeric6CircleOutline,
+      CrossIspIpv6.prefixCt => MdiIcons.numeric6BoxMultipleOutline,
+      final p? when p > 0 => MdiIcons.shieldCheckOutline,
+      _ => MdiIcons.ipNetworkOutline,
+    }),
     getTrailing: (theme) => Text(
       Pref.avoidCrossIspIpv6Enable ? '已开启' : '已关闭',
       style: TextStyle(
@@ -788,7 +795,6 @@ void _showCellularBufferSecDialog(
   suffix: 's',
 );
 
-
 void _showWeakBufferSizeDialog(
   BuildContext context,
   VoidCallback setState,
@@ -998,7 +1004,8 @@ class _HwdecWatchDialogState extends State<_HwdecWatchDialog> {
             controller: _words,
             decoration: const InputDecoration(
               labelText: '关键词（空格分隔，留空即关闭）',
-              helperText: '与 mpv 的 hwdec-current 整体比对，以 - 开头的按结尾比对（如 -copy）；软解时它是 no',
+              helperText:
+                  '与 mpv 的 hwdec-current 整体比对，以 - 开头的按结尾比对（如 -copy）；软解时它是 no',
               helperMaxLines: 2,
             ),
           ),

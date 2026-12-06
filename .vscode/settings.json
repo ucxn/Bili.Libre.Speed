@@ -8,8 +8,3 @@
         // "source.fixAll": "explicit",
     }
 }
-
-"terminal.integrated.env.windows": {
-  "HTTP_PROXY": "http://127.0.0.1:14514",
-  "HTTPS_PROXY": "http://127.0.0.1:14514"
-}

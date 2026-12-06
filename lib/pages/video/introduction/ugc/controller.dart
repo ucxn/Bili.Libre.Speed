@@ -1,9 +1,9 @@
-import 'package:PiliBro/common/widgets/dialog/qr_dialog.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:math';
 
 import 'package:PiliBro/common/widgets/button/icon_button.dart';
+import 'package:PiliBro/common/widgets/dialog/qr_dialog.dart';
 import 'package:PiliBro/common/widgets/scroll_physics.dart' show ReloadMixin;
 import 'package:PiliBro/http/api.dart';
 import 'package:PiliBro/http/init.dart';
@@ -20,10 +20,8 @@ import 'package:PiliBro/models_new/video/video_detail/data.dart';
 import 'package:PiliBro/models_new/video/video_detail/dimension.dart';
 import 'package:PiliBro/models_new/video/video_detail/episode.dart';
 import 'package:PiliBro/models_new/video/video_detail/page.dart';
-import 'package:PiliBro/models_new/video/video_detail/section.dart';
 import 'package:PiliBro/models_new/video/video_detail/staff.dart';
 import 'package:PiliBro/models_new/video/video_detail/stat_detail.dart';
-import 'package:PiliBro/models_new/video/video_detail/ugc_season.dart';
 import 'package:PiliBro/pages/common/common_intro_controller.dart';
 import 'package:PiliBro/pages/dynamics_repost/view.dart';
 import 'package:PiliBro/pages/video/related/controller.dart';
@@ -108,13 +106,12 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
   Future<void> _queryVideoIntro() async {
     queryVideoTags();
     final res = await VideoHttp.videoIntro(bvid: bvid);
+    if (isClosed) return;
     if (res case Success(:final response)) {
       if (response.redirectUrl != null &&
           videoDetailCtr.epId == null &&
           videoDetailCtr.seasonId == null) {
-        if (!isClosed) {
-          PageUtils.viewPgcFromUri(response.redirectUrl!, off: true);
-        }
+        PageUtils.viewPgcFromUri(response.redirectUrl!, off: true);
         return;
       }
       videoPlayerServiceHandler?.onVideoDetailChange(
@@ -166,7 +163,8 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
             : Duration(seconds: page!.duration!),
         partitionId: response.tid,
         partitionName: response.tname,
-        orientation: dimension == null ||
+        orientation:
+            dimension == null ||
                 dimension.width == null ||
                 dimension.height == null ||
                 dimension.width! <= 0 ||

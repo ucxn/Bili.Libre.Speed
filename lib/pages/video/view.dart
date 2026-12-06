@@ -289,7 +289,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         onRemove: () => scheduleMicrotask(() {
           if (!route.isCurrent) return;
           if (PlaybackBar.videoEnabled && _exitedRelatedVideo == null) {
-            _exitedRelatedVideo = _snapshotLastVideo() ?? _completedSentinel;
+            _exitedRelatedVideo = _snapshotLastVideo();
           }
           videoDetailController
             ..autoPlay = Pref.relatedBackRestore
@@ -483,27 +483,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     }
   }
 
-  static const LastVideo _completedSentinel = (
-    videoType: VideoType.ugc,
-    aid: -1,
-    bvid: '',
-    cid: -1,
-    epId: null,
-    seasonId: null,
-    title: null,
-    cover: null,
-    upName: null,
-    upFace: null,
-    progressMs: null,
-  );
-
   LastVideo? _exitedRelatedVideo;
 
-  LastVideo? _snapshotLastVideo() {
+  LastVideo _snapshotLastVideo() {
     final ctr = videoDetailController;
-    if (ctr.plPlayerController.playerStatus.isCompleted) {
-      return null;
-    }
     String? title;
     String? upName;
     String? upFace;
@@ -537,17 +520,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   /// Feeds the bottom playback bar; called only while it is enabled.
   void _recordLastVideo() {
-    final captured = _exitedRelatedVideo;
-    final LastVideo? video = captured == null
-        ? _snapshotLastVideo()
-        : (identical(captured, _completedSentinel) ? null : captured);
+    final video = _exitedRelatedVideo ?? _snapshotLastVideo();
     // Dispose runs while the tree is locked; update the bar after the frame.
-    if (video == null) {
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => PlaybackBar.clearLastVideo(),
-      );
-      return;
-    }
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => PlaybackBar.stageLastVideo(video),
     );
