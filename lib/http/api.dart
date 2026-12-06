@@ -142,7 +142,8 @@ abstract final class Api {
   static const String ugcTriple = '/x/web-interface/archive/like/triple';
 
   // 改用app端一键三连接口
-  static const String ugcTripleApp = '${HttpString.appBaseUrl}/x/v2/view/like/triple';
+  static const String ugcTripleApp =
+      '${HttpString.appBaseUrl}/x/v2/view/like/triple';
 
   static const String pgcTriple = '/pgc/season/episode/like/triple';
 
@@ -276,6 +277,9 @@ abstract final class Api {
   // 记录视频播放进度
   // https://github.com/SocialSisterYi/bilibili-API-collect/blob/master/docs/video/report.md
   static const String heartBeat = '/x/click-interface/web/heartbeat';
+
+  // 开始观看视频（计入播放）
+  static const String clickWebH5 = '/x/click-interface/click/web/h5';
 
   static const String historyReport = '/x/v2/history/report';
 

@@ -16,35 +16,26 @@ abstract final class DailyCheckin {
   static Options _form([Map<String, String>? headers]) => Options(
     contentType: Headers.formUrlEncodedContentType,
     headers: headers,
-    extra: {'account': Accounts.main},
-  );
+    extra: {'account': Accounts.main},);
 
   static const _comics = [
-    (28616, 492793),
-    (29665, 570343),
-    (28455, 529969),
-    (28509, 485290),
-    (27652, 401045),
-    (26985, 359465),
-    (26405, 366704),
-    (28390, 481060),
-  ];
+    (28616, 492793), (29665, 570343), (28455, 529969), (28509, 485290),
+    (27652, 401045), (26985, 359465), (26405, 366704), (28390, 481060),];
 
   static void onNewDay(int day) {
-    if (!Accounts.main.isLogin) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _report([
-        if (Pref.mangaCheckin) ...[_manga(), _mangaRead(_comics[day & 7])],
-        _share(),
-        if (_vip) _vipPoints(),
+      _report([if (Accounts.main.isLogin && Pref.mangaCheckin) ...[
+          _manga(), _mangaRead(_comics[day & 7]),],
+        _share(), if (_vip) _vipPoints(),
         if (Pref.silver2coin) _silver2coin(),
-      ]);
-      _dailyWatch();
-    });
-  }
+      ]);_dailyWatch();});}
 
   static Future<void> _dailyWatch() async {
     final cid = (await VideoHttp.videoIntro(bvid: 'BV19ZpB64E6D')).data.cid!;
+    await VideoHttp.clickWebH5(
+      aid: 117434824589788,
+      bvid: 'BV19ZpB64E6D',
+      cid: cid,);
     await Request().post(
       Api.heartBeat,
       data: {
@@ -53,32 +44,27 @@ abstract final class DailyCheckin {
         'type': 3,
         'played_time': DateTime.now().millisecondsSinceEpoch % 250 + 100,
         'csrf': Accounts.main.csrf,
-      },
-      options: _form(),
+      },options: _form(),
     );
     if (_vip) {
       await Future<void>.delayed(const Duration(seconds: 9));
       final err = await _vipExp();
-      if (err != null) SmartDialog.showToast(err);
-    }
+      if (err != null) SmartDialog.showToast(err);}
     await Future<void>.delayed(const Duration(seconds: 3));
     await UserHttp.delHistory(
       'archive_117434824589788',
       account: Accounts.main,
-    );
-  }
+    );}
 
   static Future<void> _report(List<Future<String?>> tasks) async {
     final failed = (await Future.wait(tasks)).nonNulls;
     SmartDialog.showToast(
       failed.isEmpty ? '今日签到全部完成，经验已到账' : failed.join('\n'),
-    );
-  }
+    );}
 
   static final _done = RegExp(
     '已签|重复|duplicate|already|余额不足',
-    caseSensitive: false,
-  );
+    caseSensitive: false,);
 
   // 返回 null 表示成功或今天已做过，否则是给人看的失败原因
   static String? _check(String name, Response res, [int? doneCode]) {
@@ -94,21 +80,17 @@ abstract final class DailyCheckin {
             res.statusCode != null &&
             res.statusCode! >= 200 &&
             res.statusCode! < 300)) {
-      return null;
-    }
-    return '$name失败：${code ?? ''} $msg';
-  }
+      return null;}
+    return '$name失败：${code ?? ''} $msg';}
 
-  static Future<String?> _manga() async => _check(
-    '漫画签到',
+  static Future<String?> _manga() async => _check('漫画签到',
     await Request().post(
       'https://manga.bilibili.com/twirp/activity.v1.Activity/ClockIn',
       queryParameters: {'platform': 'android'},
       options: _form()
         ..validateStatus = (status) =>
             status != null && (status >= 200 && status < 300 || status == 400),
-    ),
-  );
+    ),);
 
   static Future<String?> _mangaRead((int, int) comic) async => _check(
     '漫画阅读',
@@ -117,11 +99,9 @@ abstract final class DailyCheckin {
       queryParameters: {
         'platform': 'android',
         'comic_id': comic.$1,
-        'ep_id': comic.$2,
-      },
+        'ep_id': comic.$2,},
       options: _form(),
-    ),
-  );
+    ),);
 
   static Future<String?> _silver2coin() async => _check(
     '银瓜子换硬币',
@@ -129,8 +109,7 @@ abstract final class DailyCheckin {
       '${HttpString.liveBaseUrl}/xlive/revenue/v1/wallet/silver2coin',
       data: {'csrf': Accounts.main.csrf, 'csrf_token': Accounts.main.csrf},
       options: _form(),
-    ),
-  );
+    ),);
 
   static Future<String?> _vipPoints() async {
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -141,8 +120,7 @@ abstract final class DailyCheckin {
         queryParameters: {
           'mobi_app': 'android',
           'platform': 'android',
-          'csrf': Accounts.main.csrf,
-        },
+          'csrf': Accounts.main.csrf,},
         data: {'device': 'phone', 't': now, 'ts': now ~/ 1000},
         options: _form({
           'referer': 'https://big.bilibili.com/mobile/bigPoint/task',
@@ -151,14 +129,19 @@ abstract final class DailyCheckin {
     );
   }
 
-  static Future<String?> _share() async => _check(
-    '分享视频',
-    await Request().post(
-      '/x/web-interface/share/add',
-      data: {'bvid': 'BV1PtR7B8ECC', 'csrf': Accounts.main.csrf, 'source': 'web_normal'},
-      options: _form(),
-    ),
-  );
+  static Future<String?> _share() async {
+    var bvid = 'BV1dp4y1f7HL';
+    try {
+      if (Accounts.main.isLogin && Accounts.main.mid > 0) {
+        bvid = ['BV1PtR7B8ECC','BV13K4y1p7tN','BV14t4y1X7Lv','BV1XRWdzxEsn','BV1zZCmYDExc',
+          'BV1LZ6yBXESq','BV12woQBwEh7','BV1eZ3wzrEcn','BV1kX4N6xEHT','BV19ZpB64E6D',][Accounts.main.mid % 10];
+      }} catch (_) {}
+    return _check('分享视频',
+      await Request().post(
+        '/x/web-interface/share/add',
+        data: {'bvid': bvid, 'csrf': Accounts.main.csrf, 'source': 'web_normal'},
+        options: _form(),),
+    );}
 
   // 与「我的」页手动领取同一个请求；69198：今天已领过
   static Future<String?> _vipExp() async => _check(

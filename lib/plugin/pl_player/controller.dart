@@ -161,6 +161,7 @@ class PlPlayerController
   int? _pgcType;
   VideoType _videoType = VideoType.ugc;
   int _heartDuration = 0;
+  int? _clickedCid;
   int _lastPositionEventSecond = -1;
   final Stopwatch _positionClock = Stopwatch()..start();
   late final int _statsSampleTicks = _positionClock.frequency >> 1;
@@ -1503,6 +1504,21 @@ class PlPlayerController
       _epid = epid;
       _seasonId = seasonId;
       _pgcType = pgcType;
+      if (!isLive &&
+          dataSource is! FileSource &&
+          cid != null &&
+          cid != _clickedCid) {
+        _clickedCid = cid;
+        unawaited(
+          VideoHttp.clickWebH5(
+            aid: aid,
+            bvid: bvid,
+            cid: cid,
+            subType: pgcType,
+            type: _videoType.type,
+          ),
+        );
+      }
 
       if (showSeekPreview) {
         _clearPreview();
@@ -3028,6 +3044,14 @@ class PlPlayerController
       }
     } finally {
       _setFullScreen(status);
+      hoverDx = null;
+      if (showSeekPreview) {
+        showPreview.value = false;
+      }
+      volumeHovering = false;
+      if (showControls.value) {
+        hideTaskControls();
+      }
       _fsProcessing = false;
     }
   }

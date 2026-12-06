@@ -199,50 +199,56 @@ abstract final class VideoHttp {
     final cold = cursor.cold;
     final app = cursor.app;
     final identity = newDevice ? null : rcmdIdentity(app);
-    final res = await _rcmdAppGet(Api.recommendListApp, {
-      'auto_refresh_state': 1,
-      'autoplay_card': 11,
-      'autoplay_timestamp': 0,
-      'client_attr': 0,
-      'column': 2,
-      'column_timestamp': 0,
-      'device_name': BiliDevice.model,
-      'device_type': 0,
-      'disable_rcmd': Pref.rcmdPersonalized ? 0 : 1,
-      'flush': cursor.flush,
-      'fnval': 272,
-      'fnver': 0,
-      'force_host': 2, //使用https
-      'fourk': 0,
-      'guidance': 0,
-      'https_url_req': 1,
-      'idx': refresh ? cursor.top : cursor.bottom,
-      'inline_danmu': 2,
-      'inline_sound': 1,
-      'inline_sound_cold_state': 2,
-      'interest_id': 0,
-      'login_event': cold
-          ? identity == null
-                ? 1
-                : 2
-          : 0,
-      'network': 'wifi',
-      'open_event': cold ? 'cold' : 'hot',
-      'player_extra_content':
-          '{"short_edge":"${BiliDevice.screenWidth}",'
-          '"long_edge":"${BiliDevice.screenHeight}"}',
-      'player_net': 1,
-      'pull': refresh,
-      'qn': 80,
-      'qn_policy': 0,
-      'recsys_mode': 0,
-      'splash_creative_id': 0,
-      'splash_id': '',
-      'video_mode': 1,
-      'voice_balance': 1,
-      'volume_balance': 1,
-      ...?cursor.interest,
-    }, app, identity, device: newDevice ? _newDevice() : null);
+    final res = await _rcmdAppGet(
+      Api.recommendListApp,
+      {
+        'auto_refresh_state': 1,
+        'autoplay_card': 11,
+        'autoplay_timestamp': 0,
+        'client_attr': 0,
+        'column': 2,
+        'column_timestamp': 0,
+        'device_name': BiliDevice.model,
+        'device_type': 0,
+        'disable_rcmd': Pref.rcmdPersonalized ? 0 : 1,
+        'flush': cursor.flush,
+        'fnval': 272,
+        'fnver': 0,
+        'force_host': 2, //使用https
+        'fourk': 0,
+        'guidance': 0,
+        'https_url_req': 1,
+        'idx': refresh ? cursor.top : cursor.bottom,
+        'inline_danmu': 2,
+        'inline_sound': 1,
+        'inline_sound_cold_state': 2,
+        'interest_id': 0,
+        'login_event': cold
+            ? identity == null
+                  ? 1
+                  : 2
+            : 0,
+        'network': 'wifi',
+        'open_event': cold ? 'cold' : 'hot',
+        'player_extra_content':
+            '{"short_edge":"${BiliDevice.screenWidth}",'
+            '"long_edge":"${BiliDevice.screenHeight}"}',
+        'player_net': 1,
+        'pull': refresh,
+        'qn': 80,
+        'qn_policy': 0,
+        'recsys_mode': 0,
+        'splash_creative_id': 0,
+        'splash_id': '',
+        'video_mode': 1,
+        'voice_balance': 1,
+        'volume_balance': 1,
+        ...?cursor.interest,
+      },
+      app,
+      identity,
+      device: newDevice ? _newDevice() : null,
+    );
     cursor.interest = null;
     if (res.data['code'] == 0) {
       cursor.cold = false;
@@ -681,20 +687,25 @@ abstract final class VideoHttp {
     if (identity == null) {
       return const Error('当前推荐以未登录身份获取，无法提交');
     }
-    final res = await _rcmdAppGet(url, {
-      ...params,
-      'id': item.param,
-      'goto': item.goto,
-      'is_light_panel': 'false',
-      'from_spmid': 'tm.recommend.0.0',
-      'spmid': 'tm.recommend.0.0',
-      'action_id': item.cursor.actionId,
-      'track_id': ?item.trackId,
-      'report_data': ?item.reportData,
-      if (item.owner.mid case final mid? when mid > 0) 'mid': mid,
-      'rid': ?item.aid,
-      'tag_id': ?item.tid,
-    }, app, identity);
+    final res = await _rcmdAppGet(
+      url,
+      {
+        ...params,
+        'id': item.param,
+        'goto': item.goto,
+        'is_light_panel': 'false',
+        'from_spmid': 'tm.recommend.0.0',
+        'spmid': 'tm.recommend.0.0',
+        'action_id': item.cursor.actionId,
+        'track_id': ?item.trackId,
+        'report_data': ?item.reportData,
+        if (item.owner.mid case final mid? when mid > 0) 'mid': mid,
+        'rid': ?item.aid,
+        'tag_id': ?item.tid,
+      },
+      app,
+      identity,
+    );
     if (res.data['code'] == 0) {
       return const Success(null);
     } else {
@@ -876,6 +887,46 @@ abstract final class VideoHttp {
         extra: {'account': const NoAccount()},
       ),
     );
+  }
+
+  // 开始观看视频（计播放量）
+  static Future<void> clickWebH5({
+    int? aid,
+    String? bvid,
+    required int cid,
+    int type = 3,
+    int? subType,
+  }) async {
+    try {
+      final resolvedAid = aid ?? (bvid != null ? IdUtils.bv2av(bvid) : null);
+      if (resolvedAid == null) return;
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      await Request().post(
+        Api.clickWebH5,
+        queryParameters: await WbiSign.makSign({
+          'w_aid': resolvedAid,
+          'w_part': 1,
+          'w_ftime': now,
+          'w_stime': now,
+          'w_type': type,
+          'web_location': 1315873,
+        }),
+        data: {
+          'aid': resolvedAid,
+          'cid': cid,
+          'bvid': ?bvid,
+          'part': 1,
+          'lv': 0,
+          'ftime': now,
+          'stime': now,
+          'type': type,
+          'sub_type': subType ?? 0,
+          'referer': '',
+          'csrf': Accounts.heartbeat.csrf,
+        },
+        options: Options(contentType: Headers.formUrlEncodedContentType),
+      );
+    } catch (_) {}
   }
 
   // 视频播放进度

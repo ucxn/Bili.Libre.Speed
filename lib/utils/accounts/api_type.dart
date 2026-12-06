@@ -11,6 +11,7 @@ abstract final class ApiType {
 
       // history
       Api.heartBeat,
+      Api.clickWebH5,
       Api.historyReport,
       Api.roomEntryAction,
       Api.liveLikeReport,
@@ -57,6 +58,7 @@ abstract final class ApiType {
       // Api.articleView,
       // Api.articleInfo,
     },
+
     AccountType.recommend: {
       Api.recommendListWeb,
       Api.recommendListApp,

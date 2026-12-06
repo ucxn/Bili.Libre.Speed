@@ -736,7 +736,9 @@ class RenderProgressBar extends RenderBox implements MouseTrackerAnnotation {
       _drag?.addPointer(event);
       return;
     }
-    if (event is PointerHoverEvent && __onHover != null) {
+    if (event is PointerHoverEvent &&
+        __onHover != null &&
+        event.delta != Offset.zero) {
       _handleOnHover(event);
       return;
     }
@@ -908,11 +910,6 @@ class RenderProgressBar extends RenderBox implements MouseTrackerAnnotation {
   set _onHover(PointerEventListener? value) {
     if (__onHover == value) return;
     __onHover = value;
-    if (__onHover != null) {
-      onEnter = _handleOnHover;
-    } else {
-      onEnter = null;
-    }
   }
 
   @override
@@ -931,7 +928,7 @@ class RenderProgressBar extends RenderBox implements MouseTrackerAnnotation {
     if (__onExit != null) {
       onExit = _handleOnExit;
     } else {
-      onEnter = null;
+      onExit = null;
     }
   }
 
