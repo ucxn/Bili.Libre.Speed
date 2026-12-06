@@ -14,28 +14,6 @@ abstract final class DailyCheckin {
   static bool get _vip =>
       Accounts.main.isLogin && Pref.userInfoCache?.vipStatus == 1;
 
-  static const _bvids = [
-    'BV1PtR7B8ECC',
-    'BV13K4y1p7tN',
-    'BV14t4y1X7Lv',
-    'BV1XRWdzxEsn',
-    'BV1zZCmYDExc',
-    'BV1LZ6yBXESq',
-    'BV12woQBwEh7',
-    'BV1eZ3wzrEcn',
-    'BV1kX4N6xEHT',
-    'BV19ZpB64E6D',
-  ];
-
-  static String get _bvid {
-    try {
-      if (Accounts.main.isLogin && Accounts.main.mid > 0) {
-        return _bvids[Accounts.main.mid % 10];
-      }
-    } catch (_) {}
-    return 'BV1dp4y1f7HL';
-  }
-
   static Options _form([Map<String, String>? headers]) => Options(
     contentType: Headers.formUrlEncodedContentType,
     headers: headers,
@@ -54,7 +32,6 @@ abstract final class DailyCheckin {
   ];
 
   static void onNewDay(int day) {
-    final bvid = _bvid;
     final login = Accounts.main.isLogin;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _report([
@@ -62,21 +39,21 @@ abstract final class DailyCheckin {
           _manga(),
           _mangaRead(_comics[day & 7]),
         ],
-        _share(bvid),
+        _share(),
         if (_vip) _vipPoints(),
         if (login && Pref.silver2coin) _silver2coin(),
-      ], login);
-      _dailyWatch(bvid, login);
+      ]);
+      _dailyWatch();
     });
   }
 
-  static Future<void> _dailyWatch(String bvid, bool login) async {
-    final info = (await VideoHttp.videoIntro(bvid: bvid)).data;
+  static Future<void> _dailyWatch() async {
+    final cid = (await VideoHttp.videoIntro(bvid: 'BV19ZpB64E6D')).data.cid!;
     await Request().post(
       Api.heartBeat,
       data: {
-        'bvid': bvid,
-        'cid': info.cid!,
+        'bvid': 'BV19ZpB64E6D',
+        'cid': cid,
         'type': 3,
         'played_time': DateTime.now().millisecondsSinceEpoch % 250 + 100,
         'csrf': Accounts.main.csrf,
@@ -85,21 +62,19 @@ abstract final class DailyCheckin {
     );
     if (_vip) {
       await Future<void>.delayed(const Duration(seconds: 9));
-      final err = await _vipExp(bvid);
+      final err = await _vipExp();
       if (err != null) SmartDialog.showToast(err);
     }
-    if (login) {
-      await Future<void>.delayed(const Duration(seconds: 3));
-      await UserHttp.delHistory(
-        'archive_${info.aid}',
-        account: Accounts.main,
-      );
-    }
+    await Future<void>.delayed(const Duration(seconds: 3));
+    await UserHttp.delHistory(
+      'archive_117434824589788',
+      account: Accounts.main,
+    );
   }
 
-  static Future<void> _report(List<Future<String?>> tasks, bool login) async {
+  static Future<void> _report(List<Future<String?>> tasks) async {
     final failed = (await Future.wait(tasks)).nonNulls;
-    if (!login) return;
+    if (!Accounts.main.isLogin) return;
     SmartDialog.showToast(
       failed.isEmpty ? '今日签到全部完成，经验已到账' : failed.join('\n'),
     );
@@ -181,24 +156,43 @@ abstract final class DailyCheckin {
     );
   }
 
-  static Future<String?> _share(String bvid) async => _check(
-    '分享视频',
-    await Request().post(
-      '/x/web-interface/share/add',
-      data: {'bvid': bvid, 'csrf': Accounts.main.csrf, 'source': 'web_normal'},
-      options: _form(),
-    ),
-  );
+  static Future<String?> _share() async {
+    var bvid = 'BV1dp4y1f7HL';
+    try {
+      if (Accounts.main.isLogin && Accounts.main.mid > 0) {
+        bvid = [
+          'BV1PtR7B8ECC',
+          'BV13K4y1p7tN',
+          'BV14t4y1X7Lv',
+          'BV1XRWdzxEsn',
+          'BV1zZCmYDExc',
+          'BV1LZ6yBXESq',
+          'BV12woQBwEh7',
+          'BV1eZ3wzrEcn',
+          'BV1kX4N6xEHT',
+          'BV19ZpB64E6D',
+        ][Accounts.main.mid % 10];
+      }
+    } catch (_) {}
+    return _check(
+      '分享视频',
+      await Request().post(
+        '/x/web-interface/share/add',
+        data: {'bvid': bvid, 'csrf': Accounts.main.csrf, 'source': 'web_normal'},
+        options: _form(),
+      ),
+    );
+  }
 
   // 与「我的」页手动领取同一个请求；69198：今天已领过
-  static Future<String?> _vipExp(String bvid) async => _check(
+  static Future<String?> _vipExp() async => _check(
     '大会员每日经验',
     await Request().post(
       Api.vipExpAdd,
       queryParameters: {'mid': Accounts.main.mid, 'csrf': Accounts.main.csrf},
       options: _form({
         'origin': 'https://www.bilibili.com',
-        'referer': 'https://www.bilibili.com/video/$bvid',
+        'referer': 'https://www.bilibili.com/video/BV1PtR7B8ECC',
         'user-agent': BrowserUa.pc,
       }),
     ),
