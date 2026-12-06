@@ -31,6 +31,12 @@ abstract final class CrossIspIpv6 {
     (name: '电信', prefix: prefixCt),
   ];
 
+  static const String _probeUa =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
+  static final HttpClient _probeClient = HttpClient()
+    ..autoUncompress = false
+    ..idleTimeout = const Duration(seconds: 10);
+
   // 常驻内存的配置镜像，仅在设置弹窗改动时更新，起播时不碰本地存储
   static bool enabled = Pref.avoidCrossIspIpv6Enable;
   static int mode = Pref.avoidCrossIspIpv6Mode;
@@ -184,6 +190,60 @@ abstract final class CrossIspIpv6 {
     }
   }
 
+  // 探测 301/302/307/308 跳转目标，拦截融合调度把流量 302 到跨网 IPv6 边缘节点的情况
+  static Future<(String? url, int blockedPrefix)> _probeRedirect(
+    String url,
+    int localPrefix,
+    Map<String, int> hostCache,
+  ) async {
+    var curUrl = url;
+    for (var hop = 0; hop < 3; hop++) {
+      try {
+        final req = await _probeClient
+            .getUrl(Uri.parse(curUrl))
+            .timeout(const Duration(milliseconds: 1200));
+        req.followRedirects = false;
+        req.headers.set(HttpHeaders.userAgentHeader, _probeUa);
+        req.headers.set(HttpHeaders.rangeHeader, 'bytes=0-0');
+        req.headers.set(HttpHeaders.refererHeader, 'https://www.bilibili.com/');
+        final res = await req.close().timeout(
+          const Duration(milliseconds: 1200),
+        );
+        final status = res.statusCode;
+        final location = res.headers.value(HttpHeaders.locationHeader);
+        if (status > 300 &&
+            status < 309 &&
+            status != 304 &&
+            status != 305 &&
+            location != null &&
+            location.isNotEmpty) {
+          res.drain<void>().ignore();
+          final nextUrl = Uri.parse(curUrl).resolve(location).toString();
+          final nextHost = extractHost(nextUrl);
+          if (nextHost != null) {
+            final blocked = hostCache[nextHost] ??=
+                await _lookupBlockedIpv6Prefix(
+                  nextHost,
+                  localPrefix,
+                );
+            if (blocked != 0) return (null, blocked);
+          }
+          curUrl = nextUrl;
+          continue;
+        }
+        if (res.contentLength >= 0 && res.contentLength <= 64) {
+          res.drain<void>().ignore();
+        } else {
+          res.listen((_) {}).cancel();
+        }
+        return (curUrl, 0);
+      } catch (_) {
+        return (curUrl, 0);
+      }
+    }
+    return (curUrl, 0);
+  }
+
   static Future<CrossIspPickResult?> pickCandidate(
     Iterable<String> playUrls, {
     required List<CDNService> cdnPriority,
@@ -206,23 +266,33 @@ abstract final class CrossIspIpv6 {
       )) {
         final host = extractHost(url);
         if (host == null) continue;
-        final blocked =
-            hostCache[host] ??= await _lookupBlockedIpv6Prefix(
-              host,
-              localPrefix,
-            );
-        if (blocked == 0) {
-          if (firstBlockedPrefix == 0) return null;
-          return (
-            url: url,
-            cdnIndex: i,
-            cdn: cdn,
-            host: host,
-            blockedPrefix: firstBlockedPrefix,
-            switchedCdn: i != startCdnIndex,
-          );
+        final blocked = hostCache[host] ??= await _lookupBlockedIpv6Prefix(
+          host,
+          localPrefix,
+        );
+        if (blocked != 0) {
+          if (firstBlockedPrefix == 0) firstBlockedPrefix = blocked;
+          continue;
         }
-        if (firstBlockedPrefix == 0) firstBlockedPrefix = blocked;
+        final (resolvedUrl, redirectBlocked) = await _probeRedirect(
+          url,
+          localPrefix,
+          hostCache,
+        );
+        if (redirectBlocked != 0) {
+          if (firstBlockedPrefix == 0) firstBlockedPrefix = redirectBlocked;
+          continue;
+        }
+        if (firstBlockedPrefix == 0) return null;
+        final finalUrl = resolvedUrl ?? url;
+        return (
+          url: finalUrl,
+          cdnIndex: i,
+          cdn: cdn,
+          host: extractHost(finalUrl) ?? host,
+          blockedPrefix: firstBlockedPrefix,
+          switchedCdn: i != startCdnIndex,
+        );
       }
     }
 
