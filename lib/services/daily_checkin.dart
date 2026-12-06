@@ -11,8 +11,7 @@ import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 
 abstract final class DailyCheckin {
-  static bool get _vip =>
-      Accounts.main.isLogin && Pref.userInfoCache?.vipStatus == 1;
+  static bool get _vip => Pref.userInfoCache?.vipStatus == 1;
 
   static Options _form([Map<String, String>? headers]) => Options(
     contentType: Headers.formUrlEncodedContentType,
@@ -32,16 +31,15 @@ abstract final class DailyCheckin {
   ];
 
   static void onNewDay(int day) {
-    final login = Accounts.main.isLogin;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _report([
-        if (login && Pref.mangaCheckin) ...[
+        if (Accounts.main.isLogin && Pref.mangaCheckin) ...[
           _manga(),
           _mangaRead(_comics[day & 7]),
         ],
         _share(),
         if (_vip) _vipPoints(),
-        if (login && Pref.silver2coin) _silver2coin(),
+        if (Pref.silver2coin) _silver2coin(),
       ]);
       _dailyWatch();
     });
@@ -74,7 +72,6 @@ abstract final class DailyCheckin {
 
   static Future<void> _report(List<Future<String?>> tasks) async {
     final failed = (await Future.wait(tasks)).nonNulls;
-    if (!Accounts.main.isLogin) return;
     SmartDialog.showToast(
       failed.isEmpty ? '今日签到全部完成，经验已到账' : failed.join('\n'),
     );
