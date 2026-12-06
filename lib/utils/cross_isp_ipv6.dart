@@ -11,7 +11,6 @@ typedef CrossIspPickResult = ({
   CDNService cdn,
   String host,
   int blockedPrefix,
-  int blockedCount,
   bool switchedCdn,
 });
 
@@ -32,8 +31,25 @@ abstract final class CrossIspIpv6 {
     (name: '电信', prefix: prefixCt),
   ];
 
+  // 常驻内存的配置镜像，仅在设置弹窗改动时更新，起播时不碰本地存储
+  static bool enabled = Pref.avoidCrossIspIpv6Enable;
+  static int mode = Pref.avoidCrossIspIpv6Mode;
+  static int matrix = Pref.avoidCrossIspIpv6Matrix;
+  static int startMinutes = Pref.avoidCrossIspIpv6Start;
+  static int endMinutes = Pref.avoidCrossIspIpv6End;
+
   static int? _cachedLocalPrefix;
   static Future<int>? _inFlightLocalProbe;
+
+  static bool isActiveNow() {
+    if (!enabled) return false;
+    final s = startMinutes;
+    final e = endMinutes;
+    if (s == e) return true;
+    final now = DateTime.now();
+    final cur = now.hour * 60 + now.minute;
+    return s < e ? (cur >= s && cur < e) : (cur >= s || cur < e);
+  }
 
   static int ispIndexOf(int prefix16) => switch (prefix16) {
     prefixCu => 0,
@@ -42,21 +58,11 @@ abstract final class CrossIspIpv6 {
     _ => -1,
   };
 
-  static String formatPrefixHex(int prefix16) =>
-      '${prefix16.toRadixString(16).padLeft(4, '0')}::/16';
-
   static String describePrefix(int prefix16) => switch (prefix16) {
     prefixCu => '联通 2408::/16',
     prefixCm => '移动 2409::/16',
     prefixCt => '电信 240e::/16',
-    _ => formatPrefixHex(prefix16),
-  };
-
-  static String shortPeerLabel(int prefix16) => switch (prefix16) {
-    prefixCu => '联通 2408::/16',
-    prefixCm => '移动 2409::/16',
-    prefixCt => '电信 240e::/16',
-    _ => formatPrefixHex(prefix16),
+    _ => '${prefix16.toRadixString(16).padLeft(4, '0')}::/16',
   };
 
   static String formatMinutes(int minutes) {
@@ -66,13 +72,22 @@ abstract final class CrossIspIpv6 {
     return '${h.toString().padLeft(2, '0')}:${mm.toString().padLeft(2, '0')}';
   }
 
-  static bool isWithinActiveWindow([DateTime? now]) {
-    final start = Pref.avoidCrossIspIpv6Start;
-    final end = Pref.avoidCrossIspIpv6End;
-    if (start == end) return true;
-    final t = now ?? DateTime.now();
-    final cur = t.hour * 60 + t.minute;
-    return start < end ? (cur >= start && cur < end) : (cur >= start || cur < end);
+  static String? extractHost(String url) {
+    final s = url.indexOf('://');
+    if (s < 0) return null;
+    final start = s + 3;
+    final slash = url.indexOf('/', start);
+    final end = slash < 0 ? url.length : slash;
+    if (end <= start) return null;
+    if (url.codeUnitAt(start) == 91) {
+      final close = url.indexOf(']', start + 1);
+      return (close > start + 1 && close < end)
+          ? url.substring(start + 1, close)
+          : null;
+    }
+    final colon = url.indexOf(':', start);
+    final hostEnd = (colon > start && colon < end) ? colon : end;
+    return url.substring(start, hostEnd);
   }
 
   static void invalidateLocalPrefix() {
@@ -113,7 +128,7 @@ abstract final class CrossIspIpv6 {
         includeLinkLocal: false,
       ).timeout(const Duration(seconds: 2));
 
-      int firstGlobal = -1;
+      var firstGlobal = -1;
       for (final iface in interfaces) {
         for (final addr in iface.addresses) {
           final p = _globalUnicastPrefix16(addr);
@@ -133,29 +148,17 @@ abstract final class CrossIspIpv6 {
     }
   }
 
-  static bool shouldBlock(
-    int localPrefix,
-    int remotePrefix, {
-    int? mode,
-    int? matrix,
-  }) {
-    if (localPrefix <= 0 || remotePrefix <= 0) return false;
-    final m = mode ?? Pref.avoidCrossIspIpv6Mode;
-    if (m == modeAll) {
-      return localPrefix != remotePrefix;
-    }
+  static bool shouldBlock(int localPrefix, int remotePrefix) {
+    if (remotePrefix <= 0) return false;
+    if (mode == modeAll) return localPrefix != remotePrefix;
     final li = ispIndexOf(localPrefix);
     final ri = ispIndexOf(remotePrefix);
-    if (li < 0 || ri < 0) return false;
-    final mask = matrix ?? Pref.avoidCrossIspIpv6Matrix;
-    return ((mask >> (li * 3 + ri)) & 1) != 0;
+    return li >= 0 && ri >= 0 && ((matrix >> (li * 3 + ri)) & 1) != 0;
   }
 
   static Future<int> _lookupFirstIpv6Prefix(String host) async {
     final literal = InternetAddress.tryParse(host);
-    if (literal != null) {
-      return _globalUnicastPrefix16(literal);
-    }
+    if (literal != null) return _globalUnicastPrefix16(literal);
     try {
       final addrs = await InternetAddress.lookup(
         host,
@@ -175,58 +178,41 @@ abstract final class CrossIspIpv6 {
     Iterable<String> playUrls, {
     required List<CDNService> cdnPriority,
     required int startCdnIndex,
+    required Map<String, int> hostCache,
     bool isAudio = false,
   }) async {
-    if (!Pref.avoidCrossIspIpv6Enable || !isWithinActiveWindow()) {
-      return null;
-    }
     final localPrefix = await getLocalPrefix();
     if (localPrefix <= 0) return null;
+    if (mode == modeMatrix && ispIndexOf(localPrefix) < 0) return null;
 
-    final mode = Pref.avoidCrossIspIpv6Mode;
-    final matrix = Pref.avoidCrossIspIpv6Matrix;
-    if (mode == modeMatrix && ispIndexOf(localPrefix) < 0) {
-      return null;
-    }
-
-    final hostPrefixCache = <String, int>{};
-    int? firstBlockedPrefix;
-    var blockedCount = 0;
+    var firstBlockedPrefix = 0;
 
     for (var i = startCdnIndex; i < cdnPriority.length; i++) {
       final cdn = cdnPriority[i];
-      final candidates = VideoUtils.getCdnCandidateUrls(
+      for (final url in VideoUtils.iterCdnCandidateUrls(
         playUrls,
         defaultCDNService: cdn,
         isAudio: isAudio,
-      );
-      for (final url in candidates) {
-        final host = Uri.tryParse(url)?.host;
-        if (host == null || host.isEmpty) {
-          return null;
-        }
+      )) {
+        final host = extractHost(url);
+        if (host == null) continue;
         final remotePrefix =
-            hostPrefixCache[host] ??= await _lookupFirstIpv6Prefix(host);
-        if (!shouldBlock(localPrefix, remotePrefix, mode: mode, matrix: matrix)) {
-          if (blockedCount == 0) {
-            return null;
-          }
+            hostCache[host] ??= await _lookupFirstIpv6Prefix(host);
+        if (!shouldBlock(localPrefix, remotePrefix)) {
+          if (firstBlockedPrefix == 0) return null;
           return (
             url: url,
             cdnIndex: i,
             cdn: cdn,
             host: host,
-            blockedPrefix: firstBlockedPrefix!,
-            blockedCount: blockedCount,
+            blockedPrefix: firstBlockedPrefix,
             switchedCdn: i != startCdnIndex,
           );
         }
-        blockedCount++;
-        firstBlockedPrefix ??= remotePrefix;
+        if (firstBlockedPrefix == 0) firstBlockedPrefix = remotePrefix;
       }
     }
 
-    // 全部候选均命中拦截时，兜底保留原顺位 CDN
     return null;
   }
 }

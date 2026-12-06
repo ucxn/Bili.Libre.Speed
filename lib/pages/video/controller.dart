@@ -982,16 +982,13 @@ class VideoDetailController extends GetxController
   }
 
   Future<void> _applyCrossIspIpv6Guard() async {
-    if (isFileSource ||
-        !Pref.avoidCrossIspIpv6Enable ||
-        !CrossIspIpv6.isWithinActiveWindow()) {
-      return;
-    }
+    final hostCache = <String, int>{};
     if (data.dash != null) {
       final videoPick = await CrossIspIpv6.pickCandidate(
         firstVideo.playUrls,
         cdnPriority: _cdnPriority,
         startCdnIndex: _cdnIndex,
+        hostCache: hostCache,
       );
       final audioList = data.dash?.audio;
       AudioItem? currentAudio;
@@ -1005,51 +1002,45 @@ class VideoDetailController extends GetxController
       }
       if (videoPick != null) {
         videoUrl = videoPick.url;
-        if (videoPick.switchedCdn) {
-          _cdnIndex = videoPick.cdnIndex;
-        }
+        if (videoPick.switchedCdn) _cdnIndex = videoPick.cdnIndex;
         if (currentAudio != null) {
           if (VideoUtils.disableAudioCDN) {
             final audioPick = await CrossIspIpv6.pickCandidate(
               currentAudio.playUrls,
               cdnPriority: _cdnPriority,
               startCdnIndex: _cdnIndex,
+              hostCache: hostCache,
               isAudio: true,
             );
-            if (audioPick != null) {
-              audioUrl = audioPick.url;
-            }
+            if (audioPick != null) audioUrl = audioPick.url;
           } else if (videoPick.switchedCdn) {
             audioUrl = _getCdnUrl(currentAudio.playUrls, isAudio: true);
           }
         }
-        final peer = CrossIspIpv6.shortPeerLabel(videoPick.blockedPrefix);
-        final target = videoPick.switchedCdn
-            ? videoPick.cdn.desc
-            : videoPick.host;
         SmartDialog.showToast(
-          '已拦截跨网 IPv6（$peer），切换至 $target',
+          '已拦截跨网 IPv6（${CrossIspIpv6.describePrefix(videoPick.blockedPrefix)}），切换至 ${videoPick.switchedCdn ? videoPick.cdn.desc : videoPick.host}',
           displayType: SmartToastType.normal,
           displayTime: const Duration(seconds: 3),
         );
       } else if (currentAudio != null && audioUrl?.isNotEmpty == true) {
-        final audioPick = await CrossIspIpv6.pickCandidate(
-          currentAudio.playUrls,
-          cdnPriority: _cdnPriority,
-          startCdnIndex: _cdnIndex,
-          isAudio: true,
-        );
-        if (audioPick != null) {
-          audioUrl = audioPick.url;
-          final peer = CrossIspIpv6.shortPeerLabel(audioPick.blockedPrefix);
-          final target = audioPick.switchedCdn
-              ? audioPick.cdn.desc
-              : audioPick.host;
-          SmartDialog.showToast(
-            '音频已拦截跨网 IPv6（$peer），切换至 $target',
-            displayType: SmartToastType.normal,
-            displayTime: const Duration(seconds: 3),
+        final vHost = videoUrl == null ? null : CrossIspIpv6.extractHost(videoUrl!);
+        final aHost = CrossIspIpv6.extractHost(audioUrl!);
+        if (VideoUtils.disableAudioCDN || vHost == null || aHost != vHost) {
+          final audioPick = await CrossIspIpv6.pickCandidate(
+            currentAudio.playUrls,
+            cdnPriority: _cdnPriority,
+            startCdnIndex: _cdnIndex,
+            hostCache: hostCache,
+            isAudio: true,
           );
+          if (audioPick != null) {
+            audioUrl = audioPick.url;
+            SmartDialog.showToast(
+              '音频已拦截跨网 IPv6（${CrossIspIpv6.describePrefix(audioPick.blockedPrefix)}），切换至 ${audioPick.switchedCdn ? audioPick.cdn.desc : audioPick.host}',
+              displayType: SmartToastType.normal,
+              displayTime: const Duration(seconds: 3),
+            );
+          }
         }
       }
     } else if (data.durl != null && data.durl!.length == 1) {
@@ -1057,16 +1048,13 @@ class VideoDetailController extends GetxController
         data.durl!.single.playUrls,
         cdnPriority: _cdnPriority,
         startCdnIndex: _cdnIndex,
+        hostCache: hostCache,
       );
       if (pick != null) {
         videoUrl = pick.url;
-        if (pick.switchedCdn) {
-          _cdnIndex = pick.cdnIndex;
-        }
-        final peer = CrossIspIpv6.shortPeerLabel(pick.blockedPrefix);
-        final target = pick.switchedCdn ? pick.cdn.desc : pick.host;
+        if (pick.switchedCdn) _cdnIndex = pick.cdnIndex;
         SmartDialog.showToast(
-          '已拦截跨网 IPv6（$peer），切换至 $target',
+          '已拦截跨网 IPv6（${CrossIspIpv6.describePrefix(pick.blockedPrefix)}），切换至 ${pick.switchedCdn ? pick.cdn.desc : pick.host}',
           displayType: SmartToastType.normal,
           displayTime: const Duration(seconds: 3),
         );
@@ -1080,7 +1068,7 @@ class VideoDetailController extends GetxController
   }) async {
     plPlayerController.onNetworkPolicyChanged = _onNetworkPolicyChanged;
     plPlayerController.onCdnFallback = _fallbackCdn;
-    if (!isFileSource) {
+    if (!isFileSource && CrossIspIpv6.isActiveNow()) {
       final initCid = cid.value;
       await _applyCrossIspIpv6Guard();
       if (isClosed || cid.value != initCid) return;

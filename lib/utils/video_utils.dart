@@ -113,34 +113,31 @@ abstract final class VideoUtils {
           ).toString();
   }
 
-  static List<String> getCdnCandidateUrls(
+  static Iterable<String> iterCdnCandidateUrls(
     Iterable<String> urls, {
     CDNService? defaultCDNService,
     bool isAudio = false,
-  }) {
+  }) sync* {
     defaultCDNService ??= cdnService;
     if (defaultCDNService == CDNService.backupUrl ||
         (isAudio && disableAudioCDN)) {
-      final result = <String>[];
+      var yielded = false;
+      String? first;
       for (final url in urls) {
-        if (_mirrorRegex.hasMatch(url)) {
-          final uri = Uri.parse(url);
-          if (uri.queryParameters['os'] != 'mcdn' && !result.contains(url)) {
-            result.add(url);
-          }
+        if (_mirrorRegex.hasMatch(url) && !url.contains('os=mcdn')) {
+          if (url == first) continue;
+          first ??= url;
+          yielded = true;
+          yield url;
         }
       }
-      if (result.isNotEmpty) {
-        return result;
-      }
+      if (yielded) return;
     }
-    return <String>[
-      getCdnUrl(
-        urls,
-        defaultCDNService: defaultCDNService,
-        isAudio: isAudio,
-      ),
-    ];
+    yield getCdnUrl(
+      urls,
+      defaultCDNService: defaultCDNService,
+      isAudio: isAudio,
+    );
   }
 
   static String getLiveCdnUrl(CodecItem e, {int index = 0}) {

@@ -935,7 +935,6 @@ abstract final class VideoHttp {
             'origin': HttpString.baseUrl,
             'referer': videoReferer,
           },
-          extra: {'account': account},
         ),
       );
     } catch (_) {}

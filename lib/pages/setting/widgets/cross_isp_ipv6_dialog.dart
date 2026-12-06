@@ -2,7 +2,6 @@ import 'package:PiliBro/common/widgets/time_picker.dart' as pili;
 import 'package:PiliBro/utils/cross_isp_ipv6.dart';
 import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/storage_key.dart';
-import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,25 +22,33 @@ class _CrossIspIpv6Dialog extends StatefulWidget {
 }
 
 class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
-  late bool _enabled = Pref.avoidCrossIspIpv6Enable;
-  late int _mode = Pref.avoidCrossIspIpv6Mode;
-  late int _matrix = Pref.avoidCrossIspIpv6Matrix;
-  late int _start = Pref.avoidCrossIspIpv6Start;
-  late int _end = Pref.avoidCrossIspIpv6End;
+  bool _enabled = CrossIspIpv6.enabled;
+  int _mode = CrossIspIpv6.mode;
+  int _matrix = CrossIspIpv6.matrix;
+  int _start = CrossIspIpv6.startMinutes;
+  int _end = CrossIspIpv6.endMinutes;
 
   int? _localPrefix = CrossIspIpv6.cachedLocalPrefix;
-  bool _probing = false;
+  late bool _probing = _localPrefix == null;
 
   @override
   void initState() {
     super.initState();
-    _refreshLocalPrefix(forceRefresh: _localPrefix == null);
+    if (_probing) {
+      CrossIspIpv6.getLocalPrefix(forceRefresh: true).then((p) {
+        if (!mounted) return;
+        setState(() {
+          _localPrefix = p;
+          _probing = false;
+        });
+      });
+    }
   }
 
-  Future<void> _refreshLocalPrefix({bool forceRefresh = true}) async {
+  Future<void> _refreshLocalPrefix() async {
     if (_probing) return;
     setState(() => _probing = true);
-    final p = await CrossIspIpv6.getLocalPrefix(forceRefresh: forceRefresh);
+    final p = await CrossIspIpv6.getLocalPrefix(forceRefresh: true);
     if (!mounted) return;
     setState(() {
       _localPrefix = p;
@@ -64,6 +71,8 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
     if (pickedEnd == null || !mounted) return;
     final nextStart = pickedStart.hour * 60 + pickedStart.minute;
     final nextEnd = pickedEnd.hour * 60 + pickedEnd.minute;
+    CrossIspIpv6.startMinutes = nextStart;
+    CrossIspIpv6.endMinutes = nextEnd;
     await GStorage.setting.put(SettingBoxKey.avoidCrossIspIpv6Start, nextStart);
     await GStorage.setting.put(SettingBoxKey.avoidCrossIspIpv6End, nextEnd);
     if (!mounted) return;
@@ -74,6 +83,8 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
   }
 
   Future<void> _resetTimeRange() async {
+    CrossIspIpv6.startMinutes = CrossIspIpv6.defaultStartMinutes;
+    CrossIspIpv6.endMinutes = CrossIspIpv6.defaultEndMinutes;
     await GStorage.setting.put(
       SettingBoxKey.avoidCrossIspIpv6Start,
       CrossIspIpv6.defaultStartMinutes,
@@ -90,8 +101,8 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
   }
 
   void _toggleMatrixBit(int localIdx, int remoteIdx) {
-    final bit = 1 << (localIdx * 3 + remoteIdx);
-    final next = _matrix ^ bit;
+    final next = _matrix ^ (1 << (localIdx * 3 + remoteIdx));
+    CrossIspIpv6.matrix = next;
     GStorage.setting.put(SettingBoxKey.avoidCrossIspIpv6Matrix, next);
     setState(() => _matrix = next);
   }
@@ -117,6 +128,7 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
       ),
       onTap: () {
         if (_mode == value) return;
+        CrossIspIpv6.mode = value;
         GStorage.setting.put(SettingBoxKey.avoidCrossIspIpv6Mode, value);
         setState(() => _mode = value);
       },
@@ -142,6 +154,7 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
             ),
             TextButton(
               onPressed: () {
+                CrossIspIpv6.matrix = CrossIspIpv6.defaultMatrix;
                 GStorage.setting.put(
                   SettingBoxKey.avoidCrossIspIpv6Matrix,
                   CrossIspIpv6.defaultMatrix,
@@ -258,6 +271,7 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
                 ),
                 value: _enabled,
                 onChanged: (v) {
+                  CrossIspIpv6.enabled = v;
                   GStorage.setting.put(SettingBoxKey.avoidCrossIspIpv6Enable, v);
                   setState(() => _enabled = v);
                 },
@@ -272,7 +286,7 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
                   style: TextStyle(fontSize: 12, color: colorScheme.outline),
                 ),
                 trailing: TextButton(
-                  onPressed: _probing ? null : () => _refreshLocalPrefix(),
+                  onPressed: _probing ? null : _refreshLocalPrefix,
                   child: const Text('刷新'),
                 ),
               ),
@@ -282,7 +296,7 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
                 contentPadding: EdgeInsets.zero,
                 title: Text('生效时间段：$timeLabel'),
                 subtitle: Text(
-                  '点击依次选择开始与结束时间（起止相同为全天生效）',
+                  '点击依次选择开始与结束时间（起止相同为全天生效，不读系统时钟）',
                   style: TextStyle(fontSize: 12, color: colorScheme.outline),
                 ),
                 trailing: TextButton(
