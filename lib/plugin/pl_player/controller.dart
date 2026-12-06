@@ -2284,9 +2284,7 @@ class PlPlayerController
     _timer = Timer(showControlDuration, () {
       if (!isSeeking.value && !tripling && !volumeHovering) {
         hoverDx = null;
-        if (showSeekPreview) {
-          showPreview.value = false;
-        }
+        showPreview.value = false;
         controls = false;
       }
       _timer = null;
