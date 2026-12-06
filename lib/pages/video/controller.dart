@@ -981,8 +981,16 @@ class VideoDetailController extends GetxController
     return null;
   }
 
+  final Map<String, int> _sessionBlockedHosts = <String, int>{};
+  int _sessionBlockedGen = 0;
+
   Future<void> _applyCrossIspIpv6Guard() async {
-    final hostCache = <String, int>{};
+    final gen = CrossIspIpv6.cacheGeneration;
+    if (_sessionBlockedGen != gen) {
+      _sessionBlockedHosts.clear();
+      _sessionBlockedGen = gen;
+    }
+    final hostCache = Map<String, int>.of(_sessionBlockedHosts);
     if (data.dash != null) {
       final videoPick = await CrossIspIpv6.pickCandidate(
         firstVideo.playUrls,
@@ -1005,7 +1013,8 @@ class VideoDetailController extends GetxController
           videoUrl = pickedUrl;
           if (videoPick.switchedCdn) _cdnIndex = videoPick.cdnIndex;
           if (currentAudio != null) {
-            if (VideoUtils.disableAudioCDN) {
+            if (VideoUtils.disableAudioCDN ||
+                (!videoPick.switchedCdn && videoPick.blockedPrefix != 0)) {
               final audioPick = await CrossIspIpv6.pickCandidate(
                 currentAudio.playUrls,
                 cdnPriority: _cdnPriority,
@@ -1020,11 +1029,13 @@ class VideoDetailController extends GetxController
               audioUrl = _getCdnUrl(currentAudio.playUrls, isAudio: true);
             }
           }
-          SmartDialog.showToast(
-            '已拦截跨网 IPv6（${CrossIspIpv6.describePrefix(videoPick.blockedPrefix)}），切换至 ${videoPick.switchedCdn ? videoPick.cdn.desc : videoPick.host}',
-            displayType: SmartToastType.normal,
-            displayTime: const Duration(seconds: 3),
-          );
+          if (videoPick.blockedPrefix != 0) {
+            SmartDialog.showToast(
+              '已拦截跨网 IPv6（${CrossIspIpv6.describePrefix(videoPick.blockedPrefix)}），切换至 ${videoPick.switchedCdn ? videoPick.cdn.desc : videoPick.host}',
+              displayType: SmartToastType.normal,
+              displayTime: const Duration(seconds: 3),
+            );
+          }
         } else {
           SmartDialog.showToast(
             '全部候选 CDN 均为跨网 IPv6（${CrossIspIpv6.describePrefix(videoPick.blockedPrefix)}），已兜底保留原线路',
@@ -1045,11 +1056,13 @@ class VideoDetailController extends GetxController
           );
           if (audioPick != null && audioPick.url != null) {
             audioUrl = audioPick.url;
-            SmartDialog.showToast(
-              '音频已拦截跨网 IPv6（${CrossIspIpv6.describePrefix(audioPick.blockedPrefix)}），切换至 ${audioPick.switchedCdn ? audioPick.cdn.desc : audioPick.host}',
-              displayType: SmartToastType.normal,
-              displayTime: const Duration(seconds: 3),
-            );
+            if (audioPick.blockedPrefix != 0) {
+              SmartDialog.showToast(
+                '音频已拦截跨网 IPv6（${CrossIspIpv6.describePrefix(audioPick.blockedPrefix)}），切换至 ${audioPick.switchedCdn ? audioPick.cdn.desc : audioPick.host}',
+                displayType: SmartToastType.normal,
+                displayTime: const Duration(seconds: 3),
+              );
+            }
           }
         }
       }
@@ -1064,11 +1077,13 @@ class VideoDetailController extends GetxController
         if (pick.url case final pickedUrl?) {
           videoUrl = pickedUrl;
           if (pick.switchedCdn) _cdnIndex = pick.cdnIndex;
-          SmartDialog.showToast(
-            '已拦截跨网 IPv6（${CrossIspIpv6.describePrefix(pick.blockedPrefix)}），切换至 ${pick.switchedCdn ? pick.cdn.desc : pick.host}',
-            displayType: SmartToastType.normal,
-            displayTime: const Duration(seconds: 3),
-          );
+          if (pick.blockedPrefix != 0) {
+            SmartDialog.showToast(
+              '已拦截跨网 IPv6（${CrossIspIpv6.describePrefix(pick.blockedPrefix)}），切换至 ${pick.switchedCdn ? pick.cdn.desc : pick.host}',
+              displayType: SmartToastType.normal,
+              displayTime: const Duration(seconds: 3),
+            );
+          }
         } else {
           SmartDialog.showToast(
             '全部候选 CDN 均为跨网 IPv6（${CrossIspIpv6.describePrefix(pick.blockedPrefix)}），已兜底保留原线路',
@@ -1077,6 +1092,9 @@ class VideoDetailController extends GetxController
           );
         }
       }
+    }
+    for (final entry in hostCache.entries) {
+      if (entry.value != 0) _sessionBlockedHosts[entry.key] = entry.value;
     }
   }
 

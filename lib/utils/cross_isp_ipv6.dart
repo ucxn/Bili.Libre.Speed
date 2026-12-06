@@ -48,6 +48,8 @@ abstract final class CrossIspIpv6 {
 
   static int? _cachedLocalPrefix;
   static Future<int>? _inFlightLocalProbe;
+  static int _cacheGeneration = 0;
+  static int get cacheGeneration => _cacheGeneration;
 
   static bool isActiveNow() {
     if (!enabled) return false;
@@ -100,6 +102,7 @@ abstract final class CrossIspIpv6 {
 
   static void invalidateLocalPrefix() {
     _cachedLocalPrefix = null;
+    _cacheGeneration++;
   }
 
   static int? get cachedLocalPrefix => _cachedLocalPrefix;
@@ -211,8 +214,8 @@ abstract final class CrossIspIpv6 {
         );
         final status = res.statusCode;
         final location = res.headers.value(HttpHeaders.locationHeader);
-        if (status > 300 &&
-            status < 309 &&
+        if (status >= 301 &&
+            status <= 308 &&
             status != 304 &&
             status != 305 &&
             location != null &&
@@ -221,8 +224,8 @@ abstract final class CrossIspIpv6 {
           final nextUrl = Uri.parse(curUrl).resolve(location).toString();
           final nextHost = extractHost(nextUrl);
           if (nextHost != null) {
-            final blocked = hostCache[nextHost] ??=
-                await _lookupBlockedIpv6Prefix(
+            final blocked =
+                hostCache[nextHost] ??= await _lookupBlockedIpv6Prefix(
                   nextHost,
                   localPrefix,
                 );
@@ -266,10 +269,11 @@ abstract final class CrossIspIpv6 {
       )) {
         final host = extractHost(url);
         if (host == null) continue;
-        final blocked = hostCache[host] ??= await _lookupBlockedIpv6Prefix(
-          host,
-          localPrefix,
-        );
+        final blocked =
+            hostCache[host] ??= await _lookupBlockedIpv6Prefix(
+              host,
+              localPrefix,
+            );
         if (blocked != 0) {
           if (firstBlockedPrefix == 0) firstBlockedPrefix = blocked;
           continue;
@@ -280,11 +284,12 @@ abstract final class CrossIspIpv6 {
           hostCache,
         );
         if (redirectBlocked != 0) {
+          hostCache[host] = redirectBlocked;
           if (firstBlockedPrefix == 0) firstBlockedPrefix = redirectBlocked;
           continue;
         }
-        if (firstBlockedPrefix == 0) return null;
         final finalUrl = resolvedUrl ?? url;
+        if (firstBlockedPrefix == 0 && finalUrl == url) return null;
         return (
           url: finalUrl,
           cdnIndex: i,
