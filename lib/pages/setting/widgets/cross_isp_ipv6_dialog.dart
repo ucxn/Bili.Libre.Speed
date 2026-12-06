@@ -1,0 +1,336 @@
+import 'package:PiliBro/common/widgets/time_picker.dart' as pili;
+import 'package:PiliBro/utils/cross_isp_ipv6.dart';
+import 'package:PiliBro/utils/storage.dart';
+import 'package:PiliBro/utils/storage_key.dart';
+import 'package:PiliBro/utils/storage_pref.dart';
+import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
+import 'package:material_ui/material_ui.dart';
+
+Future<void> showCrossIspIpv6Dialog() {
+  return SmartDialog.show(
+    useSystem: true,
+    clickMaskDismiss: true,
+    animationType: SmartAnimationType.centerFade_otherSlide,
+    builder: (_) => const _CrossIspIpv6Dialog(),
+  );
+}
+
+class _CrossIspIpv6Dialog extends StatefulWidget {
+  const _CrossIspIpv6Dialog();
+
+  @override
+  State<_CrossIspIpv6Dialog> createState() => _CrossIspIpv6DialogState();
+}
+
+class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
+  late bool _enabled = Pref.avoidCrossIspIpv6Enable;
+  late int _mode = Pref.avoidCrossIspIpv6Mode;
+  late int _matrix = Pref.avoidCrossIspIpv6Matrix;
+  late int _start = Pref.avoidCrossIspIpv6Start;
+  late int _end = Pref.avoidCrossIspIpv6End;
+
+  int? _localPrefix = CrossIspIpv6.cachedLocalPrefix;
+  bool _probing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshLocalPrefix(forceRefresh: _localPrefix == null);
+  }
+
+  Future<void> _refreshLocalPrefix({bool forceRefresh = true}) async {
+    if (_probing) return;
+    setState(() => _probing = true);
+    final p = await CrossIspIpv6.getLocalPrefix(forceRefresh: forceRefresh);
+    if (!mounted) return;
+    setState(() {
+      _localPrefix = p;
+      _probing = false;
+    });
+  }
+
+  Future<void> _pickTimeRange() async {
+    final sHour = _start ~/ 60;
+    final pickedStart = await pili.showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: sHour, minute: _start - sHour * 60),
+    );
+    if (pickedStart == null || !mounted) return;
+    final eHour = _end ~/ 60;
+    final pickedEnd = await pili.showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: eHour, minute: _end - eHour * 60),
+    );
+    if (pickedEnd == null || !mounted) return;
+    final nextStart = pickedStart.hour * 60 + pickedStart.minute;
+    final nextEnd = pickedEnd.hour * 60 + pickedEnd.minute;
+    await GStorage.setting.put(SettingBoxKey.avoidCrossIspIpv6Start, nextStart);
+    await GStorage.setting.put(SettingBoxKey.avoidCrossIspIpv6End, nextEnd);
+    if (!mounted) return;
+    setState(() {
+      _start = nextStart;
+      _end = nextEnd;
+    });
+  }
+
+  Future<void> _resetTimeRange() async {
+    await GStorage.setting.put(
+      SettingBoxKey.avoidCrossIspIpv6Start,
+      CrossIspIpv6.defaultStartMinutes,
+    );
+    await GStorage.setting.put(
+      SettingBoxKey.avoidCrossIspIpv6End,
+      CrossIspIpv6.defaultEndMinutes,
+    );
+    if (!mounted) return;
+    setState(() {
+      _start = CrossIspIpv6.defaultStartMinutes;
+      _end = CrossIspIpv6.defaultEndMinutes;
+    });
+  }
+
+  void _toggleMatrixBit(int localIdx, int remoteIdx) {
+    final bit = 1 << (localIdx * 3 + remoteIdx);
+    final next = _matrix ^ bit;
+    GStorage.setting.put(SettingBoxKey.avoidCrossIspIpv6Matrix, next);
+    setState(() => _matrix = next);
+  }
+
+  Widget _buildModeOption({
+    required ColorScheme colorScheme,
+    required int value,
+    required String title,
+    required String subtitle,
+  }) {
+    final selected = _mode == value;
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(
+        selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+        color: selected ? colorScheme.primary : colorScheme.outline,
+      ),
+      title: Text(title),
+      subtitle: Text(
+        subtitle,
+        style: TextStyle(fontSize: 12, color: colorScheme.outline),
+      ),
+      onTap: () {
+        if (_mode == value) return;
+        GStorage.setting.put(SettingBoxKey.avoidCrossIspIpv6Mode, value);
+        setState(() => _mode = value);
+      },
+    );
+  }
+
+  Widget _buildMatrixTable(ColorScheme colorScheme) {
+    final isps = CrossIspIpv6.matrixIsps;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                '3×3 运营商拦截矩阵（勾选 = 拦截）',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.onSurface,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () {
+                GStorage.setting.put(
+                  SettingBoxKey.avoidCrossIspIpv6Matrix,
+                  CrossIspIpv6.defaultMatrix,
+                );
+                setState(() => _matrix = CrossIspIpv6.defaultMatrix);
+              },
+              child: const Text('恢复默认'),
+            ),
+          ],
+        ),
+        Table(
+          border: TableBorder.all(
+            color: colorScheme.outlineVariant,
+            width: 0.8,
+          ),
+          defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+          children: [
+            TableRow(
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+              ),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                  child: Text(
+                    '本机 \\ 目标',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: colorScheme.outline),
+                  ),
+                ),
+                for (final isp in isps)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+                    child: Column(
+                      children: [
+                        Text(isp.name, style: const TextStyle(fontSize: 13)),
+                        Text(
+                          isp.prefix.toRadixString(16),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: colorScheme.outline,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+            for (var li = 0; li < isps.length; li++)
+              TableRow(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                    child: Column(
+                      children: [
+                        Text(isps[li].name, style: const TextStyle(fontSize: 13)),
+                        Text(
+                          isps[li].prefix.toRadixString(16),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: colorScheme.outline,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  for (var ri = 0; ri < isps.length; ri++)
+                    Center(
+                      child: Checkbox(
+                        value: ((_matrix >> (li * 3 + ri)) & 1) != 0,
+                        visualDensity: VisualDensity.compact,
+                        onChanged: (_) => _toggleMatrixBit(li, ri),
+                      ),
+                    ),
+                ],
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = ColorScheme.of(context);
+    final localStatus = _probing
+        ? '正在检测本机 IPv6...'
+        : switch (_localPrefix) {
+            null => '尚未检测',
+            <= 0 => '未检测到公网 IPv6（当前不会触发拦截）',
+            final p => CrossIspIpv6.describePrefix(p),
+          };
+    final timeLabel = _start == _end
+        ? '全天生效（${CrossIspIpv6.formatMinutes(_start)}）'
+        : '${CrossIspIpv6.formatMinutes(_start)} - ${CrossIspIpv6.formatMinutes(_end)}';
+
+    return AlertDialog(
+      insetPadding: EdgeInsets.zero,
+      shape: const RoundedRectangleBorder(),
+      title: const Text('回避跨网IPv6'),
+      content: SizedBox(
+        width: double.maxFinite,
+        height: double.maxFinite,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('启用回避跨网IPv6'),
+                subtitle: Text(
+                  '按CDN顺序逐个拦截跨运营商的/16，缓解网间结算带来的卡顿',
+                  style: TextStyle(fontSize: 12, color: colorScheme.outline),
+                ),
+                value: _enabled,
+                onChanged: (v) {
+                  GStorage.setting.put(SettingBoxKey.avoidCrossIspIpv6Enable, v);
+                  setState(() => _enabled = v);
+                },
+              ),
+              const Divider(height: 16),
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: const Text('当前本机 IPv6 前缀'),
+                subtitle: Text(
+                  localStatus,
+                  style: TextStyle(fontSize: 12, color: colorScheme.outline),
+                ),
+                trailing: TextButton(
+                  onPressed: _probing ? null : () => _refreshLocalPrefix(),
+                  child: const Text('刷新'),
+                ),
+              ),
+              const Divider(height: 16),
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text('生效时间段：$timeLabel'),
+                subtitle: Text(
+                  '点击依次选择开始与结束时间（起止相同为全天生效）',
+                  style: TextStyle(fontSize: 12, color: colorScheme.outline),
+                ),
+                trailing: TextButton(
+                  onPressed: _resetTimeRange,
+                  child: const Text('17-23'),
+                ),
+                onTap: _pickTimeRange,
+              ),
+              const Divider(height: 16),
+              Text(
+                '拦截模式',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.onSurface,
+                ),
+              ),
+              _buildModeOption(
+                colorScheme: colorScheme,
+                value: CrossIspIpv6.modeAll,
+                title: '全部',
+                subtitle: '凡目标 IPv6 的 /16 前缀与本机不同即拦截（默认，覆盖全部运营商）',
+              ),
+              _buildModeOption(
+                colorScheme: colorScheme,
+                value: CrossIspIpv6.modeMatrix,
+                title: '3×3 运营商正交',
+                subtitle: '仅按下方联通、移动、电信 3×3 勾选矩阵拦截',
+              ),
+              if (_mode == CrossIspIpv6.modeMatrix) ...[
+                const SizedBox(height: 8),
+                _buildMatrixTable(colorScheme),
+              ],
+              const Divider(height: 24),
+              Text(
+                '说明：起播前按当前 CDN 顺序逐个检查候选域名的首条公网 IPv6，命中跨网则顺延至下一个同网或纯 IPv4 候选；若全部候选均命中拦截，自动兜底保留原首顺位 CDN，不会中断播放。',
+                style: TextStyle(fontSize: 12, color: colorScheme.outline),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: SmartDialog.dismiss,
+          child: const Text('关闭'),
+        ),
+      ],
+    );
+  }
+}

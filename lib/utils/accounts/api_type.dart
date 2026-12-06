@@ -11,7 +11,6 @@ abstract final class ApiType {
 
       // history
       Api.heartBeat,
-      Api.clickWebH5,
       Api.historyReport,
       Api.roomEntryAction,
       Api.liveLikeReport,

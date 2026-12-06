@@ -1937,4 +1937,19 @@ abstract final class Pref {
 
   static int get foldDepth =>
       _setting.get(SettingBoxKey.foldDepth, defaultValue: 0);
+
+  static bool get avoidCrossIspIpv6Enable =>
+      _setting.get(SettingBoxKey.avoidCrossIspIpv6Enable, defaultValue: false);
+
+  static int get avoidCrossIspIpv6Mode =>
+      _setting.get(SettingBoxKey.avoidCrossIspIpv6Mode, defaultValue: 0);
+
+  static int get avoidCrossIspIpv6Matrix =>
+      _setting.get(SettingBoxKey.avoidCrossIspIpv6Matrix, defaultValue: 0xEE);
+
+  static int get avoidCrossIspIpv6Start =>
+      _setting.get(SettingBoxKey.avoidCrossIspIpv6Start, defaultValue: 1020);
+
+  static int get avoidCrossIspIpv6End =>
+      _setting.get(SettingBoxKey.avoidCrossIspIpv6End, defaultValue: 1380);
 }

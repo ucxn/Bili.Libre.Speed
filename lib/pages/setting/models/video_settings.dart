@@ -4,6 +4,7 @@ import 'package:PiliBro/models/common/video/cdn_type.dart';
 import 'package:PiliBro/models/common/video/video_decode_type.dart';
 import 'package:PiliBro/pages/setting/models/model.dart';
 import 'package:PiliBro/pages/setting/widgets/cdn_speed_setup_dialog.dart';
+import 'package:PiliBro/pages/setting/widgets/cross_isp_ipv6_dialog.dart';
 import 'package:PiliBro/pages/setting/widgets/ordered_multi_select_dialog.dart';
 import 'package:PiliBro/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliBro/plugin/pl_player/models/audio_output_type.dart';
@@ -89,6 +90,24 @@ List<SettingsModel> get videoSettings => [
     setKey: SettingBoxKey.disableAudioCDN,
     defaultVal: false,
     onChanged: (value) => VideoUtils.disableAudioCDN = value,
+  ),
+  NormalModel(
+    title: '回避跨网IPv6',
+    subtitle: '按CDN顺序逐个拦截跨运营商的/16，缓解网间结算带来的卡顿',
+    leading: const Icon(Icons.alt_route_outlined),
+    getTrailing: (theme) => Text(
+      Pref.avoidCrossIspIpv6Enable ? '已开启' : '已关闭',
+      style: TextStyle(
+        fontSize: 13,
+        color: Pref.avoidCrossIspIpv6Enable
+            ? theme.colorScheme.primary
+            : theme.colorScheme.outline,
+      ),
+    ),
+    onTap: (context, setState) async {
+      await showCrossIspIpv6Dialog();
+      setState();
+    },
   ),
   NormalModel(
     title: '默认画质',

@@ -17,6 +17,7 @@ class AvSettingsPage extends StatelessWidget {
     '直播 CDN 设置',
     'CDN 测速',
     '音频不跟随 CDN 设置',
+    '回避跨网IPv6',
     'PC 网络状态联动判断',
     '首选解码格式',
     '蜂窝网络首选解码格式',
