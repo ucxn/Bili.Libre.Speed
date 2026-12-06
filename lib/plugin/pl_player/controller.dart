@@ -2282,7 +2282,11 @@ class PlPlayerController
   void hideTaskControls() {
     _timer?.cancel();
     _timer = Timer(showControlDuration, () {
-      if (!isSeeking.value && !tripling && hoverDx == null && !volumeHovering) {
+      if (!isSeeking.value && !tripling && !volumeHovering) {
+        hoverDx = null;
+        if (showSeekPreview) {
+          showPreview.value = false;
+        }
         controls = false;
       }
       _timer = null;

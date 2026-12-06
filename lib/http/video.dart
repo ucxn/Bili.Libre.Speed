@@ -900,7 +900,10 @@ abstract final class VideoHttp {
     try {
       final resolvedAid = aid ?? (bvid != null ? IdUtils.bv2av(bvid) : null);
       if (resolvedAid == null) return;
+      final account = Accounts.main;
       final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      final videoReferer =
+          '${HttpString.baseUrl}/video/${bvid ?? 'av$resolvedAid'}/';
       await Request().post(
         Api.clickWebH5,
         queryParameters: await WbiSign.makSign({
@@ -916,15 +919,24 @@ abstract final class VideoHttp {
           'cid': cid,
           'bvid': ?bvid,
           'part': 1,
+          if (account.isLogin) 'mid': account.mid,
           'lv': 0,
           'ftime': now,
           'stime': now,
           'type': type,
           'sub_type': subType ?? 0,
-          'referer': '',
-          'csrf': Accounts.heartbeat.csrf,
+          'referer': videoReferer,
+          'csrf': account.csrf,
         },
-        options: Options(contentType: Headers.formUrlEncodedContentType),
+        options: Options(
+          contentType: Headers.formUrlEncodedContentType,
+          headers: {
+            'user-agent': BrowserUa.pc,
+            'origin': HttpString.baseUrl,
+            'referer': videoReferer,
+          },
+          extra: {'account': account},
+        ),
       );
     } catch (_) {}
   }

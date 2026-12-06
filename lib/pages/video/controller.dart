@@ -63,6 +63,7 @@ import 'package:PiliBro/services/rcmd_report.dart';
 import 'package:PiliBro/utils/accounts.dart';
 import 'package:PiliBro/utils/audio_first_mode.dart';
 import 'package:PiliBro/utils/connectivity_utils.dart';
+import 'package:PiliBro/utils/cross_isp_ipv6.dart';
 import 'package:PiliBro/utils/extension/context_ext.dart';
 import 'package:PiliBro/utils/extension/iterable_ext.dart';
 import 'package:PiliBro/utils/extension/nested_scroll_ext.dart';
@@ -980,12 +981,110 @@ class VideoDetailController extends GetxController
     return null;
   }
 
+  Future<void> _applyCrossIspIpv6Guard() async {
+    if (isFileSource ||
+        !Pref.avoidCrossIspIpv6Enable ||
+        !CrossIspIpv6.isWithinActiveWindow()) {
+      return;
+    }
+    if (data.dash != null) {
+      final videoPick = await CrossIspIpv6.pickCandidate(
+        firstVideo.playUrls,
+        cdnPriority: _cdnPriority,
+        startCdnIndex: _cdnIndex,
+      );
+      final audioList = data.dash?.audio;
+      AudioItem? currentAudio;
+      if (audioList != null && audioList.isNotEmpty) {
+        currentAudio = currentAudioQa == null
+            ? audioList.first
+            : audioList.firstWhere(
+                (i) => i.id == currentAudioQa!.code,
+                orElse: () => audioList.first,
+              );
+      }
+      if (videoPick != null) {
+        videoUrl = videoPick.url;
+        if (videoPick.switchedCdn) {
+          _cdnIndex = videoPick.cdnIndex;
+        }
+        if (currentAudio != null) {
+          if (VideoUtils.disableAudioCDN) {
+            final audioPick = await CrossIspIpv6.pickCandidate(
+              currentAudio.playUrls,
+              cdnPriority: _cdnPriority,
+              startCdnIndex: _cdnIndex,
+              isAudio: true,
+            );
+            if (audioPick != null) {
+              audioUrl = audioPick.url;
+            }
+          } else if (videoPick.switchedCdn) {
+            audioUrl = _getCdnUrl(currentAudio.playUrls, isAudio: true);
+          }
+        }
+        final peer = CrossIspIpv6.shortPeerLabel(videoPick.blockedPrefix);
+        final target = videoPick.switchedCdn
+            ? videoPick.cdn.desc
+            : videoPick.host;
+        SmartDialog.showToast(
+          '已拦截跨网 IPv6（$peer），切换至 $target',
+          displayType: SmartToastType.normal,
+          displayTime: const Duration(seconds: 3),
+        );
+      } else if (currentAudio != null && audioUrl?.isNotEmpty == true) {
+        final audioPick = await CrossIspIpv6.pickCandidate(
+          currentAudio.playUrls,
+          cdnPriority: _cdnPriority,
+          startCdnIndex: _cdnIndex,
+          isAudio: true,
+        );
+        if (audioPick != null) {
+          audioUrl = audioPick.url;
+          final peer = CrossIspIpv6.shortPeerLabel(audioPick.blockedPrefix);
+          final target = audioPick.switchedCdn
+              ? audioPick.cdn.desc
+              : audioPick.host;
+          SmartDialog.showToast(
+            '音频已拦截跨网 IPv6（$peer），切换至 $target',
+            displayType: SmartToastType.normal,
+            displayTime: const Duration(seconds: 3),
+          );
+        }
+      }
+    } else if (data.durl != null && data.durl!.length == 1) {
+      final pick = await CrossIspIpv6.pickCandidate(
+        data.durl!.single.playUrls,
+        cdnPriority: _cdnPriority,
+        startCdnIndex: _cdnIndex,
+      );
+      if (pick != null) {
+        videoUrl = pick.url;
+        if (pick.switchedCdn) {
+          _cdnIndex = pick.cdnIndex;
+        }
+        final peer = CrossIspIpv6.shortPeerLabel(pick.blockedPrefix);
+        final target = pick.switchedCdn ? pick.cdn.desc : pick.host;
+        SmartDialog.showToast(
+          '已拦截跨网 IPv6（$peer），切换至 $target',
+          displayType: SmartToastType.normal,
+          displayTime: const Duration(seconds: 3),
+        );
+      }
+    }
+  }
+
   Future<void> playerInit({
     bool? autoplay,
     AutoFullscreenMode autoFullScreen = .off,
   }) async {
     plPlayerController.onNetworkPolicyChanged = _onNetworkPolicyChanged;
     plPlayerController.onCdnFallback = _fallbackCdn;
+    if (!isFileSource) {
+      final initCid = cid.value;
+      await _applyCrossIspIpv6Guard();
+      if (isClosed || cid.value != initCid) return;
+    }
     Duration? seek = defaultST ?? playedTime;
     if (seek == .zero) seek = null;
     seek ??= getFirstSegment();

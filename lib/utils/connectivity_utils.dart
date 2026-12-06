@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:PiliBro/models/common/network_profile.dart';
 import 'package:PiliBro/models/common/video/video_decode_type.dart';
 import 'package:PiliBro/utils/android/android_helper.dart';
+import 'package:PiliBro/utils/cross_isp_ipv6.dart';
 import 'package:PiliBro/utils/platform_utils.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:PiliBro/utils/windows/network_info.dart';
@@ -92,6 +93,7 @@ abstract final class ConnectivityUtils {
     _current = next;
     _peakActive = peak;
     if (previous != null && previous.identity != next.identity) {
+      CrossIspIpv6.invalidateLocalPrefix();
       _changes.add(NetworkPolicyChange(next, NetworkPolicyReason.network));
     } else if (peakChanged || forcePeakRefresh && peak) {
       _changes.add(NetworkPolicyChange(next, NetworkPolicyReason.peak));
