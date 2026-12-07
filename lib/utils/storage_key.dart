@@ -464,7 +464,11 @@ abstract final class SettingBoxKey {
       nodeGuardBlockPcdnDomain = 'nodeGuardBlockPcdnDomain',
       nodeGuardBlockNonStdPort = 'nodeGuardBlockNonStdPort',
       nodeGuardBlockIpHost = 'nodeGuardBlockIpHost',
-      nodeGuardRedirectProbe = 'nodeGuardRedirectProbe';
+      nodeGuardStaticFollowTime = 'nodeGuardStaticFollowTime',
+      nodeGuardRedirectProbe = 'nodeGuardRedirectProbe',
+      nodeGuardProbeFollowTime = 'nodeGuardProbeFollowTime',
+      nodeGuardProbeTimeoutBlock = 'nodeGuardProbeTimeoutBlock',
+      nodeGuardToast = 'nodeGuardToast';
 }
 
 abstract final class LocalCacheKey {

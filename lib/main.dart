@@ -23,6 +23,7 @@ import 'package:PiliBro/services/traffic_stats_service.dart';
 import 'package:PiliBro/utils/bili_session.dart';
 import 'package:PiliBro/utils/cache_manager.dart';
 import 'package:PiliBro/utils/connectivity_utils.dart';
+import 'package:PiliBro/utils/cross_isp_ipv6.dart';
 import 'package:PiliBro/utils/date_utils.dart';
 import 'package:PiliBro/utils/desktop/calc_window_position.dart';
 import 'package:PiliBro/utils/device_utils.dart';
@@ -157,6 +158,7 @@ void main() async {
     if (kDebugMode) debugPrint('Playback archive: $e');
   });
   ScaledWidgetsFlutterBinding.instance.scaleFactor = Pref.uiScale;
+  CrossIspIpv6.compile();
   if (PlatformUtils.isMobile) await OrientationPolicy.initialize();
 
   var showFirstRunDeviceSetup = false;

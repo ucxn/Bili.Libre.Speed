@@ -93,8 +93,34 @@ List<SettingsModel> get videoSettings => [
     onChanged: (value) => VideoUtils.disableAudioCDN = value,
   ),
   NormalModel(
-    title: '回避跨网IPv6 + 垃圾PCDN',
-    subtitle: '按CDN顺序逐个拦截跨运营商的/16，缓解网间结算带来的卡顿',
+    title: '拦截 PCDN / 异常节点',
+    subtitle: '拦截 MCDN/PCDN 域名、非标准端口、纯 IP 节点及 302 跳转隐藏节点',
+    leading: ClipRRect(
+      borderRadius: BorderRadius.circular(6),
+      child: Image.asset(
+        kGreenPAsset,
+        width: 24,
+        height: 24,
+        cacheWidth: 72,
+      ),
+    ),
+    getTrailing: (theme) => Text(
+      CrossIspIpv6.hasPcdnGuardEnabled ? '已开启' : '已关闭',
+      style: TextStyle(
+        fontSize: 13,
+        color: CrossIspIpv6.hasPcdnGuardEnabled
+            ? theme.colorScheme.primary
+            : theme.colorScheme.outline,
+      ),
+    ),
+    onTap: (context, setState) async {
+      await showPcdnGuardDialog();
+      setState();
+    },
+  ),
+  NormalModel(
+    title: '回避跨网 IPv6',
+    subtitle: '按 CDN 顺序逐个拦截跨运营商的 /16，缓解网间结算带来的卡顿',
     leading: Icon(switch (CrossIspIpv6.cachedLocalPrefix) {
       CrossIspIpv6.prefixCu => MdiIcons.numeric6BoxOutline,
       CrossIspIpv6.prefixCm => MdiIcons.numeric6CircleOutline,
@@ -103,16 +129,16 @@ List<SettingsModel> get videoSettings => [
       _ => MdiIcons.ipNetworkOutline,
     }),
     getTrailing: (theme) => Text(
-      CrossIspIpv6.hasAnyGuardEnabled ? '已开启' : '已关闭',
+      CrossIspIpv6.enabled ? '已开启' : '已关闭',
       style: TextStyle(
         fontSize: 13,
-        color: CrossIspIpv6.hasAnyGuardEnabled
+        color: CrossIspIpv6.enabled
             ? theme.colorScheme.primary
             : theme.colorScheme.outline,
       ),
     ),
     onTap: (context, setState) async {
-      await showCrossIspIpv6Dialog();
+      await showCrossIspIpv6Dialog(context);
       setState();
     },
   ),

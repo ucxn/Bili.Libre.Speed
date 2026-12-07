@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:PiliBro/models/common/video/cdn_type.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:PiliBro/utils/video_utils.dart';
+import 'package:flutter/widgets.dart'
+    show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
 
 typedef CrossIspPickResult = ({
   String? url,
@@ -82,28 +84,69 @@ abstract final class CrossIspIpv6 {
   static bool blockPcdnDomain = Pref.nodeGuardBlockPcdnDomain;
   static bool blockNonStdPort = Pref.nodeGuardBlockNonStdPort;
   static bool blockIpHost = Pref.nodeGuardBlockIpHost;
+  static bool staticFollowTime = Pref.nodeGuardStaticFollowTime;
   static int redirectProbeMode = Pref.nodeGuardRedirectProbe;
+  static bool probeFollowTime = Pref.nodeGuardProbeFollowTime;
+  static bool probeTimeoutBlock = Pref.nodeGuardProbeTimeoutBlock;
+  static bool nodeGuardToast = Pref.nodeGuardToast;
+
+  // 编译后的起播热路径状态：只在启动、改设置、唯一共享时间点翻转或回前台时更新，起播时不碰系统时钟
+  static bool active = false;
+  static bool _staticActive = false;
+  static bool _ipv6Active = false;
+  static int _effectiveProbeMode = probeOff;
+  static final _GuardScheduleObserver _schedule = _GuardScheduleObserver();
 
   static int? _cachedLocalPrefix;
   static Future<int>? _inFlightLocalProbe;
   static int _cacheGeneration = 0;
   static int get cacheGeneration => _cacheGeneration;
 
-  static bool get isStaticGuardActive =>
-      blockPcdnDomain || blockNonStdPort || blockIpHost;
+  static bool get hasPcdnGuardEnabled =>
+      blockPcdnDomain ||
+      blockNonStdPort ||
+      blockIpHost ||
+      redirectProbeMode != probeOff;
 
-  static bool get hasAnyGuardEnabled => enabled || isStaticGuardActive;
+  static bool shouldToast(int reason) =>
+      reason > 0 ? showToast : (reason < 0 && nodeGuardToast);
 
-  static bool hasAnyGuardActive() => isStaticGuardActive || isActiveNow();
-
-  static bool isActiveNow() {
-    if (!enabled) return false;
+  static void compile() {
+    final hasStatic = blockPcdnDomain || blockNonStdPort || blockIpHost;
+    final hasProbe = redirectProbeMode != probeOff;
     final s = startMinutes;
     final e = endMinutes;
-    if (s == e) return true;
-    final now = DateTime.now();
-    final cur = now.hour * 60 + now.minute;
-    return s < e ? (cur >= s && cur < e) : (cur >= s || cur < e);
+    final fullDay = s == e;
+    final needTimer =
+        !fullDay &&
+        (enabled ||
+            (hasStatic && staticFollowTime) ||
+            (hasProbe && probeFollowTime));
+    DateTime? now;
+    var inWindow = true;
+    if (needTimer) {
+      now = DateTime.now();
+      final cur = now.hour * 60 + now.minute;
+      inWindow = s < e ? (cur >= s && cur < e) : (cur >= s || cur < e);
+    }
+    final nextStatic = hasStatic && (!staticFollowTime || inWindow);
+    final nextIpv6 = enabled && inWindow;
+    final probeInWindow = hasProbe && (!probeFollowTime || inWindow);
+    final nextProbe = !probeInWindow
+        ? probeOff
+        : (redirectProbeMode == probeUseRedirect || nextStatic || nextIpv6)
+        ? redirectProbeMode
+        : probeOff;
+    if (nextStatic != _staticActive ||
+        nextIpv6 != _ipv6Active ||
+        nextProbe != _effectiveProbeMode) {
+      _staticActive = nextStatic;
+      _ipv6Active = nextIpv6;
+      _effectiveProbeMode = nextProbe;
+      _cacheGeneration++;
+    }
+    active = nextStatic || nextIpv6 || nextProbe != probeOff;
+    _schedule.update(needTimer, s, e, inWindow, now);
   }
 
   static int ispIndexOf(int prefix16) => switch (prefix16) {
@@ -196,6 +239,7 @@ abstract final class CrossIspIpv6 {
   }
 
   static int checkStaticBlock(String url, String host) {
+    if (!_staticActive) return 0;
     if (blockNonStdPort && _hasNonStdPort(url)) return blockReasonNonStdPort;
     if (blockIpHost && _isIpHost(host)) return blockReasonIpHost;
     if (blockPcdnDomain) {
@@ -356,7 +400,9 @@ abstract final class CrossIspIpv6 {
         }
         return (curUrl, 0);
       } catch (_) {
-        return (null, blockReasonProbeTimeout);
+        return probeTimeoutBlock
+            ? (null, blockReasonProbeTimeout)
+            : (curUrl, 0);
       }
     }
     return (curUrl, 0);
@@ -369,14 +415,21 @@ abstract final class CrossIspIpv6 {
     required Map<String, int> hostCache,
     bool isAudio = false,
   }) async {
+    if (!active) return null;
     var localPrefix = 0;
-    if (isActiveNow()) {
+    if (_ipv6Active) {
       final p = await getLocalPrefix();
       if (p > 0 && (mode != modeMatrix || ispIndexOf(p) >= 0)) {
         localPrefix = p;
       }
     }
-    if (localPrefix == 0 && !isStaticGuardActive) return null;
+    final probe =
+        (localPrefix > 0 ||
+            _staticActive ||
+            _effectiveProbeMode == probeUseRedirect)
+        ? _effectiveProbeMode
+        : probeOff;
+    if (localPrefix == 0 && !_staticActive && probe == probeOff) return null;
 
     var firstBlockedReason = 0;
 
@@ -389,10 +442,12 @@ abstract final class CrossIspIpv6 {
       )) {
         final host = extractHost(url);
         if (host == null) continue;
-        final staticBlocked = checkStaticBlock(url, host);
-        if (staticBlocked != 0) {
-          if (firstBlockedReason == 0) firstBlockedReason = staticBlocked;
-          continue;
+        if (_staticActive) {
+          final staticBlocked = checkStaticBlock(url, host);
+          if (staticBlocked != 0) {
+            if (firstBlockedReason == 0) firstBlockedReason = staticBlocked;
+            continue;
+          }
         }
         final cached = hostCache[host];
         if (cached != null && cached != 0) {
@@ -408,7 +463,7 @@ abstract final class CrossIspIpv6 {
           }
         }
         var finalUrl = url;
-        if (redirectProbeMode != probeOff) {
+        if (probe != probeOff) {
           final (resolvedUrl, redirectBlocked) = await _probeRedirect(
             url,
             localPrefix,
@@ -419,7 +474,7 @@ abstract final class CrossIspIpv6 {
             if (firstBlockedReason == 0) firstBlockedReason = redirectBlocked;
             continue;
           }
-          if (redirectProbeMode == probeUseRedirect && resolvedUrl != null) {
+          if (probe == probeUseRedirect && resolvedUrl != null) {
             finalUrl = resolvedUrl;
           }
         }
@@ -444,5 +499,49 @@ abstract final class CrossIspIpv6 {
       blockedPrefix: firstBlockedReason,
       switchedCdn: false,
     );
+  }
+}
+
+final class _GuardScheduleObserver with WidgetsBindingObserver {
+  bool _observing = false;
+  Timer? _timer;
+
+  void update(
+    bool needTimer,
+    int start,
+    int end,
+    bool inWindow,
+    DateTime? now,
+  ) {
+    _timer?.cancel();
+    _timer = null;
+    if (needTimer != _observing) {
+      _observing = needTimer;
+      if (needTimer) {
+        WidgetsBinding.instance.addObserver(this);
+      } else {
+        WidgetsBinding.instance.removeObserver(this);
+      }
+    }
+    if (!needTimer) return;
+    final cur = now!;
+    final t = cur.hour * 60 + cur.minute;
+    var minutes = (inWindow ? end : start) - t;
+    if (minutes < 1) minutes += 1440;
+    _timer = Timer(
+      Duration(seconds: minutes * 60 - cur.second + 1),
+      CrossIspIpv6.compile,
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_observing) return;
+    if (state == AppLifecycleState.resumed) {
+      CrossIspIpv6.compile();
+    } else if (state == AppLifecycleState.paused) {
+      _timer?.cancel();
+      _timer = null;
+    }
   }
 }

@@ -1980,6 +1980,22 @@ abstract final class Pref {
   static bool get nodeGuardBlockIpHost =>
       _setting.get(SettingBoxKey.nodeGuardBlockIpHost, defaultValue: true);
 
+  static bool get nodeGuardStaticFollowTime => _setting.get(
+    SettingBoxKey.nodeGuardStaticFollowTime,
+    defaultValue: false,
+  );
+
   static int get nodeGuardRedirectProbe =>
       _setting.get(SettingBoxKey.nodeGuardRedirectProbe, defaultValue: 1);
+
+  static bool get nodeGuardProbeFollowTime =>
+      _setting.get(SettingBoxKey.nodeGuardProbeFollowTime, defaultValue: false);
+
+  static bool get nodeGuardProbeTimeoutBlock => _setting.get(
+    SettingBoxKey.nodeGuardProbeTimeoutBlock,
+    defaultValue: true,
+  );
+
+  static bool get nodeGuardToast =>
+      _setting.get(SettingBoxKey.nodeGuardToast, defaultValue: true);
 }
