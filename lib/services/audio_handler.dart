@@ -16,6 +16,7 @@ import 'package:PiliBro/plugin/pl_player/controller.dart';
 import 'package:PiliBro/plugin/pl_player/models/play_status.dart';
 import 'package:PiliBro/services/playback_stats_service.dart';
 import 'package:PiliBro/utils/android/bindings.g.dart';
+import 'package:PiliBro/utils/extension/string_ext.dart';
 import 'package:PiliBro/utils/image_utils.dart';
 import 'package:PiliBro/utils/path_utils.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
@@ -272,7 +273,13 @@ class VideoPlayerServiceHandler extends BaseAudioHandler with SeekHandler {
     // }
     if (data == null) return;
 
-    Uri getUri(String? cover) => Uri.parse(ImageUtils.safeThumbnailUrl(cover));
+    Uri? getUri(String? cover) {
+      if (Platform.isWindows) {
+        final url = cover.http2https;
+        return url.isEmpty ? null : Uri.parse(url);
+      }
+      return Uri.parse(ImageUtils.safeThumbnailUrl(cover));
+    }
 
     final id = '$cid$herotag';
     final MediaItem mediaItem;

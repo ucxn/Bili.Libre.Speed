@@ -564,22 +564,20 @@ class PlPlayerController
   NetworkProfile? playbackNetworkProfile;
   int _networkProfileResolutions = 0;
   bool enableHeart = true;
-  late final String? hwdec = Pref.enableHA ? Pref.hardwareDecoding : null;
+  late final bool enableHardwareRender = Pref.enableHA;
+  late final String hwdec = Pref.hardwareDecoding;
   // 软解时 vd-lavc-o 对解码器没用，改了却照样重建解码器，所以只在安卓硬解时开
-  late final double _operatingRateFromSpeed = Platform.isAndroid && hwdec != null
-      ? Pref.operatingRateFromSpeed
-      : 0;
+  late final double _operatingRateFromSpeed =
+      Platform.isAndroid && hwdec != 'no' ? Pref.operatingRateFromSpeed : 0;
   int _operatingRate = 0;
   // The list is taken literally: mpv tries the entries in order and decodes in
   // software only where 'no' is listed. Without 'no', a file none of them can
   // decode fails to play.
-  late final bool _hwdecAllowsSoftware =
-      hwdec == null || hwdec!.split(',').contains('no');
+  late final bool _hwdecAllowsSoftware = hwdec.split(',').contains('no');
   // 设置页里直通只能单选；平板、电视预设写的是带回退列表的直通，先比较前者
   late final bool mediacodecEmbed =
       hwdec == 'mediacodec_embed' || _embedWithFallback;
-  late final bool _embedWithFallback =
-      hwdec?.startsWith('mediacodec_embed,') ?? false;
+  late final bool _embedWithFallback = hwdec.startsWith('mediacodec_embed,');
   // While playing, hwdec-current is read every few seconds and matched
   // against the user's keywords (settings are taken on each open). Only the
   // decoder actually playing is read: the ones a file switch creates and drops
@@ -1573,7 +1571,7 @@ class PlPlayerController
         },
         subtitle: Pref.subtitlePreference.name,
         danmakuEnabled: enableShowDanmakuAdaptive.value,
-        decoder: hwdec ?? 'software',
+        decoder: hwdec,
       );
       // 配置Player 音轨、字幕等等
       await _createVideoController(dataSource, seekTo, volume, rotate);
@@ -1701,16 +1699,16 @@ class PlPlayerController
       player,
       configuration: VideoControllerConfiguration(
         width: Platform.isWindows
-            ? (hwdec != null && !_hasKnownVideoOutputSize
+            ? (enableHardwareRender && !_hasKnownVideoOutputSize
                   ? 1
                   : (_hasKnownVideoOutputSize ? width : null))
             : null,
         height: Platform.isWindows
-            ? (hwdec != null && !_hasKnownVideoOutputSize
+            ? (enableHardwareRender && !_hasKnownVideoOutputSize
                   ? 1
                   : (_hasKnownVideoOutputSize ? height : null))
             : null,
-        enableHardwareAcceleration: hwdec != null,
+        enableHardwareAcceleration: enableHardwareRender,
         androidAttachSurfaceAfterVideoParameters: false,
         vo: mediacodecEmbed ? 'mediacodec_embed' : null,
         hwdec: mediacodecEmbed ? 'mediacodec' : hwdec,
@@ -1812,7 +1810,7 @@ class PlPlayerController
       ),
       play: false,
     );
-    _hwdecWatchWords = hwdec == null || hwdec == 'no'
+    _hwdecWatchWords = hwdec == 'no'
         ? const []
         : [
             for (final w in Pref.hwdecWatchWords.split(RegExp(r'\s+')))
@@ -1897,7 +1895,7 @@ class PlPlayerController
     assert(_subscriptions == null);
     final stream = player.stream;
     _subscriptions = [
-      if (Platform.isWindows && hwdec != null)
+      if (Platform.isWindows && enableHardwareRender)
         stream.videoParams.listen((params) {
           final dw = params.dw;
           final dh = params.dh;

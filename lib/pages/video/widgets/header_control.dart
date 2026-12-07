@@ -18,7 +18,6 @@ import 'package:PiliBro/http/loading_state.dart';
 import 'package:PiliBro/http/video.dart';
 import 'package:PiliBro/models/common/super_resolution_type.dart';
 import 'package:PiliBro/models/common/video/base_quality.dart';
-import 'package:PiliBro/models/common/video/cdn_type.dart';
 import 'package:PiliBro/models/common/video/video_decode_type.dart';
 import 'package:PiliBro/models/video/play/url.dart';
 import 'package:PiliBro/models_new/video/video_play_info/subtitle.dart';
@@ -27,7 +26,6 @@ import 'package:PiliBro/pages/danmaku/danmaku_model.dart';
 import 'package:PiliBro/pages/setting/models/play_settings.dart'
     show showPlayerVolumeDialog;
 import 'package:PiliBro/pages/setting/widgets/popup_item.dart';
-import 'package:PiliBro/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliBro/pages/video/controller.dart';
 import 'package:PiliBro/pages/video/introduction/local/controller.dart';
 import 'package:PiliBro/pages/video/introduction/pgc/controller.dart';
@@ -37,17 +35,15 @@ import 'package:PiliBro/pages/video/introduction/ugc/widgets/menu_row.dart';
 import 'package:PiliBro/pages/video/widgets/header_mixin.dart';
 import 'package:PiliBro/pages/video/widgets/playback_cdn_dialog.dart';
 import 'package:PiliBro/plugin/pl_player/controller.dart';
-import 'package:PiliBro/services/pip_overlay_service.dart';
-import 'package:PiliBro/services/playback_stats_service.dart';
 import 'package:PiliBro/plugin/pl_player/models/data_source.dart';
 import 'package:PiliBro/plugin/pl_player/models/play_repeat.dart';
+import 'package:PiliBro/services/pip_overlay_service.dart';
+import 'package:PiliBro/services/playback_stats_service.dart';
 import 'package:PiliBro/services/shutdown_timer_service.dart'
     show shutdownTimerService, ShutdownPanel;
 import 'package:PiliBro/utils/accounts.dart';
 import 'package:PiliBro/utils/accounts/account.dart';
 import 'package:PiliBro/utils/android/android_helper.dart';
-import 'package:PiliBro/utils/android/bindings.g.dart';
-import 'package:PiliBro/utils/connectivity_utils.dart';
 import 'package:PiliBro/utils/extension/num_ext.dart';
 import 'package:PiliBro/utils/extension/string_ext.dart';
 import 'package:PiliBro/utils/image_utils.dart';
@@ -60,7 +56,6 @@ import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:PiliBro/utils/storage_utils.dart';
 import 'package:PiliBro/utils/subtitle_utils.dart';
 import 'package:PiliBro/utils/utils.dart';
-import 'package:PiliBro/utils/video_utils.dart';
 import 'package:battery_plus/battery_plus.dart';
 import 'package:canvas_danmaku/canvas_danmaku.dart';
 import 'package:collection/collection.dart';
@@ -68,7 +63,6 @@ import 'package:dio/dio.dart';
 import 'package:easy_debounce/easy_throttle.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show compute, kDebugMode;
-import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
@@ -98,12 +92,66 @@ mixin TimeBatteryMixin<T extends StatefulWidget> on State<T> {
   RxString now = ''.obs;
 
   static const _twoDigits = [
-    '00', '01', '02', '03', '04', '05', '06', '07', '08', '09',
-    '10', '11', '12', '13', '14', '15', '16', '17', '18', '19',
-    '20', '21', '22', '23', '24', '25', '26', '27', '28', '29',
-    '30', '31', '32', '33', '34', '35', '36', '37', '38', '39',
-    '40', '41', '42', '43', '44', '45', '46', '47', '48', '49',
-    '50', '51', '52', '53', '54', '55', '56', '57', '58', '59',
+    '00',
+    '01',
+    '02',
+    '03',
+    '04',
+    '05',
+    '06',
+    '07',
+    '08',
+    '09',
+    '10',
+    '11',
+    '12',
+    '13',
+    '14',
+    '15',
+    '16',
+    '17',
+    '18',
+    '19',
+    '20',
+    '21',
+    '22',
+    '23',
+    '24',
+    '25',
+    '26',
+    '27',
+    '28',
+    '29',
+    '30',
+    '31',
+    '32',
+    '33',
+    '34',
+    '35',
+    '36',
+    '37',
+    '38',
+    '39',
+    '40',
+    '41',
+    '42',
+    '43',
+    '44',
+    '45',
+    '46',
+    '47',
+    '48',
+    '49',
+    '50',
+    '51',
+    '52',
+    '53',
+    '54',
+    '55',
+    '56',
+    '57',
+    '58',
+    '59',
   ];
 
   @override
@@ -125,8 +173,7 @@ mixin TimeBatteryMixin<T extends StatefulWidget> on State<T> {
           '${_twoDigits[time.hour]}:${_twoDigits[time.minute]}:${_twoDigits[time.second]}';
       _clock = Timer(
         Duration(
-          microseconds:
-              1000000 - time.millisecond * 1000 - time.microsecond,
+          microseconds: 1000000 - time.millisecond * 1000 - time.microsecond,
         ),
         tick,
       );
@@ -841,6 +888,10 @@ class HeaderControlState extends State<HeaderControl>
     final hwdec = player.getProperty('hwdec-current');
     final vo = player.getProperty('current-vo');
     final volume = player.getProperty('volume');
+    final outputRect = PlPlayerController.instance?.videoController?.rect.value;
+    final outputRes = outputRect == null
+        ? 'N/A'
+        : '${outputRect.width.toInt()}x${outputRect.height.toInt()}';
     showDialog(
       context: context,
       builder: (context) {
@@ -862,6 +913,14 @@ class HeaderControlState extends State<HeaderControl>
                       subtitle: Text('${state.width}x${state.height}'),
                       onTap: () => Utils.copyText(
                         'Resolution\n${state.width}x${state.height}',
+                      ),
+                    ),
+                    ListTile(
+                      dense: true,
+                      title: const Text("OutputResolution"),
+                      subtitle: Text(outputRes),
+                      onTap: () => Utils.copyText(
+                        'OutputResolution\n$outputRes',
                       ),
                     ),
                     ListTile(
@@ -1010,7 +1069,8 @@ class HeaderControlState extends State<HeaderControl>
                         // update
                         if (!plPlayerController.tempPlayerConf) {
                           setting.put(
-                            plPlayerController.playbackNetworkProfile
+                            plPlayerController
+                                        .playbackNetworkProfile
                                         ?.useCellularPreferences ==
                                     true
                                 ? SettingBoxKey.defaultVideoQaCellular
@@ -1092,7 +1152,8 @@ class HeaderControlState extends State<HeaderControl>
                         // update
                         if (!plPlayerController.tempPlayerConf) {
                           setting.put(
-                            plPlayerController.playbackNetworkProfile
+                            plPlayerController
+                                        .playbackNetworkProfile
                                         ?.useCellularPreferences ==
                                     true
                                 ? SettingBoxKey.defaultAudioQaCellular
@@ -1310,7 +1371,9 @@ class HeaderControlState extends State<HeaderControl>
                   final name =
                       '${videoDetail.title}-${videoDetail.owner?.name}(${videoDetail.owner?.mid})-${videoDetailCtr.bvid}-${videoDetailCtr.cid.value}-${item.lanDoc}.${format.name}'
                           .replaceAll(
-                            Platform.isWindows ? _windowsInvalidFilenameRegExp : '/',
+                            Platform.isWindows
+                                ? _windowsInvalidFilenameRegExp
+                                : '/',
                             '_',
                           );
                   // Reserved characters may not be used in file names. See: https://docs.microsoft.com/en-us/windows/win32/fileio/naming-a-file#naming-conventions
@@ -1880,19 +1943,19 @@ class HeaderControlState extends State<HeaderControl>
                       ),
                     if (Pref.headerBtnCast)
                       SizedBox(
-                      width: btnWidth,
-                      height: btnHeight,
-                      child: IconButton(
-                        tooltip: '投屏',
-                        style: btnStyle,
-                        onPressed: videoDetailCtr.onCast,
-                        icon: const Icon(
-                          Icons.cast,
-                          size: 19,
-                          color: Colors.white,
+                        width: btnWidth,
+                        height: btnHeight,
+                        child: IconButton(
+                          tooltip: '投屏',
+                          style: btnStyle,
+                          onPressed: videoDetailCtr.onCast,
+                          icon: const Icon(
+                            Icons.cast,
+                            size: 19,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
-                    ),
                     if (Pref.headerBtnDownload)
                       SizedBox(
                         width: btnWidth,
@@ -2008,22 +2071,22 @@ class HeaderControlState extends State<HeaderControl>
                 ],
                 if (Pref.headerBtnDmSettings)
                   SizedBox(
-                  width: btnWidth,
-                  height: btnHeight,
-                  child: IconButton(
-                    tooltip: '弹幕设置',
-                    style: btnStyle,
-                    onPressed: showSetDanmaku,
-                    icon: const Icon(
-                      size: 20,
-                      CustomIcons.dm_settings,
-                      color: Colors.white,
+                    width: btnWidth,
+                    height: btnHeight,
+                    child: IconButton(
+                      tooltip: '弹幕设置',
+                      style: btnStyle,
+                      onPressed: showSetDanmaku,
+                      icon: const Icon(
+                        size: 20,
+                        CustomIcons.dm_settings,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
-                ),
                 if (((Platform.isAndroid && PiliAndroidHelper.isPipAvailable) ||
-                    (Platform.isIOS && IOSPipHelper.isAvailable) ||
-                    (PlatformUtils.isDesktop && !isFullScreen)) &&
+                        (Platform.isIOS && IOSPipHelper.isAvailable) ||
+                        (PlatformUtils.isDesktop && !isFullScreen)) &&
                     Pref.headerBtnPip)
                   SizedBox(
                     width: btnWidth,

@@ -24,8 +24,8 @@ import 'package:material_ui/material_ui.dart';
 
 List<SettingsModel> get videoSettings => [
   const SwitchModel(
-    title: '开启专用硬件加速解码',
-    subtitle: '以较低功耗播放视频，若无增益请关闭',
+    title: '硬件渲染输出（GPU 纹理）',
+    subtitle: '默认开启，以低功耗原分辨率输出画面；关闭将退回 CPU 软渲染且直通硬解不可用，仅在画面异常时关闭',
     leading: Icon(Icons.flash_on_outlined),
     setKey: SettingBoxKey.enableHA,
     defaultVal: true,
@@ -265,6 +265,43 @@ List<SettingsModel> get videoSettings => [
         '当前：${Pref.muteAboveSpeed == 0 ? '不静音' : '${_speedText(Pref.muteAboveSpeed)} 倍'}（--af=$af）',
     },
     onTap: _showMuteAboveSpeedDialog,
+  ),
+  NormalModel(
+    title: '强制纯 CPU 软解',
+    leading: const Icon(Icons.developer_board_outlined),
+    getSubtitle: () => Pref.hardwareDecoding == HwDecType.no.hwdec
+        ? '已开启（--hwdec=no），再次点击还原原硬解列表'
+        : '已关闭（使用下方硬解模式列表）；开启时会备份原列表并临时改为 no',
+    getTrailing: (_) => IgnorePointer(
+      child: Switch(
+        value: Pref.hardwareDecoding == HwDecType.no.hwdec,
+        onChanged: (_) {},
+      ),
+    ),
+    onTap: (_, setState) async {
+      final current = Pref.hardwareDecoding;
+      if (current == HwDecType.no.hwdec) {
+        final backup = GStorage.setting.get(
+          SettingBoxKey.hardwareDecodingBackup,
+        );
+        await GStorage.setting.put(
+          SettingBoxKey.hardwareDecoding,
+          backup is String && backup.isNotEmpty && backup != HwDecType.no.hwdec
+              ? backup
+              : HwDecType.kHwdec,
+        );
+      } else {
+        await GStorage.setting.put(
+          SettingBoxKey.hardwareDecodingBackup,
+          current,
+        );
+        await GStorage.setting.put(
+          SettingBoxKey.hardwareDecoding,
+          HwDecType.no.hwdec,
+        );
+      }
+      setState();
+    },
   ),
   NormalModel(
     title: '硬解模式',

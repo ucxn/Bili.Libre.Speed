@@ -31,6 +31,7 @@ abstract final class SettingBoxKey {
       liveBufferSize = 'liveBufferSize',
       liveBufferSec = 'liveBufferSec',
       hardwareDecoding = 'hardwareDecoding',
+      hardwareDecodingBackup = 'hardwareDecodingBackup',
       videoSync = 'videoSync',
       autosync = 'autosync',
       operatingRateFromSpeed = 'operatingRateFromSpeed',
