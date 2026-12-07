@@ -470,6 +470,8 @@ abstract final class SettingBoxKey {
       nodeGuardProbeSchedule = 'nodeGuardProbeSchedule',
       nodeGuardProbeUseRedirect = 'nodeGuardProbeUseRedirect',
       nodeGuardProbeTimeoutBlock = 'nodeGuardProbeTimeoutBlock',
+      nodeGuardDirectHostCache = 'nodeGuardDirectHostCache',
+      nodeGuardCacheAudit = 'nodeGuardCacheAudit',
       nodeGuardToastMode = 'nodeGuardToastMode';
 }
 

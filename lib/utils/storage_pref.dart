@@ -2006,6 +2006,16 @@ abstract final class Pref {
     defaultValue: true,
   );
 
+  static bool get nodeGuardDirectHostCache => _setting.get(
+    SettingBoxKey.nodeGuardDirectHostCache,
+    defaultValue: true,
+  );
+
+  static bool get nodeGuardCacheAudit => _setting.get(
+    SettingBoxKey.nodeGuardCacheAudit,
+    defaultValue: false,
+  );
+
   static int get nodeGuardToastMode => _setting.get(
     SettingBoxKey.nodeGuardToastMode,
     defaultValue: PlatformUtils.isMobile ? 1 : 2,

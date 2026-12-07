@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:PiliBro/common/widgets/custom_toast.dart';
 import 'package:PiliBro/models/common/video/cdn_type.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:PiliBro/utils/video_utils.dart';
@@ -94,6 +95,8 @@ abstract final class CrossIspIpv6 {
   static int pcdnProbeSchedule = Pref.nodeGuardProbeSchedule;
   static bool probeUseRedirect = Pref.nodeGuardProbeUseRedirect;
   static bool probeTimeoutBlock = Pref.nodeGuardProbeTimeoutBlock;
+  static bool directHostCache = Pref.nodeGuardDirectHostCache;
+  static bool cacheAudit = Pref.nodeGuardCacheAudit;
   static int nodeGuardToastMode = Pref.nodeGuardToastMode;
 
   // 编译后的起播热路径状态：只在启动、改设置、唯一共享时间点翻转或回前台时更新，起播时不碰系统时钟
@@ -110,6 +113,7 @@ abstract final class CrossIspIpv6 {
 
   // 进程级直连免检缓存（首跳 2xx 不 302 的主机名），随切网 / 改设置 / 状态翻转清空，零时钟零 TTL
   static final Set<String> _directHosts = <String>{};
+  static final Set<String> _auditingHosts = <String>{};
 
   static int? _cachedLocalPrefix;
   static Future<int>? _inFlightLocalProbe;
@@ -426,16 +430,26 @@ abstract final class CrossIspIpv6 {
   }
 
   // 探测 301/302/307/308 跳转目标，单次 RTT 顺带检查静态异常节点与跨网 IPv6
-  static Future<(String? url, int blockedReason)> _probeRedirect(
+  static Future<(String? url, int blockedReason, String? targetHost)>
+  _probeRedirect(
     String url,
     String host,
     int localPrefix,
     bool checkStatic,
     bool checkIpv6,
-    Map<String, int> hostCache,
-  ) async {
-    if (_directHosts.contains(host)) return (url, 0);
+    Map<String, int> hostCache, {
+    bool bypassDirectCache = false,
+  }) async {
+    if (!bypassDirectCache && directHostCache && _directHosts.contains(host)) {
+      if (cacheAudit) {
+        unawaited(
+          _auditDirectHost(url, host, localPrefix, checkStatic, checkIpv6),
+        );
+      }
+      return (url, 0, null);
+    }
     var curUrl = url;
+    String? lastTargetHost;
     for (var hop = 0; hop < 3; hop++) {
       try {
         final curUri = Uri.parse(curUrl);
@@ -460,10 +474,11 @@ abstract final class CrossIspIpv6 {
           res.drain<void>().ignore();
           final nextUrl = curUri.resolve(location).toString();
           final nextHost = extractHost(nextUrl);
+          lastTargetHost = nextHost;
           if (nextHost != null) {
             if (checkStatic) {
               final staticBlocked = checkStaticBlock(nextUrl, nextHost);
-              if (staticBlocked != 0) return (null, staticBlocked);
+              if (staticBlocked != 0) return (null, staticBlocked, nextHost);
             }
             if (checkIpv6 && localPrefix > 0) {
               final blocked = hostCache[nextHost] ??=
@@ -471,7 +486,7 @@ abstract final class CrossIspIpv6 {
                     nextHost,
                     localPrefix,
                   );
-              if (blocked != 0) return (null, blocked);
+              if (blocked != 0) return (null, blocked, nextHost);
             }
           }
           curUrl = nextUrl;
@@ -482,17 +497,104 @@ abstract final class CrossIspIpv6 {
         } else {
           res.listen((_) {}).cancel();
         }
-        if (hop == 0 && status >= 200 && status < 300) {
+        if (!bypassDirectCache &&
+            directHostCache &&
+            hop == 0 &&
+            status >= 200 &&
+            status < 300) {
           _directHosts.add(host);
         }
-        return (curUrl, 0);
+        return (curUrl, 0, lastTargetHost);
       } catch (_) {
         return probeTimeoutBlock
-            ? (null, blockReasonProbeTimeout)
-            : (curUrl, 0);
+            ? (null, blockReasonProbeTimeout, lastTargetHost)
+            : (curUrl, 0, lastTargetHost);
       }
     }
-    return (curUrl, 0);
+    return (curUrl, 0, lastTargetHost);
+  }
+
+  static Future<void> _auditDirectHost(
+    String url,
+    String host,
+    int localPrefix,
+    bool checkStatic,
+    bool checkIpv6,
+  ) async {
+    if (!_auditingHosts.add(host)) return;
+    try {
+      final (resolvedUrl, blocked, targetHost) = await _probeRedirect(
+        url,
+        host,
+        localPrefix,
+        checkStatic,
+        checkIpv6,
+        <String, int>{},
+        bypassDirectCache: true,
+      );
+      if (blocked != 0) {
+        _directHosts.remove(host);
+        final route = targetHost != null && targetHost != host
+            ? '${describeHost(host)} → ${describeHost(targetHost)}'
+            : describeHost(host);
+        showCdnSwitchToast(
+          '缓存复核翻车：$route 实测命中${describeReason(blocked)}',
+          style: CdnToastStyle.cacheAnomaly,
+          displayTime: const Duration(seconds: 5),
+        );
+      } else if (resolvedUrl != null && resolvedUrl != url) {
+        _directHosts.remove(host);
+        final next = targetHost ?? extractHost(resolvedUrl);
+        final route = next != null && next != host
+            ? '${describeHost(host)} → ${describeHost(next)}'
+            : describeHost(host);
+        showCdnSwitchToast(
+          '缓存复核翻车：$route 实测已 302 跳转（目标放行）',
+          style: CdnToastStyle.cacheAnomaly,
+          displayTime: const Duration(seconds: 5),
+        );
+      }
+    } finally {
+      _auditingHosts.remove(host);
+    }
+  }
+
+  static Future<void> _auditBlockedHost(
+    String url,
+    String host,
+    int cachedReason,
+    int localPrefix,
+    bool checkIpv6FirstHop,
+    bool runProbe,
+    bool checkStatic,
+    bool checkIpv6OnRedirect,
+  ) async {
+    if (!_auditingHosts.add(host)) return;
+    try {
+      if (checkIpv6FirstHop) {
+        final ipv6Blocked = await _lookupBlockedIpv6Prefix(host, localPrefix);
+        if (ipv6Blocked != 0) return;
+      }
+      if (runProbe) {
+        final (_, redirectBlocked, _) = await _probeRedirect(
+          url,
+          host,
+          localPrefix,
+          checkStatic,
+          checkIpv6OnRedirect,
+          <String, int>{},
+          bypassDirectCache: true,
+        );
+        if (redirectBlocked != 0) return;
+      }
+      showCdnSwitchToast(
+        '缓存复核误杀：${describeHost(host)} 原拦（${describeReason(cachedReason)}），复测已放行',
+        style: CdnToastStyle.cacheAnomaly,
+        displayTime: const Duration(seconds: 5),
+      );
+    } finally {
+      _auditingHosts.remove(host);
+    }
   }
 
   static Future<CrossIspPickResult?> pickCandidate(
@@ -540,6 +642,20 @@ abstract final class CrossIspIpv6 {
         }
         final cached = hostCache[host];
         if (cached != null && cached != 0) {
+          if (cacheAudit) {
+            unawaited(
+              _auditBlockedHost(
+                url,
+                host,
+                cached,
+                localPrefix,
+                checkIpv6FirstHop,
+                runProbe,
+                _probeCheckStatic,
+                checkIpv6OnRedirect,
+              ),
+            );
+          }
           if (firstBlockedReason == 0) firstBlockedReason = cached;
           continue;
         }
@@ -553,7 +669,7 @@ abstract final class CrossIspIpv6 {
         }
         var finalUrl = url;
         if (runProbe) {
-          final (resolvedUrl, redirectBlocked) = await _probeRedirect(
+          final (resolvedUrl, redirectBlocked, _) = await _probeRedirect(
             url,
             host,
             localPrefix,

@@ -96,7 +96,7 @@ class NotifyWarning extends StatelessWidget {
   }
 }
 
-enum CdnToastStyle { switched, audio, fallback, error }
+enum CdnToastStyle { switched, audio, fallback, error, cacheAnomaly }
 
 void showCdnSwitchToast(
   String msg, {
@@ -165,6 +165,19 @@ class CdnSwitchToast extends StatelessWidget {
         colorScheme.error,
         Icons.warning_amber_rounded,
       ),
+      CdnToastStyle.cacheAnomaly => isDark
+          ? (
+              const Color(0xFF31105E),
+              const Color(0xFFF3E5FF),
+              const Color(0xFFC084FC),
+              Icons.science_rounded,
+            )
+          : (
+              const Color(0xFF6D28D9),
+              const Color(0xFFFFFFFF),
+              const Color(0xFFE9D5FF),
+              Icons.science_rounded,
+            ),
     };
     return Container(
       margin: EdgeInsets.only(
@@ -174,9 +187,18 @@ class CdnSwitchToast extends StatelessWidget {
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
       decoration: BoxDecoration(
-        color: bg.withValues(alpha: CustomToast.toastOpacity.clamp(0.88, 1.0)),
+        color: bg.withValues(
+          alpha: style == CdnToastStyle.cacheAnomaly
+              ? 0.96
+              : CustomToast.toastOpacity.clamp(0.88, 1.0),
+        ),
         borderRadius: const BorderRadius.all(Radius.circular(12)),
-        border: Border.all(color: accent.withValues(alpha: 0.75), width: 1.2),
+        border: Border.all(
+          color: accent.withValues(
+            alpha: style == CdnToastStyle.cacheAnomaly ? 0.95 : 0.75,
+          ),
+          width: style == CdnToastStyle.cacheAnomaly ? 1.8 : 1.2,
+        ),
         boxShadow: [
           BoxShadow(
             color: colorScheme.shadow.withValues(alpha: 0.18),
@@ -191,7 +213,9 @@ class CdnSwitchToast extends StatelessWidget {
           Icon(
             icon,
             size: 18,
-            color: style == CdnToastStyle.audio || style == CdnToastStyle.fallback
+            color: style == CdnToastStyle.audio ||
+                    style == CdnToastStyle.fallback ||
+                    (style == CdnToastStyle.cacheAnomaly && isDark)
                 ? accent
                 : fg,
           ),

@@ -482,6 +482,8 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
   bool _strict = CrossIspIpv6.strictMatch;
   int _toastMode = CrossIspIpv6.toastMode;
   int _ipv6ProbeSchedule = CrossIspIpv6.ipv6ProbeSchedule;
+  bool _directHostCache = CrossIspIpv6.directHostCache;
+  bool _cacheAudit = CrossIspIpv6.cacheAudit;
 
   int? _localPrefix = CrossIspIpv6.cachedLocalPrefix;
   late bool _probing = _localPrefix == null;
@@ -517,6 +519,55 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
     CrossIspIpv6.invalidateHostCache();
     GStorage.setting.put(SettingBoxKey.avoidCrossIspIpv6Matrix, next);
     setState(() => _matrix = next);
+  }
+
+  Widget _buildCacheToggleRow({
+    required ColorScheme colorScheme,
+    required String title,
+    required String subtitle,
+    required bool value,
+    required String onLabel,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontSize: 14)),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: TextStyle(fontSize: 12, color: colorScheme.outline),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          SegmentedButton<bool>(
+            showSelectedIcon: false,
+            style: SegmentedButton.styleFrom(
+              visualDensity: const VisualDensity(horizontal: -2, vertical: -3),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              textStyle: const TextStyle(fontSize: 12),
+            ),
+            segments: [
+              const ButtonSegment<bool>(value: false, label: Text('关闭')),
+              ButtonSegment<bool>(value: true, label: Text(onLabel)),
+            ],
+            selected: {value},
+            onSelectionChanged: (s) {
+              final next = s.first;
+              if (next != value) onChanged(next);
+            },
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildModeOption({
@@ -857,6 +908,39 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
                             v,
                           );
                           setState(() => _ipv6ProbeSchedule = v);
+                        },
+                      ),
+                      const SizedBox(height: 4),
+                      _buildCacheToggleRow(
+                        colorScheme: colorScheme,
+                        title: '直连域名进程内免复探',
+                        subtitle: '首跳未跳转的直连域名在本次运行期间免去重复 302 探测，降低后续起播延迟',
+                        value: _directHostCache,
+                        onLabel: '开启',
+                        onChanged: (v) {
+                          CrossIspIpv6.directHostCache = v;
+                          if (!v) CrossIspIpv6.invalidateHostCache();
+                          GStorage.setting.put(
+                            SettingBoxKey.nodeGuardDirectHostCache,
+                            v,
+                          );
+                          setState(() => _directHostCache = v);
+                        },
+                      ),
+                      _buildCacheToggleRow(
+                        colorScheme: colorScheme,
+                        title: '缓存后台复核',
+                        subtitle:
+                            '开启后命中缓存依然零等待起播，同时在后台静默复测直连名单与页内拦截名单，仅在直连翻脸 302 或页内误杀时弹出紫色提示',
+                        value: _cacheAudit,
+                        onLabel: '复核',
+                        onChanged: (v) {
+                          CrossIspIpv6.cacheAudit = v;
+                          GStorage.setting.put(
+                            SettingBoxKey.nodeGuardCacheAudit,
+                            v,
+                          );
+                          setState(() => _cacheAudit = v);
                         },
                       ),
                       const Divider(height: 16),
