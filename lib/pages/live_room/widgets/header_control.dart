@@ -13,7 +13,6 @@ import 'package:PiliBro/plugin/pl_player/widgets/common_btn.dart';
 import 'package:PiliBro/services/shutdown_timer_service.dart'
     show shutdownTimerService;
 import 'package:PiliBro/utils/android/android_helper.dart';
-import 'package:PiliBro/utils/android/bindings.g.dart';
 import 'package:PiliBro/utils/extension/context_ext.dart';
 import 'package:PiliBro/utils/extension/size_ext.dart';
 import 'package:PiliBro/utils/extension/string_ext.dart';

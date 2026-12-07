@@ -187,7 +187,7 @@ abstract final class PlaybackArchiveService {
     try {
       final historical = await loadRawArchive();
       final active = PlaybackStatsService.advancedData();
-      return Isolate.run(
+      return await Isolate.run(
         () => const JsonEncoder.withIndent('  ').convert({
           '活动统计': active,
           '历史归档原语': historical,

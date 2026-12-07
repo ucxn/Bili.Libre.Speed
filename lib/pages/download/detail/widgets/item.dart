@@ -10,14 +10,12 @@ import 'package:PiliBro/common/widgets/progress_bar/video_progress_indicator.dar
 import 'package:PiliBro/common/widgets/select_mask.dart';
 import 'package:PiliBro/models/common/badge_type.dart';
 import 'package:PiliBro/models/common/sponsor_block/segment_type.dart';
-import 'package:PiliBro/models/common/video/base_quality.dart';
 import 'package:PiliBro/models/common/video/source_type.dart';
 import 'package:PiliBro/pages/audio/view.dart';
 import 'package:PiliBro/models_new/download/bili_download_entry_info.dart';
 import 'package:PiliBro/pages/common/multi_select/base.dart';
 import 'package:PiliBro/pages/download/downloading/view.dart';
 import 'package:PiliBro/services/download/download_service.dart';
-import 'package:PiliBro/utils/cache_manager.dart';
 import 'package:PiliBro/utils/duration_utils.dart';
 import 'package:PiliBro/utils/extension/num_ext.dart';
 import 'package:PiliBro/utils/page_utils.dart';

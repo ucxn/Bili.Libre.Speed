@@ -1,16 +1,12 @@
 import 'package:PiliBro/common/style.dart';
-import 'package:PiliBro/common/widgets/badge.dart';
 import 'package:PiliBro/common/widgets/image/network_img_layer.dart';
-import 'package:PiliBro/common/widgets/progress_bar/video_progress_indicator.dart';
 import 'package:PiliBro/common/widgets/select_mask.dart';
 import 'package:PiliBro/http/search.dart';
 import 'package:PiliBro/http/user.dart';
-import 'package:PiliBro/models/common/badge_type.dart';
 import 'package:PiliBro/models_new/history/list.dart';
 import 'package:PiliBro/models_new/video/video_detail/dimension.dart';
 import 'package:PiliBro/pages/common/multi_select/base.dart';
 import 'package:PiliBro/utils/date_utils.dart';
-import 'package:PiliBro/utils/duration_utils.dart';
 import 'package:PiliBro/utils/id_utils.dart';
 import 'package:PiliBro/utils/page_utils.dart';
 import 'package:PiliBro/utils/platform_utils.dart';

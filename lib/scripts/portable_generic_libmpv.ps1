@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Dir)
+﻿param([Parameter(Mandatory)][string]$Dir)
 $ErrorActionPreference = "Stop"
 
 # 便携包的 libmpv 换成通用 x86_64 版：安装包用 x86-64-v3（需要 AVX2），便携包给不支持 AVX2 的电脑兜底。
@@ -11,7 +11,7 @@ $Archive = Join-Path $Tmp $Name
 New-Item -ItemType Directory -Force -Path $Tmp | Out-Null
 Invoke-WebRequest "https://github.com/My-Responsitories/libmpv-win32-video-cmake/releases/download/20260911/$Name" -OutFile $Archive
 if ((Get-FileHash $Archive -Algorithm MD5).Hash -ne $Md5) { throw "MD5 mismatch: $Name" }
-7z e $Archive "-o$Tmp" libmpv-2.dll -y | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "7z failed: $Name" }
+tar -xf $Archive -C $Tmp libmpv-2.dll
+if ($LASTEXITCODE -ne 0) { throw "tar failed: $Name" }
 Copy-Item (Join-Path $Tmp "libmpv-2.dll") $Dir -Force
 Copy-Item "windows/packaging/portable/*.txt" $Dir

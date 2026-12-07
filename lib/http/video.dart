@@ -667,7 +667,7 @@ abstract final class VideoHttp {
     RcmdVideoItemAppModel item, {
     int? reasonId,
     int? feedbackId,
-  }) async {
+  }) {
     assert((reasonId != null) ^ (feedbackId != null));
     return _feedDislikeRequest(Api.feedDislike, item, {
       'reason_id': ?reasonId,

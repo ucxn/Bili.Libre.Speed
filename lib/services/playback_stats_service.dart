@@ -7,8 +7,7 @@ import 'package:PiliBro/utils/accounts.dart';
 import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/services/playback_archive_service.dart';
 import 'package:PiliBro/services/watch_log_service.dart';
-import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, debugPrint, kDebugMode;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/widgets.dart';
 
 typedef _Target = ({

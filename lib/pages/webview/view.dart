@@ -9,7 +9,6 @@ import 'package:PiliBro/main.dart' show webViewEnvironment;
 import 'package:PiliBro/models/common/webview_menu_type.dart';
 import 'package:PiliBro/plugin/linux_webview.dart';
 import 'package:PiliBro/utils/app_scheme.dart';
-import 'package:PiliBro/utils/cache_manager.dart';
 import 'package:PiliBro/utils/extension/num_ext.dart';
 import 'package:PiliBro/utils/extension/string_ext.dart';
 import 'package:PiliBro/utils/linux_cookie_manager.dart';

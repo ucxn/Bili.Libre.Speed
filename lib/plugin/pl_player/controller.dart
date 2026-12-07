@@ -38,7 +38,6 @@ import 'package:PiliBro/services/pip_overlay_service.dart';
 import 'package:PiliBro/services/playback_focus.dart';
 import 'package:PiliBro/services/service_locator.dart';
 import 'package:PiliBro/services/playback_stats_service.dart';
-import 'package:PiliBro/services/service_locator.dart';
 import 'package:PiliBro/utils/accounts.dart';
 import 'package:PiliBro/utils/android/android_helper.dart';
 import 'package:PiliBro/utils/android/bindings.g.dart';
@@ -67,7 +66,6 @@ import 'package:easy_debounce/easy_throttle.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart'
     show DeviceOrientation, HapticFeedback, KeyDownEvent;
-import 'package:flutter/widgets.dart' show WidgetsBinding, WidgetsBindingObserver;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:flutter_volume_controller/flutter_volume_controller.dart';
 import 'package:get/get.dart';
@@ -1780,7 +1778,7 @@ class PlPlayerController
         ...Pref.initBuffer(bufferProfile),
       'video-rotate': ?rotate?.toString(),
       if (!isLive)
-        if (Pref.tempoFilter case final af?) 'af': af,
+        'af': ?Pref.tempoFilter,
     };
 
     String video = dataSource.videoSource;

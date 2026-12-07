@@ -261,7 +261,7 @@ class _SettingPageState extends State<SettingPage> {
         if (!Pref.hideSettingGateway)
           ListTile(
             onTap: () => Get.to(() => const BroTechPage()),
-            leading: Icon(MdiIcons.routerWireless),
+            leading: const Icon(MdiIcons.routerWireless),
             title: Text('路由器高级统计与增强（Bro-Stat）', style: titleStyle),
           ),
       ],

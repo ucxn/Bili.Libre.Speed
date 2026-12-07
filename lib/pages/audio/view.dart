@@ -19,7 +19,6 @@ import 'package:PiliBro/grpc/bilibili/app/listener/v1.pb.dart';
 import 'package:PiliBro/models/common/fav_order_type.dart';
 import 'package:PiliBro/models/common/image_preview_type.dart';
 import 'package:PiliBro/models/common/image_type.dart';
-import 'package:PiliBro/pages/audio/controller.dart';
 import 'package:PiliBro/pages/audio/session.dart';
 import 'package:PiliBro/models_new/download/bili_download_entry_info.dart';
 import 'package:PiliBro/services/download/download_service.dart';

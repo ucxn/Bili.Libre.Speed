@@ -111,7 +111,7 @@ List<SettingsModel> get replySettings => [
           '评论数在 ${Pref.autoReplyTreeMin}~${Pref.autoReplyTreeMax} 条时自动按树状展开，点击左侧改范围',
       leading: const Icon(Icons.account_tree_outlined),
     ),
-    switchModel: SwitchModel.split(
+    switchModel: const SwitchModel.split(
       defaultVal: false,
       setKey: SettingBoxKey.autoReplyTree,
       onTap: _showAutoReplyTreeDialog,

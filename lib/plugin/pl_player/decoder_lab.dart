@@ -87,11 +87,10 @@ extension DecoderLabController on PlPlayerController {
   }
 
   List<DecoderLabMode> get decoderLabModes {
-    final current = hwdec ?? 'no';
     return [
       DecoderLabMode(
-        label: '当前设置 · $current',
-        hwdec: mediacodecEmbed ? 'mediacodec' : current,
+        label: '当前设置 · $hwdec',
+        hwdec: mediacodecEmbed ? 'mediacodec' : hwdec,
         vo: mediacodecEmbed ? 'mediacodec_embed' : null,
         primary: true,
       ),

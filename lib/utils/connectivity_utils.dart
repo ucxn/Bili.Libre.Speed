@@ -4,7 +4,6 @@ import 'package:PiliBro/models/common/network_profile.dart';
 import 'package:PiliBro/models/common/video/video_decode_type.dart';
 import 'package:PiliBro/utils/android/android_helper.dart';
 import 'package:PiliBro/utils/cross_isp_ipv6.dart';
-import 'package:PiliBro/utils/platform_utils.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:PiliBro/utils/windows/network_info.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -338,11 +337,11 @@ abstract final class ConnectivityUtils {
         final checkCellularQuality =
             _cellularQualityMode != 0 && (hasCellularFilter || godMode);
         final carrierName = checkCellularQuality && hasCellularFilter
-            ? await PiliAndroidHelper.networkOperator()
+            ? PiliAndroidHelper.networkOperator()
             : null;
         final flattened = checkCellularQuality && hasCellularFilter
             ? _flattenCellularDetails(
-                await PiliAndroidHelper.subscriptionInfo(),
+                PiliAndroidHelper.subscriptionInfo(),
               )
             : (details: const <String>[], matchValues: const <String>{});
         final matched = checkCellularQuality &&

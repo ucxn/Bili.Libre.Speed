@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 
 import 'package:PiliBro/common/widgets/flutter/list_tile.dart' as app;
 import 'package:PiliBro/common/widgets/scaffold/simple_scaffold.dart';
@@ -226,7 +225,7 @@ class _DesktopIconPageState extends State<DesktopIconPage> {
 abstract final class DesktopIcon {
   static const _channel = MethodChannel('pilibro/desktop_icon');
 
-  static Future<String?> currentBuiltInIcon(List<String> fileNames) async {
+  static Future<String?> currentBuiltInIcon(List<String> fileNames) {
     return _channel.invokeMethod<String>(
       'getCurrentBuiltInIcon',
       {'fileNames': fileNames},

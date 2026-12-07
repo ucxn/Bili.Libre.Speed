@@ -16,7 +16,6 @@ import 'package:PiliBro/utils/storage_key.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:flutter/services.dart'
     show KeyDownEvent, KeyEvent, LogicalKeyboardKey;
-import 'package:flutter/widgets.dart' show FocusManager, KeyEventResult;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 

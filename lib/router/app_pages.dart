@@ -67,7 +67,6 @@ import 'package:PiliBro/pages/setting/models/audio_settings.dart';
 import 'package:PiliBro/pages/setting/pages/playback_stats.dart';
 import 'package:PiliBro/pages/setting/pages/watch_log.dart';
 import 'package:PiliBro/pages/setting/pages/play_speed_set.dart';
-import 'package:PiliBro/pages/setting/pages/playback_stats.dart';
 import 'package:PiliBro/pages/setting/pages/traffic_stats.dart';
 import 'package:PiliBro/pages/setting/view.dart';
 import 'package:PiliBro/pages/settings_search/view.dart';

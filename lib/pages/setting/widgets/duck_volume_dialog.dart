@@ -452,7 +452,7 @@ class _ScenePainter extends CustomPainter {
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    final anchor = geo.right - Offset(0, 6 + radius * 2 + 12);
+    final anchor = geo.right - const Offset(0, 6 + radius * 2 + 12);
     final bubble = Rect.fromLTWH(
       anchor.dx - painter.width / 2 - 8,
       anchor.dy - painter.height - 10,

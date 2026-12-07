@@ -5,7 +5,6 @@ import 'dart:ui';
 import 'package:PiliBro/utils/android/bindings.g.dart';
 import 'package:PiliBro/utils/device_utils.dart';
 import 'package:PiliBro/utils/page_utils.dart';
-import 'package:PiliBro/utils/utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:jni/jni.dart';
 

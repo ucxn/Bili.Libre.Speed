@@ -244,7 +244,7 @@ class _PipWindowState extends State<_PipWindow> {
                         ),
                       ),
                     ),
-                    Positioned(
+                    const Positioned(
                       left: 0,
                       top: 0,
                       child: IconButton(
@@ -252,10 +252,10 @@ class _PipWindowState extends State<_PipWindow> {
                         iconSize: 20,
                         color: Colors.white,
                         onPressed: PipOverlayService.restore,
-                        icon: const Icon(Icons.open_in_full),
+                        icon: Icon(Icons.open_in_full),
                       ),
                     ),
-                    Positioned(
+                    const Positioned(
                       right: 0,
                       top: 0,
                       child: IconButton(
@@ -263,7 +263,7 @@ class _PipWindowState extends State<_PipWindow> {
                         iconSize: 20,
                         color: Colors.white,
                         onPressed: PipOverlayService.close,
-                        icon: const Icon(Icons.close),
+                        icon: Icon(Icons.close),
                       ),
                     ),
                   ],

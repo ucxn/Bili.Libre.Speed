@@ -607,7 +607,7 @@ class _CdnSelectDialogState extends State<CdnSelectDialog> {
             firstByteUs: watch.elapsedMicroseconds,
             bytes: received,
           ));
-          token!.cancel();
+          token.cancel();
           break;
         }
       } catch (_) {
@@ -1203,7 +1203,7 @@ class _CdnSelectDialogState extends State<CdnSelectDialog> {
   }
 
   Future<void> _showDiagnosticHistory(BuildContext context) async {
-    final encoder = const JsonEncoder.withIndent('  ');
+    const encoder = JsonEncoder.withIndent('  ');
     var latestGroups = CdnDiagnosticsService.groupedLatestSnapshot();
     var historyGroups = await CdnDiagnosticsService.groupedHistorySnapshot();
     if (!context.mounted) return;

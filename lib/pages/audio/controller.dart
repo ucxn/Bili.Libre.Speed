@@ -1033,7 +1033,7 @@ class AudioController extends GetxController
   }
 
   bool playPrev() {
-    if (_offlineEntries case final entries?) {
+    if (_offlineEntries != null) {
       if (_offlineIndex <= 0) return false;
       playLocalIndex(_offlineIndex - 1);
       return true;

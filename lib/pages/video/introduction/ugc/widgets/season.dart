@@ -1,13 +1,8 @@
-import 'dart:async';
 import 'package:PiliBro/common/assets.dart';
-import 'package:PiliBro/models_new/video/video_detail/data.dart';
 import 'package:PiliBro/models_new/video/video_detail/episode.dart';
-import 'package:PiliBro/models_new/video/video_detail/section.dart';
 import 'package:PiliBro/models_new/video/video_detail/ugc_season.dart';
-import 'package:PiliBro/pages/video/controller.dart';
 import 'package:PiliBro/pages/video/introduction/ugc/controller.dart';
 import 'package:PiliBro/utils/extension/num_ext.dart';
-import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
 class SeasonPanel extends StatefulWidget {

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 import 'dart:math' show min;
 import 'dart:ui';
 
@@ -35,7 +34,6 @@ import 'package:PiliBro/models_new/media_list/media_list.dart';
 import 'package:PiliBro/models_new/pgc/pgc_info_model/result.dart';
 import 'package:PiliBro/models_new/video/video_detail/data.dart';
 import 'package:PiliBro/models_new/video/video_detail/episode.dart' as ugc;
-import 'package:PiliBro/models_new/video/video_detail/page.dart';
 import 'package:PiliBro/models_new/video/video_pbp/data.dart';
 import 'package:PiliBro/models_new/video/video_play_info/subtitle.dart';
 import 'package:PiliBro/models_new/video/video_stein_edgeinfo/data.dart';
@@ -63,7 +61,6 @@ import 'package:PiliBro/services/playback_stats_service.dart';
 import 'package:PiliBro/services/rcmd_report.dart';
 import 'package:PiliBro/utils/accounts.dart';
 import 'package:PiliBro/utils/audio_first_mode.dart';
-import 'package:PiliBro/utils/connectivity_utils.dart';
 import 'package:PiliBro/utils/cross_isp_ipv6.dart';
 import 'package:PiliBro/utils/extension/context_ext.dart';
 import 'package:PiliBro/utils/extension/iterable_ext.dart';
@@ -1446,11 +1443,11 @@ class VideoDetailController extends GetxController
       AudioItem? audio192;
       var hasHigherAudio = false;
       for (final audio in audioList) {
-        final id = audio.id!;
+        final id = audio.id;
         if (id == cacheAudioQa) exactAudio = audio;
         if (id > cacheAudioQa) hasHigherAudio = true;
         if (id <= cacheAudioQa &&
-            (highestEligibleAudio == null || id > highestEligibleAudio.id!)) {
+            (highestEligibleAudio == null || id > highestEligibleAudio.id)) {
           highestEligibleAudio = audio;
         }
         if (id == AudioQuality.k192.code) audio192 = audio;
@@ -1460,7 +1457,7 @@ class VideoDetailController extends GetxController
           (hasHigherAudio ? audio192 : highestEligibleAudio) ??
           audioList.first;
       audioUrl = _getCdnUrl(firstAudio.playUrls, isAudio: true);
-      if (firstAudio.id case final int id?) {
+      if (firstAudio.id case final int id) {
         currentAudioQa = AudioQuality.fromCode(id);
       }
     } else {

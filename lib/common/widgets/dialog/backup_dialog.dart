@@ -203,7 +203,9 @@ Future<void> _importFile(BuildContext context) async {
   );
   if (result == null || !context.mounted) return;
   if (result.xFile.path.endsWith('.json')) {
-    return _restoreText(context, await result.xFile.readAsString());
+    final text = await result.xFile.readAsString();
+    if (!context.mounted) return;
+    return _restoreText(context, text);
   }
   try {
     if (await BackupService.restoreZip(
@@ -264,7 +266,7 @@ Future<void> showBackupMenu(BuildContext context) => showDialog(
               await sealedExport(
                 context,
                 parts,
-                (seal) async =>
+                (seal) =>
                     Utils.copyText(BackupService.exportJson(parts, seal: seal)),
               );
             }

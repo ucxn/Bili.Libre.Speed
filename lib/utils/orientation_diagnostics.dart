@@ -255,11 +255,9 @@ abstract final class BrotherDiagnosticsCompiler {
     BrotherRuntimeMode mode,
     bool appPhase,
   ) {
-    final candidate = phase.copyWith(runtimeMode: mode);
-    for (final mask in _possibleAllowedMasks(plan, phase)) {
-      if (!(appPhase && mode == BrotherRuntimeMode.appGravity)) {
-        return mode.desc;
-      }
+    if (_possibleAllowedMasks(plan, phase).isNotEmpty &&
+        !(appPhase && mode == BrotherRuntimeMode.appGravity)) {
+      return mode.desc;
     }
     return '${mode.desc}（APP 常规页面不可用）';
   }

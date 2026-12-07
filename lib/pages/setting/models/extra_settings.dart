@@ -1,5 +1,4 @@
 import 'dart:io' show Platform, Directory;
-import 'dart:math' show max;
 
 import 'package:PiliBro/common/widgets/custom_icon.dart';
 import 'package:PiliBro/common/widgets/dialog/simple_dialog_option.dart';
@@ -20,7 +19,6 @@ import 'package:PiliBro/pages/setting/widgets/slider_dialog.dart';
 import 'package:PiliBro/services/download/download_service.dart';
 import 'package:PiliBro/utils/accounts.dart';
 import 'package:PiliBro/utils/android/bindings.g.dart';
-import 'package:PiliBro/utils/cache_manager.dart';
 import 'package:PiliBro/utils/desktop/window_controller.dart';
 import 'package:PiliBro/utils/extension/num_ext.dart';
 import 'package:PiliBro/utils/feed_back.dart';
@@ -683,7 +681,7 @@ Future<void> _showWebviewUaDialog(
       ],
     ),
   );
-  if (type == null) return;
+  if (type == null || !context.mounted) return;
 
   if (type != 2) {
     await GStorage.setting.put(SettingBoxKey.webviewUaType, type);

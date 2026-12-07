@@ -5,7 +5,6 @@ import 'dart:typed_data';
 
 import 'package:PiliBro/http/init.dart';
 import 'package:PiliBro/services/logger.dart';
-import 'package:brotli/brotli.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';

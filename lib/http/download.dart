@@ -8,7 +8,6 @@ import 'package:PiliBro/models/video/play/url.dart';
 import 'package:PiliBro/models_new/download/bili_download_entry_info.dart';
 import 'package:PiliBro/models_new/download/bili_download_media_file_info.dart';
 import 'package:PiliBro/utils/accounts.dart';
-import 'package:PiliBro/utils/extension/iterable_ext.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:PiliBro/utils/video_utils.dart';
 import 'package:collection/collection.dart';

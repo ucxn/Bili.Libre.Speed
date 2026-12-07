@@ -67,7 +67,7 @@ abstract final class CrossIspIpv6 {
 
   static final Map<String, String> _cdnHostNames = {
     for (final cdn in CDNService.values)
-      if (cdn.host case final h?) h: cdn.desc,
+      ?cdn.host: cdn.desc,
   };
 
   static const String _probeUa =

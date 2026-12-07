@@ -130,10 +130,10 @@ abstract final class PcCheck {
               ],
             ),
           ),
-          actions: [
+          actions: const [
             TextButton(
               onPressed: SmartDialog.dismiss,
-              child: const Text('知道了'),
+              child: Text('知道了'),
             ), ],);
       },
     );
@@ -182,10 +182,10 @@ abstract final class PcCheck {
               ],
             ),
           ),
-          actions: [
+          actions: const [
             TextButton(
               onPressed: SmartDialog.dismiss,
-              child: const Text('知道了'),
+              child: Text('知道了'),
             ),
           ],
         );

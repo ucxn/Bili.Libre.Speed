@@ -15,7 +15,6 @@ import 'package:PiliBro/pages/download/download_action_mixin.dart';
 import 'package:PiliBro/services/download/download_service.dart';
 import 'package:PiliBro/utils/grid.dart';
 import 'package:PiliBro/utils/storage.dart';
-import 'package:collection/collection.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart'

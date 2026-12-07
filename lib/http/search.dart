@@ -12,7 +12,6 @@ import 'package:PiliBro/models_new/search/search_rcmd/data.dart';
 import 'package:PiliBro/models_new/search/search_trending/data.dart';
 import 'package:PiliBro/utils/bili_device.dart';
 import 'package:PiliBro/utils/extension/iterable_ext.dart';
-import 'package:PiliBro/utils/request_utils.dart';
 import 'package:PiliBro/utils/wbi_sign.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;

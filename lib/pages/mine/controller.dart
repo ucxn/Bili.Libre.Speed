@@ -15,7 +15,6 @@ import 'package:PiliBro/models_new/later/data.dart';
 import 'package:PiliBro/models_new/later/list.dart';
 import 'package:PiliBro/models_new/sub/sub/data.dart';
 import 'package:PiliBro/models_new/sub/sub/list.dart';
-import 'package:PiliBro/pages/common/common_data_controller.dart';
 import 'package:PiliBro/pages/common/common_list_controller.dart';
 import 'package:PiliBro/services/account_service.dart';
 import 'package:PiliBro/utils/accounts.dart';

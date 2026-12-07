@@ -36,7 +36,6 @@ import 'package:PiliBro/pages/dynamics_repost/view.dart';
 import 'package:PiliBro/utils/extension/get_ext.dart';
 import 'package:PiliBro/utils/grid.dart';
 import 'package:PiliBro/utils/num_utils.dart';
-import 'package:PiliBro/utils/platform_utils.dart';
 import 'package:PiliBro/utils/reply_scheme_helper.dart';
 import 'package:PiliBro/utils/request_utils.dart';
 import 'package:PiliBro/utils/share_utils.dart';

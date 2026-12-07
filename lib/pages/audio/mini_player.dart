@@ -344,9 +344,9 @@ class PlaybackMiniBar extends StatelessWidget {
             );
           },
         ),
-      IconButton(
+      const IconButton(
         tooltip: '关闭',
-        icon: const Icon(Icons.close_rounded),
+        icon: Icon(Icons.close_rounded),
         onPressed: PlaybackBar.clearLastAudio,
       ),
     ],

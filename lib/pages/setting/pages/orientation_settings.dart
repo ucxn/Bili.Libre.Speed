@@ -479,7 +479,7 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
   Future<int?> _directionMaskDialog({
     required String title,
     required int initial,
-  }) async {
+  }) {
     var mask = initial;
     return showDialog<int>(
       context: context,
@@ -559,7 +559,7 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
   Future<int?> _signalMaskDialog({
     required String title,
     required int initial,
-  }) async {
+  }) {
     var mask = initial;
     return showDialog<int>(
       context: context,

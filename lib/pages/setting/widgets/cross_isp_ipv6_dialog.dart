@@ -600,7 +600,7 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
   }
 
   Widget _buildMatrixTable(ColorScheme colorScheme) {
-    final isps = CrossIspIpv6.matrixIsps;
+    const isps = CrossIspIpv6.matrixIsps;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
