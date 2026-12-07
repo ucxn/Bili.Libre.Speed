@@ -24,9 +24,19 @@ on:
         default: false
         type: boolean
       build_win_x64:
-        description: "Build Windows x64"
+        description: "Build Windows x64 (安装包)"
         required: false
         default: true
+        type: boolean
+      build_win_x64_portable:
+        description: "Build Windows x64 (便携RAR)"
+        required: false
+        default: false
+        type: boolean
+      use_local_7940hx:
+        description: "使用哥哥科技的 AMD 7940HX 编译"
+        required: false
+        default: false
         type: boolean
       build_win_arm64:
         description: "Build Windows ARM64 (WoA Native AOT)"
@@ -64,6 +74,7 @@ jobs:
     outputs:
       mac_ts: ${{ steps.check.outputs.mac_ts }}
       ios_ts: ${{ steps.check.outputs.ios_ts }}
+      is_release: ${{ steps.check.outputs.is_release }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -76,6 +87,9 @@ jobs:
         env:
           TAG: ${{ inputs.tag }}
           BUILD_NUMBER: ${{ inputs.build_number }}
+          BUILD_ANDROID: ${{ inputs.build_android }}
+          BUILD_WIN_X64: ${{ inputs.build_win_x64 }}
+          BUILD_WIN_X64_PORTABLE: ${{ inputs.build_win_x64_portable }}
           GH_TOKEN: ${{ github.token }}
         run: |
           if [[ ! "${BUILD_NUMBER}" =~ ^(0|[1-9][0-9]*)$ ]]; then
@@ -98,6 +112,11 @@ jobs:
               echo ".vscode/laptop.svg 不存在，无法生成稳定的 Release 图标链接。"
               exit 1
             fi
+          fi
+          if [[ -n "${TAG}" && "${BUILD_ANDROID}" == "true" && "${BUILD_WIN_X64}" == "true" && "${BUILD_WIN_X64_PORTABLE}" == "true" ]]; then
+            echo "is_release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_release=false" >> "$GITHUB_OUTPUT"
           fi
           echo "mac_ts=$(TZ=Asia/Shanghai date +%y%j%H%M)" >> "$GITHUB_OUTPUT"
           echo "ios_ts=$(TZ=Asia/Shanghai date +%y%m%d-%H%M%S)" >> "$GITHUB_OUTPUT"
@@ -171,12 +190,12 @@ jobs:
         run: lib/scripts/build.ps1 android
 
       - name: Build Android
-        if: ${{ inputs.tag != '' }}
+        if: ${{ needs.validate.outputs.is_release == 'true' }}
         shell: bash
         run: flutter build apk --release --split-per-abi --dart-define-from-file=pili_release.json --no-pub
 
       - name: Build Android (arm64-v8a)
-        if: ${{ inputs.tag == '' }}
+        if: ${{ needs.validate.outputs.is_release != 'true' }}
         shell: bash
         run: flutter build apk --release --target-platform android-arm64 --split-per-abi --dart-define-from-file=pili_release.json --no-pub
 
@@ -189,7 +208,7 @@ jobs:
           done
 
       - name: Upload Android
-        if: ${{ inputs.tag != '' }}
+        if: ${{ needs.validate.outputs.is_release == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: release-android
@@ -198,7 +217,7 @@ jobs:
           retention-days: 7
 
       - name: Upload Android (APK)
-        if: ${{ inputs.tag == '' }}
+        if: ${{ needs.validate.outputs.is_release != 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: PiliBro_android_${{ env.artifact_version }}_arm64-v8a.apk
@@ -485,8 +504,8 @@ jobs:
   win_x64:
     name: Windows x64
     needs: validate
-    if: ${{ inputs.build_win_x64 }}
-    runs-on: windows-latest
+    if: ${{ inputs.build_win_x64 || inputs.build_win_x64_portable }}
+    runs-on: ${{ inputs.use_local_7940hx && 'self-hosted' || 'windows-latest' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -505,30 +524,57 @@ jobs:
           flutter-version-file: pubspec.yaml
           cache: ${{ inputs.tag == '' }}
 
-      - name: Add Inno Setup 7 and WinRAR
+      - name: Ensure Inno Setup 7 and WinRAR
         shell: pwsh
+        env:
+          NEED_SETUP: ${{ inputs.build_win_x64 }}
+          NEED_PORTABLE: ${{ inputs.build_win_x64_portable }}
         run: |
-          $is7 = Join-Path $env:RUNNER_TEMP 'innosetup-7.1.1-x64.exe'
-          Invoke-WebRequest -Uri 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe' -OutFile $is7
-          Start-Process -FilePath $is7 -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ALLUSERS' -Wait
-          choco install winrar --version=7.20.0 -y --no-progress --params="'/English'"
+          $ErrorActionPreference = 'Stop'
 
-          $rar = @(
-            "$env:ProgramFiles\WinRAR\rar.exe",
-            "$env:ProgramFiles(x86)\WinRAR\rar.exe"
-          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if ($env:NEED_SETUP -eq 'true') {
+            $iscc = @(
+              "$env:ProgramFiles\Inno Setup 7\ISCC.exe",
+              "D:\Program Files\Inno Setup 7\ISCC.exe"
+            ) | Where-Object { Test-Path $_ } | Select-Object -First 1
 
-          if (-not $rar) {
-            throw "WinRAR rar.exe not found after installation."
+            if (-not $iscc) {
+              $is7 = Join-Path $env:RUNNER_TEMP 'innosetup-7.1.1-x64.exe'
+              Invoke-WebRequest -Uri 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe' -OutFile $is7
+              Start-Process -FilePath $is7 -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ALLUSERS' -Wait
+              $iscc = "$env:ProgramFiles\Inno Setup 7\ISCC.exe"
+              Copy-Item "windows/packaging/exe/ChineseSimplified.isl" "C:\Program Files\Inno Setup 7\Languages\ChineseSimplified.isl" -Force
+            }
+
+            if (-not (Test-Path $iscc)) {
+              throw "Inno Setup 7 ISCC.exe not found."
+            }
+            "ISCC_EXE=$iscc" >> $env:GITHUB_ENV
+
           }
 
-          & $rar | Select-Object -First 1
-          "RAR_EXE=$rar" >> $env:GITHUB_ENV
+          if ($env:NEED_PORTABLE -eq 'true') {
+            $rar = @(
+              "$env:ProgramFiles\WinRAR\rar.exe",
+              "D:\Program Files\WinRAR\rar.exe",
+              "${env:ProgramFiles(x86)}\WinRAR\rar.exe"
+            ) | Where-Object { Test-Path $_ } | Select-Object -First 1
 
-      - name: Add Chinese language file for Inno Setup
-        shell: pwsh
-        run: |
-          Copy-Item "windows/packaging/exe/ChineseSimplified.isl" "C:\Program Files\Inno Setup 7\Languages\ChineseSimplified.isl"
+            if (-not $rar) {
+              choco install winrar --version=7.20.0 -y --no-progress --params="'/English'"
+              $rar = @(
+                "$env:ProgramFiles\WinRAR\rar.exe",
+                "${env:ProgramFiles(x86)}\WinRAR\rar.exe"
+              ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+            }
+
+            if (-not $rar) {
+              throw "WinRAR rar.exe not found after installation."
+            }
+
+            & $rar | Select-Object -First 1
+            "RAR_EXE=$rar" >> $env:GITHUB_ENV
+          }
 
       - name: Set and Extract version
         shell: pwsh
@@ -576,6 +622,7 @@ jobs:
         run: lib/scripts/sign_windows.ps1 -Files "build/windows/x64/runner/Release/pilibro.exe", "$env:CPU_CHECK_DLL"
 
       - name: Package Windows x64 setup
+        if: ${{ inputs.build_win_x64 }}
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -606,10 +653,11 @@ jobs:
           $iss = $iss -replace 'OutputDir=\.', ('OutputDir=' + $outDir.FullName)
           $x64Iss = Join-Path $env:RUNNER_TEMP 'pilibro_x64.iss'
           [System.IO.File]::WriteAllText($x64Iss, $iss, [System.Text.UTF8Encoding]::new($true))
-          & "C:\Program Files\Inno Setup 7\ISCC.exe" "/DCPU_CHECK_DLL=$env:CPU_CHECK_DLL" "/DALLOW_PRIVILEGE_DIALOG" "/DINNO7_X64" $x64Iss
+          & $env:ISCC_EXE "/DCPU_CHECK_DLL=$env:CPU_CHECK_DLL" "/DALLOW_PRIVILEGE_DIALOG" "/DINNO7_X64" $x64Iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Sign Windows x64 setup
+        if: ${{ inputs.build_win_x64 }}
         shell: pwsh
         env:
           SIGN_KEYSTORE_BASE64: ${{ secrets.SIGN_KEYSTORE_BASE64 }}
@@ -619,18 +667,19 @@ jobs:
         run: lib/scripts/sign_windows.ps1 -Files "PiliBro-Win-Setup/PiliBro_windows_${{ env.artifact_version }}_x64_AMD64.exe"
 
       - name: Prepare Portable Directory
+        if: ${{ inputs.build_win_x64_portable }}
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path "Release/PiliBro-Win" | Out-Null
           Move-Item "build/windows/x64/runner/Release/*" "Release/PiliBro-Win/"
 
       - name: Portable uses generic x86_64 libmpv
-        if: ${{ inputs.tag != '' }}
+        if: ${{ inputs.build_win_x64_portable }}
         shell: pwsh
         run: lib/scripts/portable_generic_libmpv.ps1 Release/PiliBro-Win
 
       - name: Compress portable RAR
-        if: ${{ inputs.tag != '' }}
+        if: ${{ inputs.build_win_x64_portable }}
         shell: pwsh
         run: |
           Copy-Item "windows/packaging/win32/Win7 跑不了？报错：参考方案！.txt" "Release/PiliBro-Win/"
@@ -639,7 +688,26 @@ jobs:
             exit $LASTEXITCODE
           }
 
+      - name: Save local Windows artifacts (skip upload)
+        if: ${{ inputs.use_local_7940hx && needs.validate.outputs.is_release != 'true' }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $runnerRoot = Split-Path (Split-Path $env:RUNNER_WORKSPACE -Parent) -Parent
+          $outDir = Join-Path $runnerRoot '_output'
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          $files = @(
+            Get-ChildItem -Path "PiliBro-Win-Setup/PiliBro_windows_*_x64_AMD64.exe" -ErrorAction SilentlyContinue
+            Get-ChildItem -Path "PiliBro_windows_*_x64_portable.rar" -ErrorAction SilentlyContinue
+          )
+          foreach ($f in $files) {
+            $dest = Join-Path $outDir $f.Name
+            Copy-Item -Path $f.FullName -Destination $dest -Force
+            Write-Host "Saved local artifact: $dest"
+          }
+
       - name: Upload Windows setup
+        if: ${{ inputs.build_win_x64 && needs.validate.outputs.is_release == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: release-windows-setup
@@ -647,12 +715,32 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Upload Windows setup (EXE)
+        if: ${{ inputs.build_win_x64 && needs.validate.outputs.is_release != 'true' && !inputs.use_local_7940hx }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: PiliBro_windows_${{ env.artifact_version }}_x64_AMD64.exe
+          path: PiliBro-Win-Setup/PiliBro_windows_*_x64_AMD64.exe
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Upload Windows portable
-        if: ${{ inputs.tag != '' }}
+        if: ${{ inputs.build_win_x64_portable && needs.validate.outputs.is_release == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: release-windows-portable
           path: PiliBro_windows_*_x64_portable.rar
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload Windows portable (RAR)
+        if: ${{ inputs.build_win_x64_portable && needs.validate.outputs.is_release != 'true' && !inputs.use_local_7940hx }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: PiliBro_windows_${{ env.artifact_version }}_x64_portable.rar
+          path: PiliBro_windows_*_x64_portable.rar
+          archive: false
           if-no-files-found: error
           retention-days: 7
 
@@ -778,7 +866,7 @@ jobs:
     if: >-
       ${{
         always() &&
-        inputs.tag != '' &&
+        needs.validate.outputs.is_release == 'true' &&
         needs.validate.result == 'success' &&
         needs.android.result == 'success' &&
         needs.win_x64.result == 'success' &&
