@@ -27,10 +27,15 @@ abstract final class CrossIspIpv6 {
   static const int probeKeepOriginal = 1;
   static const int probeUseRedirect = 2;
 
+  static const int toastOff = 0;
+  static const int toastFallbackOnly = 1;
+  static const int toastAlways = 2;
+
   static const int blockReasonPcdnDomain = -1;
   static const int blockReasonNonStdPort = -2;
   static const int blockReasonIpHost = -3;
   static const int blockReasonProbeTimeout = -4;
+  static const int blockReasonMinorIsp = -5;
 
   static const int prefixCu = 0x2408;
   static const int prefixCm = 0x2409;
@@ -79,16 +84,17 @@ abstract final class CrossIspIpv6 {
   static int endMinutes = Pref.avoidCrossIspIpv6End;
   // false = 白名单模式（仅看系统 RFC 6724 排第一的 IPv6）；true = 黑名单模式（任一 IPv6 命中即拦）
   static bool strictMatch = Pref.avoidCrossIspIpv6Strict;
-  static bool showToast = Pref.avoidCrossIspIpv6Toast;
+  static int toastMode = Pref.avoidCrossIspIpv6ToastMode;
 
   static bool blockPcdnDomain = Pref.nodeGuardBlockPcdnDomain;
   static bool blockNonStdPort = Pref.nodeGuardBlockNonStdPort;
   static bool blockIpHost = Pref.nodeGuardBlockIpHost;
+  static bool blockMinorIsp = Pref.nodeGuardBlockMinorIsp;
   static bool staticFollowTime = Pref.nodeGuardStaticFollowTime;
   static int redirectProbeMode = Pref.nodeGuardRedirectProbe;
   static bool probeFollowTime = Pref.nodeGuardProbeFollowTime;
   static bool probeTimeoutBlock = Pref.nodeGuardProbeTimeoutBlock;
-  static bool nodeGuardToast = Pref.nodeGuardToast;
+  static int nodeGuardToastMode = Pref.nodeGuardToastMode;
 
   // 编译后的起播热路径状态：只在启动、改设置、唯一共享时间点翻转或回前台时更新，起播时不碰系统时钟
   static bool active = false;
@@ -106,13 +112,18 @@ abstract final class CrossIspIpv6 {
       blockPcdnDomain ||
       blockNonStdPort ||
       blockIpHost ||
+      blockMinorIsp ||
       redirectProbeMode != probeOff;
 
-  static bool shouldToast(int reason) =>
-      reason > 0 ? showToast : (reason < 0 && nodeGuardToast);
+  static bool shouldToast(int reason, {bool isFallback = false}) {
+    if (reason == 0) return false;
+    final m = reason > 0 ? toastMode : nodeGuardToastMode;
+    return m == toastAlways || (m == toastFallbackOnly && isFallback);
+  }
 
   static void compile() {
-    final hasStatic = blockPcdnDomain || blockNonStdPort || blockIpHost;
+    final hasStatic =
+        blockPcdnDomain || blockNonStdPort || blockIpHost || blockMinorIsp;
     final hasProbe = redirectProbeMode != probeOff;
     final s = startMinutes;
     final e = endMinutes;
@@ -168,6 +179,7 @@ abstract final class CrossIspIpv6 {
     blockReasonNonStdPort => '非标准端口',
     blockReasonIpHost => '纯 IP 节点',
     blockReasonProbeTimeout => '302 探测超时',
+    blockReasonMinorIsp => '小众运营商节点',
     _ => '跨网 IPv6（${describePrefix(code)}）',
   };
 
@@ -238,10 +250,38 @@ abstract final class CrossIspIpv6 {
         InternetAddress.tryParse(host) != null;
   }
 
+  // 零分配识别 B 站小众运营商边缘节点：cn-<city>-<gd|fx|cc|se|wasu>-...
+  static bool _isMinorIspHost(String host) {
+    final len = host.length;
+    if (len < 10 ||
+        host.codeUnitAt(0) != 99 ||
+        host.codeUnitAt(1) != 110 ||
+        host.codeUnitAt(2) != 45) {
+      return false;
+    }
+    final i = host.indexOf('-', 3) + 1;
+    if (i <= 3 || i + 3 > len) return false;
+    final c0 = host.codeUnitAt(i);
+    final c1 = host.codeUnitAt(i + 1);
+    if (host.codeUnitAt(i + 2) == 45) {
+      return (c0 == 103 && c1 == 100) || // gd 广电
+          (c0 == 102 && c1 == 120) || // fx 鹏博士/方正
+          (c0 == 99 && c1 == 99) || // cc 蓝汛
+          (c0 == 115 && c1 == 101); // se 首云
+    }
+    return i + 5 <= len &&
+        c0 == 119 &&
+        c1 == 97 &&
+        host.codeUnitAt(i + 2) == 115 &&
+        host.codeUnitAt(i + 3) == 117 &&
+        host.codeUnitAt(i + 4) == 45; // wasu 华数
+  }
+
   static int checkStaticBlock(String url, String host) {
     if (!_staticActive) return 0;
     if (blockNonStdPort && _hasNonStdPort(url)) return blockReasonNonStdPort;
     if (blockIpHost && _isIpHost(host)) return blockReasonIpHost;
+    if (blockMinorIsp && _isMinorIspHost(host)) return blockReasonMinorIsp;
     if (blockPcdnDomain) {
       final lower = host.toLowerCase();
       for (var i = 0; i < _pcdnKeywords.length; i++) {

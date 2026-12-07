@@ -1036,7 +1036,10 @@ class VideoDetailController extends GetxController
               displayTime: const Duration(seconds: 3),
             );
           }
-        } else if (CrossIspIpv6.shouldToast(videoPick.blockedPrefix)) {
+        } else if (CrossIspIpv6.shouldToast(
+          videoPick.blockedPrefix,
+          isFallback: true,
+        )) {
           SmartDialog.showToast(
             '全部候选线路均命中${CrossIspIpv6.describeReason(videoPick.blockedPrefix)}，已兜底保留原线路',
             displayType: SmartToastType.normal,
@@ -1084,7 +1087,10 @@ class VideoDetailController extends GetxController
               displayTime: const Duration(seconds: 3),
             );
           }
-        } else if (CrossIspIpv6.shouldToast(pick.blockedPrefix)) {
+        } else if (CrossIspIpv6.shouldToast(
+          pick.blockedPrefix,
+          isFallback: true,
+        )) {
           SmartDialog.showToast(
             '全部候选线路均命中${CrossIspIpv6.describeReason(pick.blockedPrefix)}，已兜底保留原线路',
             displayType: SmartToastType.normal,

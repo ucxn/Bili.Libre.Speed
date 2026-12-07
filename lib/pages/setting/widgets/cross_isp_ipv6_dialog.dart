@@ -63,13 +63,45 @@ Future<void> showPcdnGuardDialog() {
   );
 }
 
-/// Flutter 原生全屏写法：回避跨网 IPv6
-Future<void> showCrossIspIpv6Dialog(BuildContext context) {
-  return showDialog<void>(
-    context: context,
-    useSafeArea: false,
+/// Flutter 原生全屏弹窗写法：回避跨网 IPv6
+Future<void> showCrossIspIpv6Dialog() {
+  return SmartDialog.show(
+    useSystem: true,
+    clickMaskDismiss: true,
+    animationType: SmartAnimationType.centerFade_otherSlide,
     builder: (_) => const _CrossIspIpv6Dialog(),
   );
+}
+
+List<Widget> _buildToastModeOptions({
+  required ColorScheme colorScheme,
+  required int current,
+  required ValueChanged<int> onSelect,
+}) {
+  final subStyle = TextStyle(fontSize: 12, color: colorScheme.outline);
+  const options = [
+    (CrossIspIpv6.toastOff, '关闭', '静默切换，全部命中兜底时也不提示'),
+    (CrossIspIpv6.toastFallbackOnly, '仅全部命中兜底时提醒', '平时静默绕开异常节点，仅所有候选均命中退回原线路时提醒'),
+    (CrossIspIpv6.toastAlways, '每次拦截切换都提醒', '只要触发拦截换线或全部命中兜底就弹 Toast 明示'),
+  ];
+  return [
+    for (final (value, title, subtitle) in options)
+      ListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(
+          current == value
+              ? Icons.radio_button_checked
+              : Icons.radio_button_unchecked,
+          color: current == value ? colorScheme.primary : colorScheme.outline,
+        ),
+        title: Text(title),
+        subtitle: Text(subtitle, style: subStyle),
+        onTap: () {
+          if (current != value) onSelect(value);
+        },
+      ),
+  ];
 }
 
 class _PcdnGuardDialog extends StatefulWidget {
@@ -83,11 +115,12 @@ class _PcdnGuardDialogState extends State<_PcdnGuardDialog> {
   bool _blockPcdnDomain = CrossIspIpv6.blockPcdnDomain;
   bool _blockNonStdPort = CrossIspIpv6.blockNonStdPort;
   bool _blockIpHost = CrossIspIpv6.blockIpHost;
+  bool _blockMinorIsp = CrossIspIpv6.blockMinorIsp;
   bool _staticFollowTime = CrossIspIpv6.staticFollowTime;
   int _redirectProbeMode = CrossIspIpv6.redirectProbeMode;
   bool _probeFollowTime = CrossIspIpv6.probeFollowTime;
   bool _probeTimeoutBlock = CrossIspIpv6.probeTimeoutBlock;
-  bool _nodeGuardToast = CrossIspIpv6.nodeGuardToast;
+  int _nodeGuardToastMode = CrossIspIpv6.nodeGuardToastMode;
   int _start = CrossIspIpv6.startMinutes;
   int _end = CrossIspIpv6.endMinutes;
 
@@ -161,7 +194,7 @@ class _PcdnGuardDialogState extends State<_PcdnGuardDialog> {
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('拦截 PCDN / MCDN 域名'),
+                title: const Text('拦截 P/MCDN 域名'),
                 subtitle: Text('命中内置 B 站高频 PCDN 子串即跳过，不发网络请求', style: subStyle),
                 value: _blockPcdnDomain,
                 onChanged: (v) {
@@ -178,7 +211,7 @@ class _PcdnGuardDialogState extends State<_PcdnGuardDialog> {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('拦截非标准端口'),
-                subtitle: Text('跳过 80 / 443 以外端口的候选节点（如 8082、4483 等）', style: subStyle),
+                subtitle: Text('跳过 80/443 以外端口的候选节点（如 8082、4483 等）', style: subStyle),
                 value: _blockNonStdPort,
                 onChanged: (v) {
                   CrossIspIpv6.blockNonStdPort = v;
@@ -206,8 +239,24 @@ class _PcdnGuardDialogState extends State<_PcdnGuardDialog> {
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
+                title: const Text('拦截小众运营商边缘节点'),
+                subtitle: Text(
+                  '跳过广电(gd)、鹏博士(fx)、华数(wasu)、蓝汛(cc)、首云(se)边缘节点',
+                  style: subStyle,
+                ),
+                value: _blockMinorIsp,
+                onChanged: (v) {
+                  CrossIspIpv6.blockMinorIsp = v;
+                  CrossIspIpv6.compile();
+                  CrossIspIpv6.invalidateHostCache();
+                  GStorage.setting.put(SettingBoxKey.nodeGuardBlockMinorIsp, v);
+                  setState(() => _blockMinorIsp = v);
+                },
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
                 title: const Text('静态拦截跟随共享时间段'),
-                subtitle: Text('关闭为全天生效（默认）；开启后搭便车共用同一个单次定时器', style: subStyle),
+                subtitle: Text('关闭为全天生效；开启后搭便车共用同一个单次定时器', style: subStyle),
                 value: _staticFollowTime,
                 onChanged: (v) {
                   CrossIspIpv6.staticFollowTime = v;
@@ -312,25 +361,31 @@ class _PcdnGuardDialogState extends State<_PcdnGuardDialog> {
                 ),
               ],
               const Divider(height: 16),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('命中异常节点时提醒'),
-                subtitle: Text('控制 PCDN / 非标端口 / 纯 IP / 302 超时触发切换时的 Toast 提示', style: subStyle),
-                value: _nodeGuardToast,
-                onChanged: (v) {
-                  CrossIspIpv6.nodeGuardToast = v;
-                  GStorage.setting.put(SettingBoxKey.nodeGuardToast, v);
-                  setState(() => _nodeGuardToast = v);
+              Text(
+                '命中异常节点时提醒',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.onSurface,
+                ),
+              ),
+              ..._buildToastModeOptions(
+                colorScheme: colorScheme,
+                current: _nodeGuardToastMode,
+                onSelect: (v) {
+                  CrossIspIpv6.nodeGuardToastMode = v;
+                  GStorage.setting.put(SettingBoxKey.nodeGuardToastMode, v);
+                  setState(() => _nodeGuardToastMode = v);
                 },
               ),
             ],
           ),
         ),
       ),
-      actions: [
+      actions: const [
         TextButton(
           onPressed: SmartDialog.dismiss,
-          child: const Text('关闭'),
+          child: Text('关闭'),
         ),
       ],
     );
@@ -351,7 +406,7 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
   int _start = CrossIspIpv6.startMinutes;
   int _end = CrossIspIpv6.endMinutes;
   bool _strict = CrossIspIpv6.strictMatch;
-  bool _showToast = CrossIspIpv6.showToast;
+  int _toastMode = CrossIspIpv6.toastMode;
 
   int? _localPrefix = CrossIspIpv6.cachedLocalPrefix;
   late bool _probing = _localPrefix == null;
@@ -592,172 +647,210 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
           };
 
     return Dialog.fullscreen(
-      child: Scaffold(
-        appBar: AppBar(title: const Text('回避跨网 IPv6')),
-        body: ListView(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            8,
-            20,
-            24 + MediaQuery.viewPaddingOf(context).bottom,
-          ),
-          children: [
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('启用回避跨网 IPv6'),
-              subtitle: Text(
-                '按 CDN 顺序逐个拦截跨运营商的 /16 前缀，缓解网间结算带来的卡顿',
-                style: subStyle,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('回避跨网 IPv6', style: TextStyle(fontSize: 22)),
+              const SizedBox(height: 16),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('启用回避跨网 IPv6'),
+                        subtitle: Text(
+                          '按 CDN 顺序逐个拦截跨运营商的 /16 前缀，缓解网间结算带来的卡顿',
+                          style: subStyle,
+                        ),
+                        value: _enabled,
+                        onChanged: (v) {
+                          CrossIspIpv6.enabled = v;
+                          CrossIspIpv6.compile();
+                          CrossIspIpv6.invalidateHostCache();
+                          GStorage.setting.put(
+                            SettingBoxKey.avoidCrossIspIpv6Enable,
+                            v,
+                          );
+                          setState(() => _enabled = v);
+                        },
+                      ),
+                      const Divider(height: 16),
+                      Text(
+                        '跨网切换时提醒',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
+                      ..._buildToastModeOptions(
+                        colorScheme: colorScheme,
+                        current: _toastMode,
+                        onSelect: (v) {
+                          CrossIspIpv6.toastMode = v;
+                          GStorage.setting.put(
+                            SettingBoxKey.avoidCrossIspIpv6ToastMode,
+                            v,
+                          );
+                          setState(() => _toastMode = v);
+                        },
+                      ),
+                      const Divider(height: 16),
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('当前本机 IPv6 前缀'),
+                        subtitle: Text(localStatus, style: subStyle),
+                        trailing: TextButton(
+                          onPressed: _probing ? null : _refreshLocalPrefix,
+                          child: const Text('刷新'),
+                        ),
+                      ),
+                      const Divider(height: 16),
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          '共享生效时间段：${_formatTimeRangeLabel(_start, _end)}',
+                        ),
+                        subtitle: Text(
+                          '点击依次选择开始与结束时间（起止相同为全天生效且不挂定时器；勾选跟随时间段的静态拦截与 302 探测共用此唯一定时器）',
+                          style: subStyle,
+                        ),
+                        trailing: TextButton(
+                          onPressed: () async {
+                            final (s, e) = await _resetSharedTimeRange();
+                            if (!mounted) return;
+                            setState(() {
+                              _start = s;
+                              _end = e;
+                            });
+                          },
+                          child: const Text('17-23'),
+                        ),
+                        onTap: () async {
+                          final picked = await _pickSharedTimeRange(
+                            context,
+                            _start,
+                            _end,
+                          );
+                          if (picked == null || !mounted) return;
+                          setState(() {
+                            _start = picked.$1;
+                            _end = picked.$2;
+                          });
+                        },
+                      ),
+                      const Divider(height: 16),
+                      Text(
+                        '拦截模式',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
+                      _buildModeOption(
+                        colorScheme: colorScheme,
+                        value: CrossIspIpv6.modeAll,
+                        title: '全部',
+                        subtitle: '凡目标 IPv6 的 /16 前缀与本机不同即拦截（默认，覆盖全部运营商）',
+                      ),
+                      _buildModeOption(
+                        colorScheme: colorScheme,
+                        value: CrossIspIpv6.modeMatrix,
+                        title: '3×3 运营商正交',
+                        subtitle: '仅按下方联通、移动、电信 3×3 勾选矩阵拦截',
+                      ),
+                      if (_mode == CrossIspIpv6.modeMatrix) ...[
+                        const SizedBox(height: 8),
+                        _buildMatrixTable(colorScheme),
+                      ],
+                      const Divider(height: 16),
+                      Text(
+                        '多条 IPv6 判定方式',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(
+                          !_strict
+                              ? Icons.radio_button_checked
+                              : Icons.radio_button_unchecked,
+                          color: !_strict
+                              ? colorScheme.primary
+                              : colorScheme.outline,
+                        ),
+                        title: const Text('白名单模式（首条优先，默认）'),
+                        subtitle: Text(
+                          '信任系统最长前缀匹配排序，只看首选 IPv6，同网即放行',
+                          style: subStyle,
+                        ),
+                        onTap: () {
+                          if (!_strict) return;
+                          CrossIspIpv6.strictMatch = false;
+                          CrossIspIpv6.invalidateHostCache();
+                          GStorage.setting.put(
+                            SettingBoxKey.avoidCrossIspIpv6Strict,
+                            false,
+                          );
+                          setState(() => _strict = false);
+                        },
+                      ),
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(
+                          _strict
+                              ? Icons.radio_button_checked
+                              : Icons.radio_button_unchecked,
+                          color: _strict
+                              ? colorScheme.primary
+                              : colorScheme.outline,
+                        ),
+                        title: const Text('黑名单模式（严查全部）'),
+                        subtitle: Text(
+                          '域名返回的多条 IPv6 中只要混入跨网前缀即拦截',
+                          style: subStyle,
+                        ),
+                        onTap: () {
+                          if (_strict) return;
+                          CrossIspIpv6.strictMatch = true;
+                          CrossIspIpv6.invalidateHostCache();
+                          GStorage.setting.put(
+                            SettingBoxKey.avoidCrossIspIpv6Strict,
+                            true,
+                          );
+                          setState(() => _strict = true);
+                        },
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              value: _enabled,
-              onChanged: (v) {
-                CrossIspIpv6.enabled = v;
-                CrossIspIpv6.compile();
-                CrossIspIpv6.invalidateHostCache();
-                GStorage.setting.put(
-                  SettingBoxKey.avoidCrossIspIpv6Enable,
-                  v,
-                );
-                setState(() => _enabled = v);
-              },
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('跨网切换时提醒'),
-              subtitle: Text('控制跨运营商 IPv6 触发切换时的 Toast 提示', style: subStyle),
-              value: _showToast,
-              onChanged: (v) {
-                CrossIspIpv6.showToast = v;
-                GStorage.setting.put(SettingBoxKey.avoidCrossIspIpv6Toast, v);
-                setState(() => _showToast = v);
-              },
-            ),
-            const Divider(height: 16),
-            ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: const Text('当前本机 IPv6 前缀'),
-              subtitle: Text(localStatus, style: subStyle),
-              trailing: TextButton(
-                onPressed: _probing ? null : _refreshLocalPrefix,
-                child: const Text('刷新'),
+              const SizedBox(height: 12),
+              const OverflowBar(
+                alignment: MainAxisAlignment.end,
+                spacing: 8,
+                children: [
+                  TextButton(
+                    onPressed: SmartDialog.dismiss,
+                    child: Text('关闭'),
+                  ),
+                ],
               ),
-            ),
-            const Divider(height: 16),
-            ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: Text('共享生效时间段：${_formatTimeRangeLabel(_start, _end)}'),
-              subtitle: Text(
-                '点击依次选择开始与结束时间（起止相同为全天生效且不挂定时器；勾选跟随时间段的静态拦截与 302 探测共用此唯一定时器）',
-                style: subStyle,
-              ),
-              trailing: TextButton(
-                onPressed: () async {
-                  final (s, e) = await _resetSharedTimeRange();
-                  if (!mounted) return;
-                  setState(() {
-                    _start = s;
-                    _end = e;
-                  });
-                },
-                child: const Text('17-23'),
-              ),
-              onTap: () async {
-                final picked = await _pickSharedTimeRange(
-                  context,
-                  _start,
-                  _end,
-                );
-                if (picked == null || !mounted) return;
-                setState(() {
-                  _start = picked.$1;
-                  _end = picked.$2;
-                });
-              },
-            ),
-            const Divider(height: 16),
-            Text(
-              '拦截模式',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: colorScheme.onSurface,
-              ),
-            ),
-            _buildModeOption(
-              colorScheme: colorScheme,
-              value: CrossIspIpv6.modeAll,
-              title: '全部',
-              subtitle: '凡目标 IPv6 的 /16 前缀与本机不同即拦截（默认，覆盖全部运营商）',
-            ),
-            _buildModeOption(
-              colorScheme: colorScheme,
-              value: CrossIspIpv6.modeMatrix,
-              title: '3×3 运营商正交',
-              subtitle: '仅按下方联通、移动、电信 3×3 勾选矩阵拦截',
-            ),
-            if (_mode == CrossIspIpv6.modeMatrix) ...[
-              const SizedBox(height: 8),
-              _buildMatrixTable(colorScheme),
             ],
-            const Divider(height: 16),
-            Text(
-              '多条 IPv6 判定方式',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: colorScheme.onSurface,
-              ),
-            ),
-            ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(
-                !_strict
-                    ? Icons.radio_button_checked
-                    : Icons.radio_button_unchecked,
-                color: !_strict ? colorScheme.primary : colorScheme.outline,
-              ),
-              title: const Text('白名单模式（首条优先，默认）'),
-              subtitle: Text(
-                '信任系统最长前缀匹配排序，只看首选 IPv6，同网即放行',
-                style: subStyle,
-              ),
-              onTap: () {
-                if (!_strict) return;
-                CrossIspIpv6.strictMatch = false;
-                CrossIspIpv6.invalidateHostCache();
-                GStorage.setting.put(
-                  SettingBoxKey.avoidCrossIspIpv6Strict,
-                  false,
-                );
-                setState(() => _strict = false);
-              },
-            ),
-            ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(
-                _strict
-                    ? Icons.radio_button_checked
-                    : Icons.radio_button_unchecked,
-                color: _strict ? colorScheme.primary : colorScheme.outline,
-              ),
-              title: const Text('黑名单模式（严查全部）'),
-              subtitle: Text('域名返回的多条 IPv6 中只要混入跨网前缀即拦截', style: subStyle),
-              onTap: () {
-                if (_strict) return;
-                CrossIspIpv6.strictMatch = true;
-                CrossIspIpv6.invalidateHostCache();
-                GStorage.setting.put(
-                  SettingBoxKey.avoidCrossIspIpv6Strict,
-                  true,
-                );
-                setState(() => _strict = true);
-              },
-            ),
-          ],
+          ),
         ),
       ),
     );

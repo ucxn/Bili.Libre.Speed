@@ -417,10 +417,6 @@ abstract final class GStorage {
         SettingBoxKey.openInBrowser: true,
       if (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
         SettingBoxKey.enableInAppPip: true,
-      if (Platform.isAndroid || Platform.isIOS)
-        SettingBoxKey.avoidCrossIspIpv6Toast: false,
-      if (Platform.isAndroid || Platform.isIOS)
-        SettingBoxKey.avoidCrossIspIpv6Toast: false,
     });
   }
 

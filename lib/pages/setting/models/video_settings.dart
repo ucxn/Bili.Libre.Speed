@@ -138,7 +138,7 @@ List<SettingsModel> get videoSettings => [
       ),
     ),
     onTap: (context, setState) async {
-      await showCrossIspIpv6Dialog(context);
+      await showCrossIspIpv6Dialog();
       setState();
     },
   ),

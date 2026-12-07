@@ -1968,8 +1968,10 @@ abstract final class Pref {
   static bool get avoidCrossIspIpv6Strict =>
       _setting.get(SettingBoxKey.avoidCrossIspIpv6Strict, defaultValue: false);
 
-  static bool get avoidCrossIspIpv6Toast =>
-      _setting.get(SettingBoxKey.avoidCrossIspIpv6Toast, defaultValue: true);
+  static int get avoidCrossIspIpv6ToastMode => _setting.get(
+    SettingBoxKey.avoidCrossIspIpv6ToastMode,
+    defaultValue: PlatformUtils.isMobile ? 1 : 2,
+  );
 
   static bool get nodeGuardBlockPcdnDomain =>
       _setting.get(SettingBoxKey.nodeGuardBlockPcdnDomain, defaultValue: true);
@@ -1979,6 +1981,9 @@ abstract final class Pref {
 
   static bool get nodeGuardBlockIpHost =>
       _setting.get(SettingBoxKey.nodeGuardBlockIpHost, defaultValue: true);
+
+  static bool get nodeGuardBlockMinorIsp =>
+      _setting.get(SettingBoxKey.nodeGuardBlockMinorIsp, defaultValue: false);
 
   static bool get nodeGuardStaticFollowTime => _setting.get(
     SettingBoxKey.nodeGuardStaticFollowTime,
@@ -1996,6 +2001,8 @@ abstract final class Pref {
     defaultValue: true,
   );
 
-  static bool get nodeGuardToast =>
-      _setting.get(SettingBoxKey.nodeGuardToast, defaultValue: true);
+  static int get nodeGuardToastMode => _setting.get(
+    SettingBoxKey.nodeGuardToastMode,
+    defaultValue: PlatformUtils.isMobile ? 1 : 2,
+  );
 }
