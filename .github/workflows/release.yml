@@ -517,12 +517,20 @@ jobs:
         shell: bash
         run: tool/sync_brotech.sh
 
+      - name: Read Flutter version
+        id: flutter_ver
+        shell: pwsh
+        run: |
+          $m = Select-String -Path 'pubspec.yaml' -Pattern '^\s*flutter:\s*["'']?([^"''\s#]+)["'']?' | Select-Object -First 1
+          if (-not $m) { throw 'Flutter version not found in pubspec.yaml' }
+          "version=$($m.Matches[0].Groups[1].Value)" >> $env:GITHUB_OUTPUT
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version-file: pubspec.yaml
-          cache: ${{ inputs.tag == '' }}
+          flutter-version: ${{ steps.flutter_ver.outputs.version }}
+          cache: ${{ inputs.tag == '' && !inputs.use_local_7940hx }}
 
       - name: Ensure Inno Setup 7 and WinRAR
         shell: pwsh
