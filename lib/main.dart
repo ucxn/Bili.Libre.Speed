@@ -16,8 +16,8 @@ import 'package:PiliBro/router/app_pages.dart';
 import 'package:PiliBro/services/account_service.dart';
 import 'package:PiliBro/services/download/download_service.dart';
 import 'package:PiliBro/services/logger.dart';
-import 'package:PiliBro/services/playback_stats_service.dart';
 import 'package:PiliBro/services/playback_archive_service.dart';
+import 'package:PiliBro/services/playback_stats_service.dart';
 import 'package:PiliBro/services/service_locator.dart';
 import 'package:PiliBro/services/traffic_stats_service.dart';
 import 'package:PiliBro/utils/bili_session.dart';
@@ -104,20 +104,21 @@ void _showStartupAfterFirstFrame() {
   if (key == null) return;
   WidgetsBinding.instance.addPostFrameCallback((_) {
     if (Get.currentRoute == '/') {
-      Get.toNamed('/member?mid=${(((key >>> 3) * 0x32c446bd) & 0x7fffffff) ^ 0x6e6241a7}&x=${key & 7}')
-          ?.then(
-            (_) => showDialog(
-              context: Get.context!,
-              builder: (_) => AlertDialog(
-                content: Text(
-                  '这是你今年第 ${(GStorage.localCache.get(LocalCacheKey.launchDay, defaultValue: 0) as int) % 1000} 天打开 B 站',
-                ),
-                actions: [
-                  TextButton(onPressed: Get.back, child: const Text('好')),
-                ],
-              ),
+      Get.toNamed(
+        '/member?mid=${(((key >>> 3) * 0x32c446bd) & 0x7fffffff) ^ 0x6e6241a7}&x=${key & 7}',
+      )?.then(
+        (_) => showDialog(
+          context: Get.context!,
+          builder: (_) => AlertDialog(
+            content: Text(
+              '这是你今年第 ${(GStorage.localCache.get(LocalCacheKey.launchDay, defaultValue: 0) as int) % 1000} 天打开 B 站',
             ),
-          );
+            actions: [
+              TextButton(onPressed: Get.back, child: const Text('好')),
+            ],
+          ),
+        ),
+      );
     }
   });
 }
@@ -125,14 +126,16 @@ void _showStartupAfterFirstFrame() {
 void _deferNonCriticalServicesUntilAfterFirstFrame() {
   WidgetsBinding.instance.addPostFrameCallback((_) {
     BiliSession.init();
-    unawaited(Future<void>(() async {
-      // Large telemetry/history is deliberately kept off the cold-start path.
-      await GStorage.initializePlaybackStats();
-      PlaybackStatsService.initializeAppLifecycle();
-      await ConnectivityUtils.initialize();
-      await TrafficStatsService.instance.initialize();
-      await RequestUtils.syncHistoryStatus();
-    }));
+    unawaited(
+      Future<void>(() async {
+        // Large telemetry/history is deliberately kept off the cold-start path.
+        await GStorage.initializePlaybackStats();
+        PlaybackStatsService.initializeAppLifecycle();
+        await ConnectivityUtils.initialize();
+        await TrafficStatsService.instance.initialize();
+        await RequestUtils.syncHistoryStatus();
+      }),
+    );
   });
 }
 
@@ -188,15 +191,22 @@ void main() async {
       });
     }
   } else if (Platform.isWindows) {
-    if (await WebViewEnvironment.getAvailableVersion() != null) {
-      webViewEnvironment = await WebViewEnvironment.create(
-        settings: WebViewEnvironmentSettings(
-          userDataFolder: path.join(appSupportDirPath, 'flutter_inappwebview'),
-          additionalBrowserArguments:
-              '--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows',
-        ),
-      );
-    }
+    await Future.wait([
+      () async {
+        if (await WebViewEnvironment.getAvailableVersion() != null) {
+          webViewEnvironment = await WebViewEnvironment.create(
+            settings: WebViewEnvironmentSettings(
+              userDataFolder: path.join(
+                appSupportDirPath,
+                'flutter_inappwebview',
+              ),
+              additionalBrowserArguments: '--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows',
+            ),
+          );
+        }
+      }(),
+      setupWindowsMediaSession(),
+    ]);
   } else if (Platform.isMacOS || Platform.isLinux) {
     await setupServiceLocator();
   }

@@ -47,6 +47,8 @@ endfunction()
 
 add_compile_options(/utf-8)
 
+add_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)
+
 # Flutter library and tool build rules.
 set(FLUTTER_MANAGED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/flutter")
 add_subdirectory(${FLUTTER_MANAGED_DIR})
@@ -58,6 +60,11 @@ add_subdirectory("runner")
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
 include(flutter/generated_plugins.cmake)
+
+if(TARGET audio_service_win_plugin)
+  target_link_libraries(${BINARY_NAME} PRIVATE delayimp.lib)
+  target_link_options(${BINARY_NAME} PRIVATE "/DELAYLOAD:audio_service_win_plugin.dll")
+endif()
 
 
 # === Installation ===

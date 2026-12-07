@@ -1,10 +1,62 @@
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
+#include <delayimp.h>
+
+#include <cstring>
 
 #include "app_links/app_links_plugin_c_api.h"
 #include "flutter_window.h"
 #include "utils.h"
+
+namespace {
+
+constexpr const char* kWin10OnlyPluginDlls[] = {
+    "audio_service_win_plugin.dll",
+};
+
+bool IsWin10OrGreater() {
+  using RtlGetVersionFn = LONG(WINAPI*)(PRTL_OSVERSIONINFOW);
+  const auto fn = reinterpret_cast<RtlGetVersionFn>(
+      ::GetProcAddress(::GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion"));
+  if (!fn) return false;
+  RTL_OSVERSIONINFOW info{};
+  info.dwOSVersionInfoSize = sizeof(info);
+  return fn(&info) == 0 && info.dwMajorVersion >= 10;
+}
+
+void __cdecl NoopPluginRegister(void*) {}
+
+bool IsWin10OnlyPluginDll(const char* name) {
+  for (const char* dll : kWin10OnlyPluginDlls) {
+    if (::_stricmp(name, dll) == 0) return true;
+  }
+  return false;
+}
+
+FARPROC WINAPI Win10DelayLoadNotify(unsigned dliNotify, PDelayLoadInfo pdli) {
+  if (dliNotify == dliNotePreLoadLibrary &&
+      IsWin10OnlyPluginDll(pdli->szDll) && !IsWin10OrGreater()) {
+    return reinterpret_cast<FARPROC>(::GetModuleHandleW(nullptr));
+  }
+  return nullptr;
+}
+
+FARPROC WINAPI Win10DelayLoadFailure(unsigned dliNotify, PDelayLoadInfo pdli) {
+  if (!IsWin10OnlyPluginDll(pdli->szDll)) return nullptr;
+  if (dliNotify == dliFailLoadLib) {
+    return reinterpret_cast<FARPROC>(::GetModuleHandleW(nullptr));
+  }
+  if (dliNotify == dliFailGetProc) {
+    return reinterpret_cast<FARPROC>(&NoopPluginRegister);
+  }
+  return nullptr;
+}
+
+}  // namespace
+
+extern "C" const PfnDliHook __pfnDliNotifyHook2 = Win10DelayLoadNotify;
+extern "C" const PfnDliHook __pfnDliFailureHook2 = Win10DelayLoadFailure;
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
