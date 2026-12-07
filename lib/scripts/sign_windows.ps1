@@ -20,7 +20,7 @@ if ([string]::IsNullOrWhiteSpace($keyPass)) {
 }
 
 $signtool = @(
-    Get-ChildItem -Path 'C:\Program Files (x86)\Windows Kits\10\bin\*\*\signtool.exe' -ErrorAction SilentlyContinue
+    Get-ChildItem -Path 'D:\Program Files (x86)\Windows Kits\10\bin\*\*\signtool.exe', 'C:\Program Files (x86)\Windows Kits\10\bin\*\*\signtool.exe' -ErrorAction SilentlyContinue
 ) | Sort-Object {
     $archRank = 0
     if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') {
@@ -60,7 +60,7 @@ try {
         }
         if (-not $keytool) {
             $keytool = @(
-                Get-ChildItem -Path 'C:\Program Files\*\*\bin\keytool.exe' -ErrorAction SilentlyContinue
+                Get-ChildItem -Path 'D:\Program Files\*\*\bin\keytool.exe', 'C:\Program Files\*\*\bin\keytool.exe' -ErrorAction SilentlyContinue
             ) | Select-Object -First 1 -ExpandProperty FullName
         }
         if (-not $keytool) {
