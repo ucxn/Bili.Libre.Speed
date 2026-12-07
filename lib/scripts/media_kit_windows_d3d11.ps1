@@ -18,11 +18,58 @@ git -C $Src fetch -q --depth 1 https://github.com/My-Responsitories/media-kit.gi
 if ($LASTEXITCODE -ne 0) { throw "fetch media-kit $Commit failed" }
 git -C $Src checkout -q FETCH_HEAD
 
+# TODO(临时之计): 等 Reality 账号恢复后将此修复合入 My-Responsitories/media-kit，再整体 revert 本段补丁。
+# 修复 1ea01b6 软渲染路径固定 1920x1080x4 (7.9 MiB) pixel_buffer_ 导致的 4K/8K 首帧 memset 越界崩溃，
+# 改为按实际宽高动态扩容（只扩不缩）并移除 1080P 强制缩放限制，使软渲染也支持原生 4K/8K。
+function Patch-Exact([string]$FilePath, [string]$Old, [string]$New, [string]$Label) {
+    $raw = [System.IO.File]::ReadAllText($FilePath, [System.Text.UTF8Encoding]::new($false))
+    $normalized = $raw.Replace("`r`n", "`n")
+    $oldNorm = $Old.Replace("`r`n", "`n")
+    $newNorm = $New.Replace("`r`n", "`n")
+    $idx = $normalized.IndexOf($oldNorm, [System.StringComparison]::Ordinal)
+    if ($idx -lt 0) { throw "SW pixel_buffer patch failed ($Label) in $FilePath" }
+    $patched = $normalized.Substring(0, $idx) + $newNorm + $normalized.Substring($idx + $oldNorm.Length)
+    [System.IO.File]::WriteAllText($FilePath, $patched, [System.Text.UTF8Encoding]::new($false))
+}
+
+$voH = Join-Path $Src 'media_kit_video/windows/video_output.h'
+$voCc = Join-Path $Src 'media_kit_video/windows/video_output.cc'
+
+Patch-Exact $voH `
+    '  std::unique_ptr<uint8_t[]> pixel_buffer_ = nullptr;' `
+    "  std::unique_ptr<uint8_t[]> pixel_buffer_ = nullptr;`n  size_t pixel_buffer_size_ = 0;" `
+    'video_output.h:pixel_buffer_size_'
+
+Patch-Exact $voCc `
+    "      // Allocate a `"large enough`" buffer ahead of time.`n      pixel_buffer_ =`n          std::make_unique<uint8_t[]>(SW_RENDERING_PIXEL_BUFFER_SIZE);" `
+    "      const size_t init_w = static_cast<size_t>((std::max<int64_t>)(width_.value_or(1), 1));`n      const size_t init_h = static_cast<size_t>((std::max<int64_t>)(height_.value_or(1), 1));`n      pixel_buffer_size_ = (std::max<size_t>)(init_w * init_h * 4, SW_RENDERING_PIXEL_BUFFER_SIZE);`n      pixel_buffer_ = std::make_unique<uint8_t[]>(pixel_buffer_size_);" `
+    'video_output.cc:ctor_alloc'
+
+Patch-Exact $voCc `
+    "      // S/W`n      if (pixel_buffer_ != nullptr) {`n        // Limit width if software rendering is being used.`n        width_ = std::clamp(width.value(), static_cast<int64_t>(0),`n                            static_cast<int64_t>(SW_RENDERING_MAX_WIDTH));`n      }" `
+    "      // S/W`n      if (pixel_buffer_ != nullptr) {`n        width_ = width.value();`n      }" `
+    'video_output.cc:SetSize_width'
+
+Patch-Exact $voCc `
+    "      // S/W`n      if (pixel_buffer_ != nullptr) {`n        // Limit width if software rendering is being used.`n        height_ = std::clamp(height.value(), static_cast<int64_t>(0),`n                             static_cast<int64_t>(SW_RENDERING_MAX_HEIGHT));`n      }" `
+    "      // S/W`n      if (pixel_buffer_ != nullptr) {`n        height_ = height.value();`n      }" `
+    'video_output.cc:SetSize_height'
+
+Patch-Exact $voCc `
+    "  // S/W`n  if (pixel_buffer_ != nullptr) {`n    auto pixel_buffer_texture = std::make_unique<FlutterDesktopPixelBuffer>();" `
+    "  // S/W`n  if (pixel_buffer_ != nullptr) {`n    const size_t required_size =`n        static_cast<size_t>(required_width) * static_cast<size_t>(required_height) * 4;`n    if (required_size > pixel_buffer_size_) {`n      std::lock_guard<std::mutex> lock(textures_mutex_);`n      pixel_buffer_ = std::make_unique<uint8_t[]>(required_size);`n      pixel_buffer_size_ = required_size;`n    }`n    auto pixel_buffer_texture = std::make_unique<FlutterDesktopPixelBuffer>();" `
+    'video_output.cc:Resize_grow'
+
+Patch-Exact $voCc `
+    "  if (pixel_buffer_ != nullptr && natural_width > 0 && natural_height > 0) {`n    // Make sure |width| & |height| fit between |SW_RENDERING_MAX_WIDTH| &`n    // |SW_RENDERING_MAX_HEIGHT| while maintaining aspect-ratio.`n    double scale = 1.0;`n    if (natural_width > SW_RENDERING_MAX_WIDTH) {`n      scale = (std::min)(scale, static_cast<double>(SW_RENDERING_MAX_WIDTH) / natural_width);`n    }`n    if (natural_height > SW_RENDERING_MAX_HEIGHT) {`n      scale = (std::min)(scale, static_cast<double>(SW_RENDERING_MAX_HEIGHT) / natural_height);`n    }`n    if (scale < 1.0) {`n      natural_width = std::max<int64_t>(1, static_cast<int64_t>(natural_width * scale));`n      natural_height = std::max<int64_t>(1, static_cast<int64_t>(natural_height * scale));`n    }`n  }" `
+    "  // Native resolution preserved for S/W rendering (pixel_buffer_ grows dynamically in Resize)." `
+    'video_output.cc:GetVideoDimensions_unclamp'
+
 foreach ($t in $Targets) {
     foreach ($d in $Dirs) {
         $dst = Join-Path $t.FullName $d
         Remove-Item $dst -Recurse -Force
         Copy-Item (Join-Path $Src $d) $dst -Recurse
     }
-    Write-Host "media-kit Windows D3D11 renderer ($Commit) -> $($t.FullName)"
+    Write-Host "media-kit Windows D3D11 renderer ($Commit + dynamic SW pixel_buffer) -> $($t.FullName)"
 }
