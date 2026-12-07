@@ -110,6 +110,15 @@ List<SettingsModel> get audioSettings => [
       defaultVal: false,
       onChanged: (value) => WindowController.instance.pauseOnMinimize = value,
     ),
+  if (Platform.isWindows)
+    const SwitchModel(
+      title: 'Windows 系统媒体控制（SMTC）',
+      subtitle: '接入系统媒体浮窗与键盘全局媒体键；关闭后启动不初始化，重启生效',
+      leading: Icon(Icons.featured_play_list_outlined),
+      setKey: SettingBoxKey.enableWindowsSmtc,
+      defaultVal: true,
+      needReboot: true,
+    ),
   if (PlatformUtils.isMobile)
     NormalModel(
       title: '播放器音量',

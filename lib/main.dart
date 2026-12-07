@@ -205,7 +205,7 @@ void main() async {
           );
         }
       }(),
-      setupWindowsMediaSession(),
+      if (Pref.enableWindowsSmtc) setupWindowsMediaSession(),
     ]);
   } else if (Platform.isMacOS || Platform.isLinux) {
     await setupServiceLocator();

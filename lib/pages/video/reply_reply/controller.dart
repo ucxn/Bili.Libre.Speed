@@ -18,7 +18,6 @@ import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:get/get.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
 class VideoReplyReplyController extends ReplyController
@@ -283,6 +282,19 @@ class VideoReplyReplyController extends ReplyController
     } else if (count.rawValue > 0) {
       progress.value =
           (loadingState.rawValue.dataOrNull?.length ?? 0) / count.rawValue;
+    }
+    if (isRefresh &&
+        dialog == null &&
+        replyTree.rawValue == null &&
+        Pref.autoReplyTree) {
+      final c = count.rawValue;
+      if (c > 0 && c >= Pref.autoReplyTreeMin && c <= Pref.autoReplyTreeMax) {
+        if (isEnd && foldCard == null) {
+          buildTree();
+        } else if (!inFetchReply) {
+          _createReplyTimer();
+        }
+      }
     }
   }
 

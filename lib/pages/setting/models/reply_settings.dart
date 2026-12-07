@@ -104,6 +104,19 @@ List<SettingsModel> get replySettings => [
     leading: const Icon(Icons.compress),
     onTap: _showReplyDepthDialog,
   ),
+  SplitModel(
+    normalModel: NormalModel.split(
+      title: '自动树状显示楼中楼',
+      getSubtitle: () =>
+          '评论数在 ${Pref.autoReplyTreeMin}~${Pref.autoReplyTreeMax} 条时自动按树状展开，点击左侧改范围',
+      leading: const Icon(Icons.account_tree_outlined),
+    ),
+    switchModel: SwitchModel.split(
+      defaultVal: false,
+      setKey: SettingBoxKey.autoReplyTree,
+      onTap: _showAutoReplyTreeDialog,
+    ),
+  ),
   SwitchModel(
     title: '评论区搜索关键词',
     subtitle: '展示评论区搜索关键词',
@@ -301,4 +314,62 @@ Future<void> _showReplyDepthDialog(
     GStorage.setting.put(SettingBoxKey.foldDepth, res.toInt());
     setState();
   }
+}
+
+Future<void> _showAutoReplyTreeDialog(BuildContext context) async {
+  var minStr = Pref.autoReplyTreeMin.toString();
+  var maxStr = Pref.autoReplyTreeMax.toString();
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('自动树状显示评论数范围'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextFormField(
+            initialValue: minStr,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: const InputDecoration(labelText: '最少评论数（默认 10）'),
+            onChanged: (v) => minStr = v,
+          ),
+          TextFormField(
+            initialValue: maxStr,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: const InputDecoration(
+              labelText: '最多评论数（默认 40）',
+              helperText: '单页 20 条，超过 20 条会自动翻页拉完再建树',
+              helperMaxLines: 2,
+            ),
+            onChanged: (v) => maxStr = v,
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: Get.back,
+          child: Text(
+            '取消',
+            style: TextStyle(color: ColorScheme.of(context).outline),
+          ),
+        ),
+        TextButton(
+          onPressed: () => Get.back(result: true),
+          child: const Text('确定'),
+        ),
+      ],
+    ),
+  );
+  if (ok != true) return;
+  final minVal = int.tryParse(minStr);
+  final maxVal = int.tryParse(maxStr);
+  if (minVal == null || maxVal == null) {
+    SmartDialog.showToast('请输入有效数字');
+    return;
+  }
+  await GStorage.setting.putAll({
+    SettingBoxKey.autoReplyTreeMin: minVal,
+    SettingBoxKey.autoReplyTreeMax: maxVal,
+  });
 }

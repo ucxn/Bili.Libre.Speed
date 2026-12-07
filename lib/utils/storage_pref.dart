@@ -1812,6 +1812,9 @@ abstract final class Pref {
   static bool get pauseOnMinimize =>
       _setting.get(SettingBoxKey.pauseOnMinimize, defaultValue: false);
 
+  static bool get enableWindowsSmtc =>
+      _setting.get(SettingBoxKey.enableWindowsSmtc, defaultValue: true);
+
   static bool get showWindowTitleBar =>
       _setting.get(SettingBoxKey.showWindowTitleBar, defaultValue: true);
 
@@ -1937,6 +1940,15 @@ abstract final class Pref {
 
   static int get foldDepth =>
       _setting.get(SettingBoxKey.foldDepth, defaultValue: 0);
+
+  static bool get autoReplyTree =>
+      _setting.get(SettingBoxKey.autoReplyTree, defaultValue: false);
+
+  static int get autoReplyTreeMin =>
+      _setting.get(SettingBoxKey.autoReplyTreeMin, defaultValue: 10);
+
+  static int get autoReplyTreeMax =>
+      _setting.get(SettingBoxKey.autoReplyTreeMax, defaultValue: 40);
 
   static bool get avoidCrossIspIpv6Enable =>
       _setting.get(SettingBoxKey.avoidCrossIspIpv6Enable, defaultValue: true);

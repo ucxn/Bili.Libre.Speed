@@ -355,6 +355,7 @@ abstract final class SettingBoxKey {
       showWindowTitleBar = 'showWindowTitleBar',
       desktopVolume = 'desktopVolume',
       showTrayIcon = 'showTrayIcon',
+      enableWindowsSmtc = 'enableWindowsSmtc',
       uiScale = 'uiScale';
 
   static const String subtitlePreference = 'subtitlePreference',
@@ -450,6 +451,9 @@ abstract final class SettingBoxKey {
       saveReply = 'saveReply',
       appFont = 'appFont',
       foldDepth = 'foldDepth',
+      autoReplyTree = 'autoReplyTree',
+      autoReplyTreeMin = 'autoReplyTreeMin',
+      autoReplyTreeMax = 'autoReplyTreeMax',
       avoidCrossIspIpv6Enable = 'avoidCrossIspIpv6Enable',
       avoidCrossIspIpv6Mode = 'avoidCrossIspIpv6Mode',
       avoidCrossIspIpv6Matrix = 'avoidCrossIspIpv6Matrix',

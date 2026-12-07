@@ -99,11 +99,7 @@ class WindowController {
         break;
       case WindowCloseRequestedEvent():
         event.request.cancel();
-        if (exitBehavior == 2) {
-          onClose();
-        } else {
-          _hide(exitBehavior == 0);
-        }
+        exitBehavior == 2 ? onClose() : _hide();
         break;
       case WindowPropertyChangedEvent():
         break;
@@ -165,8 +161,8 @@ class WindowController {
     }
   }
 
-  void _hide(bool pause) {
-    if (pause) {
+  void _hide() {
+    if (exitBehavior != 1) {
       if (PlPlayerController.instance case final player?) {
         if (_hiddenPlaying = player.playerStatus.isPlaying) {
           player.pause();
@@ -195,7 +191,7 @@ class WindowController {
   void toggleVisibility() {
     final window = _window;
     if (window == null) return;
-    window.isVisible ? _hide(exitBehavior == 0) : show();
+    window.isVisible ? _hide() : show();
   }
 
   void dispose() {
