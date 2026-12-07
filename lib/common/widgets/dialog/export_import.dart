@@ -1,4 +1,4 @@
-import 'dart:async' show FutureOr;
+import 'dart:async' show FutureOr, Timer;
 import 'dart:convert' show utf8, jsonDecode, jsonEncode;
 
 import 'package:PiliBro/common/style.dart';
@@ -149,9 +149,13 @@ class _QrExportDialogState extends State<_QrExportDialog> {
     background: Colors.white,
     quietZone: PrettyQrQuietZone.modules(4),
   );
+  static const _autoPlayInterval = Duration(milliseconds: 1500);
 
   int _index = 0;
+  Timer? _autoPlayTimer;
   late final KeyEventResult Function(KeyEvent) _keyHandler;
+
+  bool get _autoPlaying => _autoPlayTimer != null;
 
   @override
   void initState() {
@@ -162,24 +166,155 @@ class _QrExportDialogState extends State<_QrExportDialog> {
 
   @override
   void dispose() {
+    _autoPlayTimer?.cancel();
+    _autoPlayTimer = null;
     FocusManager.instance.removeEarlyKeyEventHandler(_keyHandler);
     super.dispose();
+  }
+
+  void _stopAutoPlay() {
+    if (_autoPlayTimer == null) return;
+    _autoPlayTimer!.cancel();
+    _autoPlayTimer = null;
+  }
+
+  void _jumpTo(int next) {
+    final stopped = _autoPlaying;
+    _stopAutoPlay();
+    if (next != _index || stopped) {
+      setState(() => _index = next);
+    }
+  }
+
+  void _goFirst() => _jumpTo(0);
+
+  void _goPrev() => _jumpTo(_index > 0 ? _index - 1 : _index);
+
+  void _goNext() => _jumpTo(
+    _index + 1 < widget.images.length ? _index + 1 : _index,
+  );
+
+  void _goLast() => _jumpTo(widget.images.length - 1);
+
+  void _toggleAutoPlay() {
+    if (widget.images.length < 2) return;
+    if (_autoPlaying) {
+      _stopAutoPlay();
+      setState(() {});
+      return;
+    }
+    _autoPlayTimer = Timer.periodic(_autoPlayInterval, (_) {
+      if (!mounted) {
+        _stopAutoPlay();
+        return;
+      }
+      setState(() => _index = (_index + 1) % widget.images.length);
+    });
+    setState(() {});
   }
 
   KeyEventResult _handleKeyEvent(KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
 
-    final next = switch (event.logicalKey) {
-      LogicalKeyboardKey.arrowLeft => _index > 0 ? _index - 1 : _index,
-      LogicalKeyboardKey.arrowRight =>
-        _index + 1 < widget.images.length ? _index + 1 : _index,
-      LogicalKeyboardKey.arrowUp => 0,
-      LogicalKeyboardKey.arrowDown => widget.images.length - 1,
-      _ => null,
-    };
-    if (next == null) return KeyEventResult.ignored;
-    if (next != _index) setState(() => _index = next);
-    return KeyEventResult.handled;
+    switch (event.logicalKey) {
+      case LogicalKeyboardKey.arrowLeft:
+        _goPrev();
+        return KeyEventResult.handled;
+      case LogicalKeyboardKey.arrowRight:
+        _goNext();
+        return KeyEventResult.handled;
+      case LogicalKeyboardKey.arrowUp:
+        _goFirst();
+        return KeyEventResult.handled;
+      case LogicalKeyboardKey.arrowDown:
+        _goLast();
+        return KeyEventResult.handled;
+      case LogicalKeyboardKey.select:
+      case LogicalKeyboardKey.enter:
+      case LogicalKeyboardKey.numpadEnter:
+      case LogicalKeyboardKey.space:
+        _toggleAutoPlay();
+        return KeyEventResult.handled;
+      default:
+        return KeyEventResult.ignored;
+    }
+  }
+
+  Widget _buildTapAction(
+    String label,
+    TextStyle? style,
+    VoidCallback onTap,
+  ) {
+    return InkWell(
+      borderRadius: const BorderRadius.all(Radius.circular(8)),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        child: Text(label, style: style, textAlign: TextAlign.center),
+      ),
+    );
+  }
+
+  Widget _buildPageIndicator(BuildContext context, ColorScheme colorScheme) {
+    final text = '${_index + 1} / ${widget.images.length}';
+    final baseStyle = Theme.of(context).textTheme.titleLarge;
+    if (widget.images.length == 1) {
+      return Text(text, style: baseStyle, textAlign: TextAlign.center);
+    }
+    return InkWell(
+      borderRadius: const BorderRadius.all(Radius.circular(10)),
+      onTap: _toggleAutoPlay,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: _autoPlaying
+              ? colorScheme.primaryContainer
+              : colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+          borderRadius: const BorderRadius.all(Radius.circular(10)),
+          border: _autoPlaying
+              ? Border.all(color: colorScheme.primary, width: 1.2)
+              : null,
+        ),
+        child: Text(
+          _autoPlaying ? '▶ $text' : text,
+          style: baseStyle?.copyWith(
+            color: _autoPlaying
+                ? colorScheme.onPrimaryContainer
+                : colorScheme.onSurface,
+          ),
+          textAlign: TextAlign.center,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQrArea(QrImage image) {
+    return Expanded(
+      child: LayoutBuilder(
+        builder: (context, qrConstraints) {
+          final maxQrSide = qrConstraints.maxWidth < qrConstraints.maxHeight
+              ? qrConstraints.maxWidth
+              : qrConstraints.maxHeight;
+          final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
+          final moduleCount = image.moduleCount + 8;
+          final physicalSide = (maxQrSide * devicePixelRatio).floor();
+          final pixelsPerModule = physicalSide ~/ moduleCount;
+          final qrSide = pixelsPerModule > 0
+              ? pixelsPerModule * moduleCount / devicePixelRatio
+              : maxQrSide;
+
+          return Center(
+            child: SizedBox.square(
+              dimension: qrSide,
+              child: PrettyQrView(
+                qrImage: image,
+                decoration: _decoration,
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   @override
@@ -193,6 +328,10 @@ class _QrExportDialogState extends State<_QrExportDialog> {
         minimum: const EdgeInsets.all(8),
         child: LayoutBuilder(
           builder: (context, constraints) {
+            final isLandscape = constraints.maxWidth >= constraints.maxHeight;
+            if (!isLandscape) {
+              return _buildPortraitLayout(context, colorScheme, image);
+            }
             final proposedSideWidth = constraints.maxWidth * 0.14;
             final sideWidth = proposedSideWidth < 72
                 ? 72.0
@@ -204,37 +343,9 @@ class _QrExportDialogState extends State<_QrExportDialog> {
               children: [
                 SizedBox(
                   width: sideWidth,
-                  child: _buildLeftHint(context),
+                  child: _buildLeftHint(context, colorScheme),
                 ),
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, qrConstraints) {
-                      final maxQrSide =
-                          qrConstraints.maxWidth < qrConstraints.maxHeight
-                          ? qrConstraints.maxWidth
-                          : qrConstraints.maxHeight;
-                      final devicePixelRatio =
-                          MediaQuery.devicePixelRatioOf(context);
-                      final moduleCount = image.moduleCount + 8;
-                      final physicalSide =
-                          (maxQrSide * devicePixelRatio).floor();
-                      final pixelsPerModule = physicalSide ~/ moduleCount;
-                      final qrSide = pixelsPerModule > 0
-                          ? pixelsPerModule * moduleCount / devicePixelRatio
-                          : maxQrSide;
-
-                      return Center(
-                        child: SizedBox.square(
-                          dimension: qrSide,
-                          child: PrettyQrView(
-                            qrImage: image,
-                            decoration: _decoration,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
+                _buildQrArea(image),
                 SizedBox(
                   width: sideWidth,
                   child: _buildRightHint(context),
@@ -247,25 +358,82 @@ class _QrExportDialogState extends State<_QrExportDialog> {
     );
   }
 
-  Widget _buildLeftHint(BuildContext context) {
+  Widget _buildPortraitLayout(
+    BuildContext context,
+    ColorScheme colorScheme,
+    QrImage image,
+  ) {
+    final style = Theme.of(context).textTheme.titleMedium;
+    final multi = widget.images.length > 1;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            children: [
+              const SizedBox(width: 48),
+              Expanded(
+                child: Center(child: _buildPageIndicator(context, colorScheme)),
+              ),
+              IconButton(
+                tooltip: '关闭',
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.close_rounded),
+              ),
+            ],
+          ),
+        ),
+        _buildQrArea(image),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: multi
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        _buildTapAction('← 上一张', style, _goPrev),
+                        _buildTapAction('下一张 →', style, _goNext),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        _buildTapAction('↑ 第一张', style, _goFirst),
+                        Flexible(
+                          child: Text(
+                            _autoPlaying ? '轮播中（点页码暂停）' : '按序拼接（点页码轮播）',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: colorScheme.outline),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                        _buildTapAction('最后一张 ↓', style, _goLast),
+                      ],
+                    ),
+                  ],
+                )
+              : Text('扫描即为 JSON', style: style, textAlign: TextAlign.center),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLeftHint(BuildContext context, ColorScheme colorScheme) {
     final style = Theme.of(context).textTheme.titleMedium;
     if (widget.images.length == 1) {
-      return Center(
-        child: Text('1 / 1', style: style, textAlign: TextAlign.center),
-      );
+      return Center(child: _buildPageIndicator(context, colorScheme));
     }
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Text('↑ 第一张', style: style, textAlign: TextAlign.center),
-        const SizedBox(height: 28),
-        Text(
-          '${_index + 1} / ${widget.images.length}',
-          style: Theme.of(context).textTheme.titleLarge,
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 28),
-        Text('← 上一张', style: style, textAlign: TextAlign.center),
+        _buildTapAction('↑ 第一张', style, _goFirst),
+        const SizedBox(height: 20),
+        _buildPageIndicator(context, colorScheme),
+        const SizedBox(height: 20),
+        _buildTapAction('← 上一张', style, _goPrev),
       ],
     );
   }
@@ -280,11 +448,15 @@ class _QrExportDialogState extends State<_QrExportDialog> {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Text('下一张 →', style: style, textAlign: TextAlign.center),
-        const SizedBox(height: 28),
-        Text('按序拼接', style: style, textAlign: TextAlign.center),
-        const SizedBox(height: 28),
-        Text('最后一张 ↓', style: style, textAlign: TextAlign.center),
+        _buildTapAction('下一张 →', style, _goNext),
+        const SizedBox(height: 20),
+        Text(
+          _autoPlaying ? '自动轮播中' : '按序拼接',
+          style: style,
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 20),
+        _buildTapAction('最后一张 ↓', style, _goLast),
       ],
     );
   }

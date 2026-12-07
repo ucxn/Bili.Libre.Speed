@@ -122,6 +122,11 @@ if ($platform.ToLower() -eq "ios") {
 
 Set-Location $env:FLUTTER_ROOT
 
+# 自托管构建器会复用缓存的 Flutter SDK 目录，还原前先清理意外重启残留的锁
+if (Test-Path ".git/index.lock") {
+    Remove-Item -Force ".git/index.lock"
+}
+
 $picks   = @()
 $reverts = @()
 $patches = @($ModalBarrierPatch, $TextSelectionPatch, $MouseCursorPatch,
@@ -158,6 +163,11 @@ switch ($platform.ToLower()) {
         git reset --hard HEAD
     }
     default {}
+}
+
+git checkout -- packages/flutter
+if ($LASTEXITCODE -ne 0) {
+    throw "git checkout packages/flutter failed: $LASTEXITCODE"
 }
 
 foreach ($pick in $picks) {
