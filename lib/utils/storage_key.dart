@@ -461,13 +461,14 @@ abstract final class SettingBoxKey {
       avoidCrossIspIpv6End = 'avoidCrossIspIpv6End',
       avoidCrossIspIpv6Strict = 'avoidCrossIspIpv6Strict',
       avoidCrossIspIpv6ToastMode = 'avoidCrossIspIpv6ToastMode',
+      avoidCrossIspIpv6ProbeSchedule = 'avoidCrossIspIpv6ProbeSchedule',
       nodeGuardBlockPcdnDomain = 'nodeGuardBlockPcdnDomain',
       nodeGuardBlockNonStdPort = 'nodeGuardBlockNonStdPort',
       nodeGuardBlockIpHost = 'nodeGuardBlockIpHost',
       nodeGuardBlockMinorIsp = 'nodeGuardBlockMinorIsp',
       nodeGuardStaticFollowTime = 'nodeGuardStaticFollowTime',
-      nodeGuardRedirectProbe = 'nodeGuardRedirectProbe',
-      nodeGuardProbeFollowTime = 'nodeGuardProbeFollowTime',
+      nodeGuardProbeSchedule = 'nodeGuardProbeSchedule',
+      nodeGuardProbeUseRedirect = 'nodeGuardProbeUseRedirect',
       nodeGuardProbeTimeoutBlock = 'nodeGuardProbeTimeoutBlock',
       nodeGuardToastMode = 'nodeGuardToastMode';
 }

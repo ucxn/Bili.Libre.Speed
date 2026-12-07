@@ -48,23 +48,21 @@ import 'package:PiliBro/plugin/pl_player/utils/speed_drag.dart';
 import 'package:PiliBro/plugin/pl_player/widgets/app_bar_ani.dart';
 import 'package:PiliBro/plugin/pl_player/widgets/backward_seek.dart';
 import 'package:PiliBro/plugin/pl_player/widgets/bottom_control.dart';
-import 'package:PiliBro/plugin/pl_player/widgets/volume_control_button.dart';
 import 'package:PiliBro/plugin/pl_player/widgets/common_btn.dart';
 import 'package:PiliBro/plugin/pl_player/widgets/forward_seek.dart';
 import 'package:PiliBro/plugin/pl_player/widgets/mpv_convert_webp.dart';
 import 'package:PiliBro/plugin/pl_player/widgets/play_pause_btn.dart';
 import 'package:PiliBro/plugin/pl_player/widgets/speed_panel.dart';
+import 'package:PiliBro/plugin/pl_player/widgets/volume_control_button.dart';
 import 'package:PiliBro/services/playback_focus.dart';
 import 'package:PiliBro/services/playback_stats_service.dart';
 import 'package:PiliBro/utils/android/bindings.g.dart';
 import 'package:PiliBro/utils/cache_manager.dart';
-import 'package:PiliBro/utils/connectivity_utils.dart';
 import 'package:PiliBro/utils/desktop/window_controller.dart';
 import 'package:PiliBro/utils/duration_utils.dart';
 import 'package:PiliBro/utils/extension/num_ext.dart';
 import 'package:PiliBro/utils/extension/theme_ext.dart';
 import 'package:PiliBro/utils/feed_back.dart';
-import 'package:PiliBro/utils/id_utils.dart';
 import 'package:PiliBro/utils/image_utils.dart';
 import 'package:PiliBro/utils/ios/pip_helper.dart';
 import 'package:PiliBro/utils/mobile_observer.dart';
@@ -244,12 +242,20 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     }
   }
 
-  void _resetSubPaddingIfNeeded() {
+  void _resetSubPaddingIfNeeded({bool deferUpdate = false}) {
     if (plPlayerController.tmpSubtitlePaddingB != null) {
       plPlayerController
         ..subtitlePaddingB = plPlayerController.tmpSubtitlePaddingB!
-        ..updateSubtitleStyle()
         ..tmpSubtitlePaddingB = null;
+      if (deferUpdate) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (PlPlayerController.instanceExists()) {
+            plPlayerController.updateSubtitleStyle();
+          }
+        });
+      } else {
+        plPlayerController.updateSubtitleStyle();
+      }
     }
   }
 
@@ -401,7 +407,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     _doubleTapGestureRecognizer.dispose();
     _scaleGestureRecognizer.dispose();
     _brightnessListener?.cancel();
-    _resetSubPaddingIfNeeded();
+    _resetSubPaddingIfNeeded(deferUpdate: true);
     _controlsListener?.cancel();
     _animationController.dispose();
     _transformationController.dispose();

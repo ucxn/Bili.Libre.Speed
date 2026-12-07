@@ -1,4 +1,5 @@
 import 'package:PiliBro/utils/storage_pref.dart';
+import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
 class CustomToast extends StatelessWidget {
@@ -89,6 +90,122 @@ class NotifyWarning extends StatelessWidget {
             color: onSurfaceVariant,
           ),
           Text(msg, style: TextStyle(color: onSurfaceVariant)),
+        ],
+      ),
+    );
+  }
+}
+
+enum CdnToastStyle { switched, audio, fallback, error }
+
+void showCdnSwitchToast(
+  String msg, {
+  CdnToastStyle style = CdnToastStyle.switched,
+  Duration displayTime = const Duration(seconds: 3),
+}) {
+  SmartDialog.showToast(
+    msg,
+    alignment: Alignment.topCenter,
+    displayType: SmartToastType.normal,
+    displayTime: displayTime,
+    builder: (_) => CdnSwitchToast(msg, style: style),
+  );
+}
+
+class CdnSwitchToast extends StatelessWidget {
+  const CdnSwitchToast(
+    this.msg, {
+    super.key,
+    this.style = CdnToastStyle.switched,
+  });
+
+  final String msg;
+  final CdnToastStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = ColorScheme.of(context);
+    final isDark = colorScheme.brightness == Brightness.dark;
+    final (Color bg, Color fg, Color accent, IconData icon) = switch (style) {
+      CdnToastStyle.switched => (
+        colorScheme.tertiaryContainer,
+        colorScheme.onTertiaryContainer,
+        colorScheme.tertiary,
+        Icons.swap_horiz_rounded,
+      ),
+      CdnToastStyle.audio => isDark
+          ? (
+              const Color(0xFF4A152C),
+              const Color(0xFFFFD8E4),
+              const Color(0xFFFF6B9D),
+              Icons.music_note_rounded,
+            )
+          : (
+              const Color(0xFFFCE4EC),
+              const Color(0xFF880E4F),
+              const Color(0xFFE91E63),
+              Icons.music_note_rounded,
+            ),
+      CdnToastStyle.fallback => isDark
+          ? (
+              const Color(0xFF3E2D0F),
+              const Color(0xFFFFE082),
+              const Color(0xFFFFB300),
+              Icons.replay_rounded,
+            )
+          : (
+              const Color(0xFFFFF8E1),
+              const Color(0xFF5D4037),
+              const Color(0xFFFF8F00),
+              Icons.replay_rounded,
+            ),
+      CdnToastStyle.error => (
+        colorScheme.errorContainer,
+        colorScheme.onErrorContainer,
+        colorScheme.error,
+        Icons.warning_amber_rounded,
+      ),
+    };
+    return Container(
+      margin: EdgeInsets.only(
+        top: MediaQuery.viewPaddingOf(context).top + 20,
+        left: 20,
+        right: 20,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      decoration: BoxDecoration(
+        color: bg.withValues(alpha: CustomToast.toastOpacity.clamp(0.88, 1.0)),
+        borderRadius: const BorderRadius.all(Radius.circular(12)),
+        border: Border.all(color: accent.withValues(alpha: 0.75), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: colorScheme.shadow.withValues(alpha: 0.18),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            size: 18,
+            color: style == CdnToastStyle.audio || style == CdnToastStyle.fallback
+                ? accent
+                : fg,
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              msg,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: fg,
+              ),
+            ),
+          ),
         ],
       ),
     );

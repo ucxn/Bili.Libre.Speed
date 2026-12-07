@@ -24,8 +24,8 @@ abstract final class CrossIspIpv6 {
   static const int defaultEndMinutes = 23 * 60;
 
   static const int probeOff = 0;
-  static const int probeKeepOriginal = 1;
-  static const int probeUseRedirect = 2;
+  static const int probeAllDay = 1;
+  static const int probeTimed = 2;
 
   static const int toastOff = 0;
   static const int toastFallbackOnly = 1;
@@ -55,7 +55,6 @@ abstract final class CrossIspIpv6 {
     'pcdn',
     'p2p',
     'xycdn',
-    'onethingpcs',
     'onething',
     'bsccdn',
     'uhabo',
@@ -85,14 +84,15 @@ abstract final class CrossIspIpv6 {
   // false = 白名单模式（仅看系统 RFC 6724 排第一的 IPv6）；true = 黑名单模式（任一 IPv6 命中即拦）
   static bool strictMatch = Pref.avoidCrossIspIpv6Strict;
   static int toastMode = Pref.avoidCrossIspIpv6ToastMode;
+  static int ipv6ProbeSchedule = Pref.avoidCrossIspIpv6ProbeSchedule;
 
   static bool blockPcdnDomain = Pref.nodeGuardBlockPcdnDomain;
   static bool blockNonStdPort = Pref.nodeGuardBlockNonStdPort;
   static bool blockIpHost = Pref.nodeGuardBlockIpHost;
   static bool blockMinorIsp = Pref.nodeGuardBlockMinorIsp;
   static bool staticFollowTime = Pref.nodeGuardStaticFollowTime;
-  static int redirectProbeMode = Pref.nodeGuardRedirectProbe;
-  static bool probeFollowTime = Pref.nodeGuardProbeFollowTime;
+  static int pcdnProbeSchedule = Pref.nodeGuardProbeSchedule;
+  static bool probeUseRedirect = Pref.nodeGuardProbeUseRedirect;
   static bool probeTimeoutBlock = Pref.nodeGuardProbeTimeoutBlock;
   static int nodeGuardToastMode = Pref.nodeGuardToastMode;
 
@@ -100,8 +100,16 @@ abstract final class CrossIspIpv6 {
   static bool active = false;
   static bool _staticActive = false;
   static bool _ipv6Active = false;
-  static int _effectiveProbeMode = probeOff;
+  static bool _pcdnProbeActive = false;
+  static bool _ipv6ProbeActive = false;
+  static bool _probeCheckStatic = false;
+  static bool _probeCheckIpv6 = false;
+  static bool _effectiveUseRedirect = false;
+  static bool _needProbe = false;
   static final _GuardScheduleObserver _schedule = _GuardScheduleObserver();
+
+  // 进程级直连免检缓存（首跳 2xx 不 302 的主机名），随切网 / 改设置 / 状态翻转清空，零时钟零 TTL
+  static final Set<String> _directHosts = <String>{};
 
   static int? _cachedLocalPrefix;
   static Future<int>? _inFlightLocalProbe;
@@ -113,18 +121,24 @@ abstract final class CrossIspIpv6 {
       blockNonStdPort ||
       blockIpHost ||
       blockMinorIsp ||
-      redirectProbeMode != probeOff;
+      pcdnProbeSchedule != probeOff;
+
+  static bool _toastAllows(int mode, bool isFallback) =>
+      mode == toastAlways || (mode == toastFallbackOnly && isFallback);
 
   static bool shouldToast(int reason, {bool isFallback = false}) {
     if (reason == 0) return false;
-    final m = reason > 0 ? toastMode : nodeGuardToastMode;
-    return m == toastAlways || (m == toastFallbackOnly && isFallback);
+    if (reason > 0) return _toastAllows(toastMode, isFallback);
+    if (reason == blockReasonProbeTimeout) {
+      return (_ipv6ProbeActive && _toastAllows(toastMode, isFallback)) ||
+          (_pcdnProbeActive && _toastAllows(nodeGuardToastMode, isFallback));
+    }
+    return _toastAllows(nodeGuardToastMode, isFallback);
   }
 
   static void compile() {
     final hasStatic =
         blockPcdnDomain || blockNonStdPort || blockIpHost || blockMinorIsp;
-    final hasProbe = redirectProbeMode != probeOff;
     final s = startMinutes;
     final e = endMinutes;
     final fullDay = s == e;
@@ -132,7 +146,7 @@ abstract final class CrossIspIpv6 {
         !fullDay &&
         (enabled ||
             (hasStatic && staticFollowTime) ||
-            (hasProbe && probeFollowTime));
+            pcdnProbeSchedule == probeTimed);
     DateTime? now;
     var inWindow = true;
     if (needTimer) {
@@ -142,21 +156,42 @@ abstract final class CrossIspIpv6 {
     }
     final nextStatic = hasStatic && (!staticFollowTime || inWindow);
     final nextIpv6 = enabled && inWindow;
-    final probeInWindow = hasProbe && (!probeFollowTime || inWindow);
-    final nextProbe = !probeInWindow
-        ? probeOff
-        : (redirectProbeMode == probeUseRedirect || nextStatic || nextIpv6)
-        ? redirectProbeMode
-        : probeOff;
+    final nextPcdnProbe =
+        pcdnProbeSchedule == probeAllDay ||
+        (pcdnProbeSchedule == probeTimed && inWindow);
+    final nextIpv6Probe =
+        enabled &&
+        (ipv6ProbeSchedule == probeAllDay ||
+            (ipv6ProbeSchedule == probeTimed && inWindow));
+    final anyProbe = nextPcdnProbe || nextIpv6Probe;
+    final nextProbeCheckStatic = nextPcdnProbe && nextStatic;
+    final nextProbeCheckIpv6 = nextIpv6Probe;
+    final nextUseRedirect = anyProbe && probeUseRedirect;
+    final nextNeedProbe =
+        nextProbeCheckStatic ||
+        nextProbeCheckIpv6 ||
+        nextUseRedirect ||
+        (anyProbe && probeTimeoutBlock);
     if (nextStatic != _staticActive ||
         nextIpv6 != _ipv6Active ||
-        nextProbe != _effectiveProbeMode) {
+        nextPcdnProbe != _pcdnProbeActive ||
+        nextIpv6Probe != _ipv6ProbeActive ||
+        nextProbeCheckStatic != _probeCheckStatic ||
+        nextProbeCheckIpv6 != _probeCheckIpv6 ||
+        nextUseRedirect != _effectiveUseRedirect ||
+        nextNeedProbe != _needProbe) {
       _staticActive = nextStatic;
       _ipv6Active = nextIpv6;
-      _effectiveProbeMode = nextProbe;
+      _pcdnProbeActive = nextPcdnProbe;
+      _ipv6ProbeActive = nextIpv6Probe;
+      _probeCheckStatic = nextProbeCheckStatic;
+      _probeCheckIpv6 = nextProbeCheckIpv6;
+      _effectiveUseRedirect = nextUseRedirect;
+      _needProbe = nextNeedProbe;
+      _directHosts.clear();
       _cacheGeneration++;
     }
-    active = nextStatic || nextIpv6 || nextProbe != probeOff;
+    active = nextStatic || nextIpv6 || nextNeedProbe;
     _schedule.update(needTimer, s, e, inWindow, now);
   }
 
@@ -292,11 +327,13 @@ abstract final class CrossIspIpv6 {
   }
 
   static void invalidateHostCache() {
+    _directHosts.clear();
     _cacheGeneration++;
   }
 
   static void invalidateLocalPrefix() {
     _cachedLocalPrefix = null;
+    _directHosts.clear();
     _cacheGeneration++;
   }
 
@@ -388,17 +425,22 @@ abstract final class CrossIspIpv6 {
     }
   }
 
-  // 探测 301/302/307/308 跳转目标，拦截融合调度把流量 302 到 PCDN/异常节点或跨网 IPv6 的情况
+  // 探测 301/302/307/308 跳转目标，单次 RTT 顺带检查静态异常节点与跨网 IPv6
   static Future<(String? url, int blockedReason)> _probeRedirect(
     String url,
+    String host,
     int localPrefix,
+    bool checkStatic,
+    bool checkIpv6,
     Map<String, int> hostCache,
   ) async {
+    if (_directHosts.contains(host)) return (url, 0);
     var curUrl = url;
     for (var hop = 0; hop < 3; hop++) {
       try {
+        final curUri = Uri.parse(curUrl);
         final req = await _probeClient
-            .getUrl(Uri.parse(curUrl))
+            .getUrl(curUri)
             .timeout(const Duration(milliseconds: 1200));
         req.followRedirects = false;
         req.headers.set(HttpHeaders.userAgentHeader, _probeUa);
@@ -416,12 +458,14 @@ abstract final class CrossIspIpv6 {
             location != null &&
             location.isNotEmpty) {
           res.drain<void>().ignore();
-          final nextUrl = Uri.parse(curUrl).resolve(location).toString();
+          final nextUrl = curUri.resolve(location).toString();
           final nextHost = extractHost(nextUrl);
           if (nextHost != null) {
-            final staticBlocked = checkStaticBlock(nextUrl, nextHost);
-            if (staticBlocked != 0) return (null, staticBlocked);
-            if (localPrefix > 0) {
+            if (checkStatic) {
+              final staticBlocked = checkStaticBlock(nextUrl, nextHost);
+              if (staticBlocked != 0) return (null, staticBlocked);
+            }
+            if (checkIpv6 && localPrefix > 0) {
               final blocked = hostCache[nextHost] ??=
                   await _lookupBlockedIpv6Prefix(
                     nextHost,
@@ -437,6 +481,9 @@ abstract final class CrossIspIpv6 {
           res.drain<void>().ignore();
         } else {
           res.listen((_) {}).cancel();
+        }
+        if (hop == 0 && status >= 200 && status < 300) {
+          _directHosts.add(host);
         }
         return (curUrl, 0);
       } catch (_) {
@@ -457,19 +504,21 @@ abstract final class CrossIspIpv6 {
   }) async {
     if (!active) return null;
     var localPrefix = 0;
-    if (_ipv6Active) {
+    if (_ipv6Active || _probeCheckIpv6) {
       final p = await getLocalPrefix();
       if (p > 0 && (mode != modeMatrix || ispIndexOf(p) >= 0)) {
         localPrefix = p;
       }
     }
-    final probe =
-        (localPrefix > 0 ||
-            _staticActive ||
-            _effectiveProbeMode == probeUseRedirect)
-        ? _effectiveProbeMode
-        : probeOff;
-    if (localPrefix == 0 && !_staticActive && probe == probeOff) return null;
+    final checkIpv6FirstHop = _ipv6Active && localPrefix > 0;
+    final checkIpv6OnRedirect = _probeCheckIpv6 && localPrefix > 0;
+    final runProbe =
+        _needProbe &&
+        (checkIpv6OnRedirect ||
+            _probeCheckStatic ||
+            _effectiveUseRedirect ||
+            ((_pcdnProbeActive || _ipv6ProbeActive) && probeTimeoutBlock));
+    if (!checkIpv6FirstHop && !_staticActive && !runProbe) return null;
 
     var firstBlockedReason = 0;
 
@@ -494,7 +543,7 @@ abstract final class CrossIspIpv6 {
           if (firstBlockedReason == 0) firstBlockedReason = cached;
           continue;
         }
-        if (localPrefix > 0 && cached == null) {
+        if (checkIpv6FirstHop && cached == null) {
           final ipv6Blocked = await _lookupBlockedIpv6Prefix(host, localPrefix);
           hostCache[host] = ipv6Blocked;
           if (ipv6Blocked != 0) {
@@ -503,10 +552,13 @@ abstract final class CrossIspIpv6 {
           }
         }
         var finalUrl = url;
-        if (probe != probeOff) {
+        if (runProbe) {
           final (resolvedUrl, redirectBlocked) = await _probeRedirect(
             url,
+            host,
             localPrefix,
+            _probeCheckStatic,
+            checkIpv6OnRedirect,
             hostCache,
           );
           if (redirectBlocked != 0) {
@@ -514,7 +566,7 @@ abstract final class CrossIspIpv6 {
             if (firstBlockedReason == 0) firstBlockedReason = redirectBlocked;
             continue;
           }
-          if (probe == probeUseRedirect && resolvedUrl != null) {
+          if (_effectiveUseRedirect && resolvedUrl != null) {
             finalUrl = resolvedUrl;
           }
         }

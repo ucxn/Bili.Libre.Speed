@@ -1968,9 +1968,12 @@ abstract final class Pref {
   static bool get avoidCrossIspIpv6Strict =>
       _setting.get(SettingBoxKey.avoidCrossIspIpv6Strict, defaultValue: false);
 
-  static int get avoidCrossIspIpv6ToastMode => _setting.get(
-    SettingBoxKey.avoidCrossIspIpv6ToastMode,
-    defaultValue: PlatformUtils.isMobile ? 1 : 2,
+  static int get avoidCrossIspIpv6ToastMode =>
+      _setting.get(SettingBoxKey.avoidCrossIspIpv6ToastMode, defaultValue: 1);
+
+  static int get avoidCrossIspIpv6ProbeSchedule => _setting.get(
+    SettingBoxKey.avoidCrossIspIpv6ProbeSchedule,
+    defaultValue: 2,
   );
 
   static bool get nodeGuardBlockPcdnDomain =>
@@ -1990,11 +1993,13 @@ abstract final class Pref {
     defaultValue: false,
   );
 
-  static int get nodeGuardRedirectProbe =>
-      _setting.get(SettingBoxKey.nodeGuardRedirectProbe, defaultValue: 1);
+  static int get nodeGuardProbeSchedule =>
+      _setting.get(SettingBoxKey.nodeGuardProbeSchedule, defaultValue: 2);
 
-  static bool get nodeGuardProbeFollowTime =>
-      _setting.get(SettingBoxKey.nodeGuardProbeFollowTime, defaultValue: false);
+  static bool get nodeGuardProbeUseRedirect => _setting.get(
+    SettingBoxKey.nodeGuardProbeUseRedirect,
+    defaultValue: false,
+  );
 
   static bool get nodeGuardProbeTimeoutBlock => _setting.get(
     SettingBoxKey.nodeGuardProbeTimeoutBlock,

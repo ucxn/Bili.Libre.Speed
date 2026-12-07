@@ -4,6 +4,7 @@ import 'dart:math' show min;
 import 'dart:ui';
 
 import 'package:PiliBro/common/style.dart';
+import 'package:PiliBro/common/widgets/custom_toast.dart';
 import 'package:PiliBro/common/widgets/pair.dart';
 import 'package:PiliBro/common/widgets/progress_bar/segment_progress_bar.dart';
 import 'package:PiliBro/common/widgets/scaffold/mini_scaffold.dart';
@@ -862,7 +863,7 @@ class VideoDetailController extends GetxController
     } else if (data.durl case final durl?) {
       _selectLegacyStreams(durl);
     }
-    SmartDialog.showToast('本次播放已锁定：${cdn.desc}');
+    showCdnSwitchToast('本次播放已锁定：${cdn.desc}');
     await playerInit(autoplay: wasPlaying);
   }
 
@@ -903,8 +904,9 @@ class VideoDetailController extends GetxController
       } else {
         _selectLegacyStreams(data.durl!);
       }
-      SmartDialog.showToast(
+      showCdnSwitchToast(
         'CDN 无法连接，已从 ${previous.desc} 回退到 ${_currentCdn.desc}',
+        style: CdnToastStyle.error,
         displayTime: const Duration(seconds: 4),
       );
       // The player's error handler throttles on this tag for 10 s; without
@@ -992,12 +994,6 @@ class VideoDetailController extends GetxController
     }
     final hostCache = Map<String, int>.of(_sessionBlockedHosts);
     if (data.dash != null) {
-      final videoPick = await CrossIspIpv6.pickCandidate(
-        firstVideo.playUrls,
-        cdnPriority: _cdnPriority,
-        startCdnIndex: _cdnIndex,
-        hostCache: hostCache,
-      );
       final audioList = data.dash?.audio;
       AudioItem? currentAudio;
       if (audioList != null && audioList.isNotEmpty) {
@@ -1008,14 +1004,53 @@ class VideoDetailController extends GetxController
                 orElse: () => audioList.first,
               );
       }
+      final vHost = videoUrl == null
+          ? null
+          : CrossIspIpv6.extractHost(videoUrl!);
+      final aHost = audioUrl == null
+          ? null
+          : CrossIspIpv6.extractHost(audioUrl!);
+      final parallelAudio =
+          currentAudio != null &&
+          audioUrl?.isNotEmpty == true &&
+          (VideoUtils.disableAudioCDN || vHost == null || aHost != vHost);
+
+      final videoFuture = CrossIspIpv6.pickCandidate(
+        firstVideo.playUrls,
+        cdnPriority: _cdnPriority,
+        startCdnIndex: _cdnIndex,
+        hostCache: hostCache,
+      );
+      final CrossIspPickResult? videoPick;
+      CrossIspPickResult? audioPick;
+      if (parallelAudio) {
+        (videoPick, audioPick) = await (
+          videoFuture,
+          CrossIspIpv6.pickCandidate(
+            currentAudio.playUrls,
+            cdnPriority: _cdnPriority,
+            startCdnIndex: _cdnIndex,
+            hostCache: hostCache,
+            isAudio: true,
+          ),
+        ).wait;
+      } else {
+        videoPick = await videoFuture;
+      }
+
       if (videoPick != null) {
         if (videoPick.url case final pickedUrl?) {
           videoUrl = pickedUrl;
           if (videoPick.switchedCdn) _cdnIndex = videoPick.cdnIndex;
           if (currentAudio != null) {
-            if (VideoUtils.disableAudioCDN ||
-                (!videoPick.switchedCdn && videoPick.blockedPrefix != 0)) {
-              final audioPick = await CrossIspIpv6.pickCandidate(
+            if (parallelAudio) {
+              if (audioPick?.url case final pickedAudio?) {
+                audioUrl = pickedAudio;
+              } else if (videoPick.switchedCdn && !VideoUtils.disableAudioCDN) {
+                audioUrl = _getCdnUrl(currentAudio.playUrls, isAudio: true);
+              }
+            } else if (!videoPick.switchedCdn && videoPick.blockedPrefix != 0) {
+              audioPick = await CrossIspIpv6.pickCandidate(
                 currentAudio.playUrls,
                 cdnPriority: _cdnPriority,
                 startCdnIndex: _cdnIndex,
@@ -1030,43 +1065,26 @@ class VideoDetailController extends GetxController
             }
           }
           if (CrossIspIpv6.shouldToast(videoPick.blockedPrefix)) {
-            SmartDialog.showToast(
+            showCdnSwitchToast(
               '已拦截${CrossIspIpv6.describeReason(videoPick.blockedPrefix)}，切换至 ${videoPick.switchedCdn ? videoPick.cdn.desc : CrossIspIpv6.describeHost(videoPick.host)}',
-              displayType: SmartToastType.normal,
-              displayTime: const Duration(seconds: 3),
             );
           }
         } else if (CrossIspIpv6.shouldToast(
           videoPick.blockedPrefix,
           isFallback: true,
         )) {
-          SmartDialog.showToast(
+          showCdnSwitchToast(
             '全部候选线路均命中${CrossIspIpv6.describeReason(videoPick.blockedPrefix)}，已兜底保留原线路',
-            displayType: SmartToastType.normal,
-            displayTime: const Duration(seconds: 3),
+            style: CdnToastStyle.fallback,
           );
         }
-      } else if (currentAudio != null && audioUrl?.isNotEmpty == true) {
-        final vHost = videoUrl == null ? null : CrossIspIpv6.extractHost(videoUrl!);
-        final aHost = CrossIspIpv6.extractHost(audioUrl!);
-        if (VideoUtils.disableAudioCDN || vHost == null || aHost != vHost) {
-          final audioPick = await CrossIspIpv6.pickCandidate(
-            currentAudio.playUrls,
-            cdnPriority: _cdnPriority,
-            startCdnIndex: _cdnIndex,
-            hostCache: hostCache,
-            isAudio: true,
+      } else if (audioPick != null && audioPick.url != null) {
+        audioUrl = audioPick.url;
+        if (CrossIspIpv6.shouldToast(audioPick.blockedPrefix)) {
+          showCdnSwitchToast(
+            '音频已拦截${CrossIspIpv6.describeReason(audioPick.blockedPrefix)}，切换至 ${audioPick.switchedCdn ? audioPick.cdn.desc : CrossIspIpv6.describeHost(audioPick.host)}',
+            style: CdnToastStyle.audio,
           );
-          if (audioPick != null && audioPick.url != null) {
-            audioUrl = audioPick.url;
-            if (CrossIspIpv6.shouldToast(audioPick.blockedPrefix)) {
-              SmartDialog.showToast(
-                '音频已拦截${CrossIspIpv6.describeReason(audioPick.blockedPrefix)}，切换至 ${audioPick.switchedCdn ? audioPick.cdn.desc : CrossIspIpv6.describeHost(audioPick.host)}',
-                displayType: SmartToastType.normal,
-                displayTime: const Duration(seconds: 3),
-              );
-            }
-          }
         }
       }
     } else if (data.durl != null && data.durl!.length == 1) {
@@ -1081,20 +1099,17 @@ class VideoDetailController extends GetxController
           videoUrl = pickedUrl;
           if (pick.switchedCdn) _cdnIndex = pick.cdnIndex;
           if (CrossIspIpv6.shouldToast(pick.blockedPrefix)) {
-            SmartDialog.showToast(
+            showCdnSwitchToast(
               '已拦截${CrossIspIpv6.describeReason(pick.blockedPrefix)}，切换至 ${pick.switchedCdn ? pick.cdn.desc : CrossIspIpv6.describeHost(pick.host)}',
-              displayType: SmartToastType.normal,
-              displayTime: const Duration(seconds: 3),
             );
           }
         } else if (CrossIspIpv6.shouldToast(
           pick.blockedPrefix,
           isFallback: true,
         )) {
-          SmartDialog.showToast(
+          showCdnSwitchToast(
             '全部候选线路均命中${CrossIspIpv6.describeReason(pick.blockedPrefix)}，已兜底保留原线路',
-            displayType: SmartToastType.normal,
-            displayTime: const Duration(seconds: 3),
+            style: CdnToastStyle.fallback,
           );
         }
       }
@@ -1663,8 +1678,12 @@ class VideoDetailController extends GetxController
       return;
     }
 
+    final reqCid = cid.value;
+    if (index - 1 >= subtitles.length) return;
+    final sub = subtitles[index - 1];
+
     Future<void> setSub(({bool isData, String id}) subtitle) async {
-      final sub = subtitles[index - 1];
+      if (isClosed || cid.value != reqCid) return;
 
       String subUri = subtitle.id;
       if (subtitle.isData) {
@@ -1673,6 +1692,7 @@ class VideoDetailController extends GetxController
       await plPlayerController.videoPlayerController?.setSubtitleTrack(
         SubtitleTrack(subUri, sub.lanDoc, sub.lan, uri: true),
       );
+      if (isClosed || cid.value != reqCid) return;
       vttSubtitlesIndex.value = index;
       PlaybackStatsService.samplePosition(
         plPlayerController.videoPlayerController?.state.position ??
@@ -1685,10 +1705,10 @@ class VideoDetailController extends GetxController
 
     var subtitle = vttSubtitles[index - 1];
     if (subtitle == null) {
-      final result = await VideoHttp.getSubtitles(
-        subtitles[index - 1].subtitleUrl!,
-      );
-      if (!isClosed && result != null) {
+      final subUrl = sub.subtitleUrl;
+      if (subUrl == null) return;
+      final result = await VideoHttp.getSubtitles(subUrl);
+      if (!isClosed && cid.value == reqCid && result != null) {
         subtitle = (isData: true, id: result);
         vttSubtitles[index - 1] = subtitle;
       } else {
