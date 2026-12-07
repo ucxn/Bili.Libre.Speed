@@ -93,7 +93,7 @@ List<SettingsModel> get videoSettings => [
     onChanged: (value) => VideoUtils.disableAudioCDN = value,
   ),
   NormalModel(
-    title: '回避跨网IPv6',
+    title: '回避跨网IPv6 + 垃圾PCDN',
     subtitle: '按CDN顺序逐个拦截跨运营商的/16，缓解网间结算带来的卡顿',
     leading: Icon(switch (CrossIspIpv6.cachedLocalPrefix) {
       CrossIspIpv6.prefixCu => MdiIcons.numeric6BoxOutline,
@@ -103,10 +103,10 @@ List<SettingsModel> get videoSettings => [
       _ => MdiIcons.ipNetworkOutline,
     }),
     getTrailing: (theme) => Text(
-      Pref.avoidCrossIspIpv6Enable ? '已开启' : '已关闭',
+      CrossIspIpv6.hasAnyGuardEnabled ? '已开启' : '已关闭',
       style: TextStyle(
         fontSize: 13,
-        color: Pref.avoidCrossIspIpv6Enable
+        color: CrossIspIpv6.hasAnyGuardEnabled
             ? theme.colorScheme.primary
             : theme.colorScheme.outline,
       ),

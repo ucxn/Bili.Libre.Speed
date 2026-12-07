@@ -29,6 +29,10 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
   int _end = CrossIspIpv6.endMinutes;
   bool _strict = CrossIspIpv6.strictMatch;
   bool _showToast = CrossIspIpv6.showToast;
+  bool _blockPcdnDomain = CrossIspIpv6.blockPcdnDomain;
+  bool _blockNonStdPort = CrossIspIpv6.blockNonStdPort;
+  bool _blockIpHost = CrossIspIpv6.blockIpHost;
+  int _redirectProbeMode = CrossIspIpv6.redirectProbeMode;
 
   int? _localPrefix = CrossIspIpv6.cachedLocalPrefix;
   late bool _probing = _localPrefix == null;
@@ -105,8 +109,38 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
   void _toggleMatrixBit(int localIdx, int remoteIdx) {
     final next = _matrix ^ (1 << (localIdx * 3 + remoteIdx));
     CrossIspIpv6.matrix = next;
+    CrossIspIpv6.invalidateHostCache();
     GStorage.setting.put(SettingBoxKey.avoidCrossIspIpv6Matrix, next);
     setState(() => _matrix = next);
+  }
+
+  Widget _buildProbeOption({
+    required ColorScheme colorScheme,
+    required int value,
+    required String title,
+    required String subtitle,
+  }) {
+    final selected = _redirectProbeMode == value;
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(
+        selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+        color: selected ? colorScheme.primary : colorScheme.outline,
+      ),
+      title: Text(title),
+      subtitle: Text(
+        subtitle,
+        style: TextStyle(fontSize: 12, color: colorScheme.outline),
+      ),
+      onTap: () {
+        if (_redirectProbeMode == value) return;
+        CrossIspIpv6.redirectProbeMode = value;
+        CrossIspIpv6.invalidateHostCache();
+        GStorage.setting.put(SettingBoxKey.nodeGuardRedirectProbe, value);
+        setState(() => _redirectProbeMode = value);
+      },
+    );
   }
 
   Widget _buildModeOption({
@@ -131,6 +165,7 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
       onTap: () {
         if (_mode == value) return;
         CrossIspIpv6.mode = value;
+        CrossIspIpv6.invalidateHostCache();
         GStorage.setting.put(SettingBoxKey.avoidCrossIspIpv6Mode, value);
         setState(() => _mode = value);
       },
@@ -169,6 +204,7 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
             TextButton(
               onPressed: () {
                 CrossIspIpv6.matrix = CrossIspIpv6.defaultMatrix;
+                CrossIspIpv6.invalidateHostCache();
                 GStorage.setting.put(
                   SettingBoxKey.avoidCrossIspIpv6Matrix,
                   CrossIspIpv6.defaultMatrix,
@@ -314,7 +350,7 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
     return AlertDialog(
       insetPadding: EdgeInsets.zero,
       shape: const RoundedRectangleBorder(),
-      title: const Text('回避跨网IPv6'),
+      title: const Text('节点拦截与回避跨网IPv6'),
       content: SizedBox(
         width: double.maxFinite,
         height: double.maxFinite,
@@ -322,6 +358,96 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Text(
+                '静态节点拦截（全天生效，零网络开销）',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.onSurface,
+                ),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('拦截 PCDN / MCDN 域名'),
+                subtitle: Text(
+                  '命中内置 B 站高频 PCDN 子串即跳过，不走网络探测',
+                  style: TextStyle(fontSize: 12, color: colorScheme.outline),
+                ),
+                value: _blockPcdnDomain,
+                onChanged: (v) {
+                  CrossIspIpv6.blockPcdnDomain = v;
+                  CrossIspIpv6.invalidateHostCache();
+                  GStorage.setting.put(
+                    SettingBoxKey.nodeGuardBlockPcdnDomain,
+                    v,
+                  );
+                  setState(() => _blockPcdnDomain = v);
+                },
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('拦截非标准端口'),
+                subtitle: Text(
+                  '跳过 80 / 443 以外端口的候选节点（如 8082、4483 等）',
+                  style: TextStyle(fontSize: 12, color: colorScheme.outline),
+                ),
+                value: _blockNonStdPort,
+                onChanged: (v) {
+                  CrossIspIpv6.blockNonStdPort = v;
+                  CrossIspIpv6.invalidateHostCache();
+                  GStorage.setting.put(
+                    SettingBoxKey.nodeGuardBlockNonStdPort,
+                    v,
+                  );
+                  setState(() => _blockNonStdPort = v);
+                },
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('拦截纯 IP 节点'),
+                subtitle: Text(
+                  '跳过主机名为纯 IPv4 / IPv6 地址的候选节点',
+                  style: TextStyle(fontSize: 12, color: colorScheme.outline),
+                ),
+                value: _blockIpHost,
+                onChanged: (v) {
+                  CrossIspIpv6.blockIpHost = v;
+                  CrossIspIpv6.invalidateHostCache();
+                  GStorage.setting.put(
+                    SettingBoxKey.nodeGuardBlockIpHost,
+                    v,
+                  );
+                  setState(() => _blockIpHost = v);
+                },
+              ),
+              const Divider(height: 16),
+              Text(
+                '302 跳转探测',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.onSurface,
+                ),
+              ),
+              _buildProbeOption(
+                colorScheme: colorScheme,
+                value: CrossIspIpv6.probeOff,
+                title: '关闭',
+                subtitle: '不发探测请求，零额外延迟（仅拦截首跳可见的异常节点）',
+              ),
+              _buildProbeOption(
+                colorScheme: colorScheme,
+                value: CrossIspIpv6.probeKeepOriginal,
+                title: '探测并保留原链接（推荐）',
+                subtitle: '拦截 302 隐藏的 PCDN / 跨网边缘，放行后仍用原调度链接起播',
+              ),
+              _buildProbeOption(
+                colorScheme: colorScheme,
+                value: CrossIspIpv6.probeUseRedirect,
+                title: '探测并直连 302 边缘节点',
+                subtitle: '放行后改用 302 边缘直链起播，省去播放器重复跳转',
+              ),
+              const Divider(height: 16),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('启用回避跨网IPv6'),
@@ -332,6 +458,7 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
                 value: _enabled,
                 onChanged: (v) {
                   CrossIspIpv6.enabled = v;
+                  CrossIspIpv6.invalidateHostCache();
                   GStorage.setting.put(
                     SettingBoxKey.avoidCrossIspIpv6Enable,
                     v,
@@ -343,7 +470,7 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
                 contentPadding: EdgeInsets.zero,
                 title: const Text('切换时提醒'),
                 subtitle: Text(
-                  '控制跨网 IPv6 拦截 toast 是否明示',
+                  '控制节点拦截与跨网 IPv6 切换 toast 是否明示',
                   style: TextStyle(fontSize: 12, color: colorScheme.outline),
                 ),
                 value: _showToast,
@@ -433,6 +560,7 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
                 onTap: () {
                   if (!_strict) return;
                   CrossIspIpv6.strictMatch = false;
+                  CrossIspIpv6.invalidateHostCache();
                   GStorage.setting.put(
                     SettingBoxKey.avoidCrossIspIpv6Strict,
                     false,
@@ -457,6 +585,7 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
                 onTap: () {
                   if (_strict) return;
                   CrossIspIpv6.strictMatch = true;
+                  CrossIspIpv6.invalidateHostCache();
                   GStorage.setting.put(
                     SettingBoxKey.avoidCrossIspIpv6Strict,
                     true,
@@ -466,7 +595,7 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
               ),
               const Divider(height: 24),
               Text(
-                '说明：起播前严格按当前 CDN 顺序逐个检查候选域名的 IPv6，命中跨网则顺延至列表内下一个同网或纯 IPv4 候选；若列表内全部候选均命中拦截，兜底保留原首顺位 CDN 并提示，不会跳出你设定的 CDN 列表。',
+                '说明：起播前按当前 CDN 顺序依次执行静态节点检查（全天生效、不走网络）、跨网 IPv6 检查（独立按时间段生效）及可选的 302 跳转探测；命中拦截或探测超时则顺延至列表内下一个候选，全部命中时兜底保留原首顺位线路。',
                 style: TextStyle(fontSize: 12, color: colorScheme.outline),
               ),
             ],

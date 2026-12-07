@@ -21,6 +21,15 @@ abstract final class CrossIspIpv6 {
   static const int defaultStartMinutes = 17 * 60;
   static const int defaultEndMinutes = 23 * 60;
 
+  static const int probeOff = 0;
+  static const int probeKeepOriginal = 1;
+  static const int probeUseRedirect = 2;
+
+  static const int blockReasonPcdnDomain = -1;
+  static const int blockReasonNonStdPort = -2;
+  static const int blockReasonIpHost = -3;
+  static const int blockReasonProbeTimeout = -4;
+
   static const int prefixCu = 0x2408;
   static const int prefixCm = 0x2409;
   static const int prefixCt = 0x240e;
@@ -30,6 +39,29 @@ abstract final class CrossIspIpv6 {
     (name: '移动', prefix: prefixCm),
     (name: '电信', prefix: prefixCt),
   ];
+
+  // 高频 B 站 PCDN/MCDN 特征子串（高频前置，刻意排除 bcache 以免误伤 hk_bcache）
+  static const List<String> _pcdnKeywords = [
+    'mcdn',
+    'szbdyd',
+    'mountaintoys',
+    'pcdn',
+    'p2p',
+    'xycdn',
+    'onethingpcs',
+    'onething',
+    'bsccdn',
+    'uhabo',
+    'saxysec',
+    'pkoplink',
+    'gjfzpt',
+    'jomodns',
+  ];
+
+  static final Map<String, String> _cdnHostNames = {
+    for (final cdn in CDNService.values)
+      if (cdn.host case final h?) h: cdn.desc,
+  };
 
   static const String _probeUa =
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
@@ -47,10 +79,22 @@ abstract final class CrossIspIpv6 {
   static bool strictMatch = Pref.avoidCrossIspIpv6Strict;
   static bool showToast = Pref.avoidCrossIspIpv6Toast;
 
+  static bool blockPcdnDomain = Pref.nodeGuardBlockPcdnDomain;
+  static bool blockNonStdPort = Pref.nodeGuardBlockNonStdPort;
+  static bool blockIpHost = Pref.nodeGuardBlockIpHost;
+  static int redirectProbeMode = Pref.nodeGuardRedirectProbe;
+
   static int? _cachedLocalPrefix;
   static Future<int>? _inFlightLocalProbe;
   static int _cacheGeneration = 0;
   static int get cacheGeneration => _cacheGeneration;
+
+  static bool get isStaticGuardActive =>
+      blockPcdnDomain || blockNonStdPort || blockIpHost;
+
+  static bool get hasAnyGuardEnabled => enabled || isStaticGuardActive;
+
+  static bool hasAnyGuardActive() => isStaticGuardActive || isActiveNow();
 
   static bool isActiveNow() {
     if (!enabled) return false;
@@ -76,6 +120,16 @@ abstract final class CrossIspIpv6 {
     _ => '${prefix16.toRadixString(16).padLeft(4, '0')}::/16',
   };
 
+  static String describeReason(int code) => switch (code) {
+    blockReasonPcdnDomain => 'PCDN 域名',
+    blockReasonNonStdPort => '非标准端口',
+    blockReasonIpHost => '纯 IP 节点',
+    blockReasonProbeTimeout => '302 探测超时',
+    _ => '跨网 IPv6（${describePrefix(code)}）',
+  };
+
+  static String describeHost(String host) => _cdnHostNames[host] ?? host;
+
   static String formatMinutes(int minutes) {
     final m = minutes.clamp(0, 1439);
     final h = m ~/ 60;
@@ -99,6 +153,62 @@ abstract final class CrossIspIpv6 {
     final colon = url.indexOf(':', start);
     final hostEnd = (colon > start && colon < end) ? colon : end;
     return url.substring(start, hostEnd);
+  }
+
+  static bool _hasNonStdPort(String url) {
+    final s = url.indexOf('://');
+    if (s < 0) return false;
+    final start = s + 3;
+    final slash = url.indexOf('/', start);
+    final end = slash < 0 ? url.length : slash;
+    if (end <= start) return false;
+    final int colon;
+    if (url.codeUnitAt(start) == 91) {
+      final close = url.indexOf(']', start + 1);
+      if (close < 0 || close + 1 >= end || url.codeUnitAt(close + 1) != 58) {
+        return false;
+      }
+      colon = close + 1;
+    } else {
+      colon = url.indexOf(':', start);
+      if (colon < 0 || colon >= end) return false;
+    }
+    final len = end - colon - 1;
+    if (len == 2 &&
+        url.codeUnitAt(colon + 1) == 56 &&
+        url.codeUnitAt(colon + 2) == 48) {
+      return false;
+    }
+    if (len == 3 &&
+        url.codeUnitAt(colon + 1) == 52 &&
+        url.codeUnitAt(colon + 2) == 52 &&
+        url.codeUnitAt(colon + 3) == 51) {
+      return false;
+    }
+    return len > 0;
+  }
+
+  static bool _isIpHost(String host) {
+    if (host.isEmpty) return false;
+    final c = host.codeUnitAt(0);
+    return ((c >= 48 && c <= 57) || host.contains(':')) &&
+        InternetAddress.tryParse(host) != null;
+  }
+
+  static int checkStaticBlock(String url, String host) {
+    if (blockNonStdPort && _hasNonStdPort(url)) return blockReasonNonStdPort;
+    if (blockIpHost && _isIpHost(host)) return blockReasonIpHost;
+    if (blockPcdnDomain) {
+      final lower = host.toLowerCase();
+      for (var i = 0; i < _pcdnKeywords.length; i++) {
+        if (lower.contains(_pcdnKeywords[i])) return blockReasonPcdnDomain;
+      }
+    }
+    return 0;
+  }
+
+  static void invalidateHostCache() {
+    _cacheGeneration++;
   }
 
   static void invalidateLocalPrefix() {
@@ -194,8 +304,8 @@ abstract final class CrossIspIpv6 {
     }
   }
 
-  // 探测 301/302/307/308 跳转目标，拦截融合调度把流量 302 到跨网 IPv6 边缘节点的情况
-  static Future<(String? url, int blockedPrefix)> _probeRedirect(
+  // 探测 301/302/307/308 跳转目标，拦截融合调度把流量 302 到 PCDN/异常节点或跨网 IPv6 的情况
+  static Future<(String? url, int blockedReason)> _probeRedirect(
     String url,
     int localPrefix,
     Map<String, int> hostCache,
@@ -225,12 +335,16 @@ abstract final class CrossIspIpv6 {
           final nextUrl = Uri.parse(curUrl).resolve(location).toString();
           final nextHost = extractHost(nextUrl);
           if (nextHost != null) {
-            final blocked =
-                hostCache[nextHost] ??= await _lookupBlockedIpv6Prefix(
-                  nextHost,
-                  localPrefix,
-                );
-            if (blocked != 0) return (null, blocked);
+            final staticBlocked = checkStaticBlock(nextUrl, nextHost);
+            if (staticBlocked != 0) return (null, staticBlocked);
+            if (localPrefix > 0) {
+              final blocked = hostCache[nextHost] ??=
+                  await _lookupBlockedIpv6Prefix(
+                    nextHost,
+                    localPrefix,
+                  );
+              if (blocked != 0) return (null, blocked);
+            }
           }
           curUrl = nextUrl;
           continue;
@@ -242,7 +356,7 @@ abstract final class CrossIspIpv6 {
         }
         return (curUrl, 0);
       } catch (_) {
-        return (curUrl, 0);
+        return (null, blockReasonProbeTimeout);
       }
     }
     return (curUrl, 0);
@@ -255,11 +369,16 @@ abstract final class CrossIspIpv6 {
     required Map<String, int> hostCache,
     bool isAudio = false,
   }) async {
-    final localPrefix = await getLocalPrefix();
-    if (localPrefix <= 0) return null;
-    if (mode == modeMatrix && ispIndexOf(localPrefix) < 0) return null;
+    var localPrefix = 0;
+    if (isActiveNow()) {
+      final p = await getLocalPrefix();
+      if (p > 0 && (mode != modeMatrix || ispIndexOf(p) >= 0)) {
+        localPrefix = p;
+      }
+    }
+    if (localPrefix == 0 && !isStaticGuardActive) return null;
 
-    var firstBlockedPrefix = 0;
+    var firstBlockedReason = 0;
 
     for (var i = startCdnIndex; i < cdnPriority.length; i++) {
       final cdn = cdnPriority[i];
@@ -270,45 +389,59 @@ abstract final class CrossIspIpv6 {
       )) {
         final host = extractHost(url);
         if (host == null) continue;
-        final blocked =
-            hostCache[host] ??= await _lookupBlockedIpv6Prefix(
-              host,
-              localPrefix,
-            );
-        if (blocked != 0) {
-          if (firstBlockedPrefix == 0) firstBlockedPrefix = blocked;
+        final staticBlocked = checkStaticBlock(url, host);
+        if (staticBlocked != 0) {
+          if (firstBlockedReason == 0) firstBlockedReason = staticBlocked;
           continue;
         }
-        final (resolvedUrl, redirectBlocked) = await _probeRedirect(
-          url,
-          localPrefix,
-          hostCache,
-        );
-        if (redirectBlocked != 0) {
-          hostCache[host] = redirectBlocked;
-          if (firstBlockedPrefix == 0) firstBlockedPrefix = redirectBlocked;
+        final cached = hostCache[host];
+        if (cached != null && cached != 0) {
+          if (firstBlockedReason == 0) firstBlockedReason = cached;
           continue;
         }
-        final finalUrl = resolvedUrl ?? url;
-        if (firstBlockedPrefix == 0 && finalUrl == url) return null;
+        if (localPrefix > 0 && cached == null) {
+          final ipv6Blocked = await _lookupBlockedIpv6Prefix(host, localPrefix);
+          hostCache[host] = ipv6Blocked;
+          if (ipv6Blocked != 0) {
+            if (firstBlockedReason == 0) firstBlockedReason = ipv6Blocked;
+            continue;
+          }
+        }
+        var finalUrl = url;
+        if (redirectProbeMode != probeOff) {
+          final (resolvedUrl, redirectBlocked) = await _probeRedirect(
+            url,
+            localPrefix,
+            hostCache,
+          );
+          if (redirectBlocked != 0) {
+            hostCache[host] = redirectBlocked;
+            if (firstBlockedReason == 0) firstBlockedReason = redirectBlocked;
+            continue;
+          }
+          if (redirectProbeMode == probeUseRedirect && resolvedUrl != null) {
+            finalUrl = resolvedUrl;
+          }
+        }
+        if (firstBlockedReason == 0 && finalUrl == url) return null;
         return (
           url: finalUrl,
           cdnIndex: i,
           cdn: cdn,
           host: extractHost(finalUrl) ?? host,
-          blockedPrefix: firstBlockedPrefix,
+          blockedPrefix: firstBlockedReason,
           switchedCdn: i != startCdnIndex,
         );
       }
     }
 
-    if (firstBlockedPrefix == 0) return null;
+    if (firstBlockedReason == 0) return null;
     return (
       url: null,
       cdnIndex: startCdnIndex,
       cdn: cdnPriority[startCdnIndex],
       host: '',
-      blockedPrefix: firstBlockedPrefix,
+      blockedPrefix: firstBlockedReason,
       switchedCdn: false,
     );
   }

@@ -1958,4 +1958,16 @@ abstract final class Pref {
 
   static bool get avoidCrossIspIpv6Toast =>
       _setting.get(SettingBoxKey.avoidCrossIspIpv6Toast, defaultValue: true);
+
+  static bool get nodeGuardBlockPcdnDomain =>
+      _setting.get(SettingBoxKey.nodeGuardBlockPcdnDomain, defaultValue: true);
+
+  static bool get nodeGuardBlockNonStdPort =>
+      _setting.get(SettingBoxKey.nodeGuardBlockNonStdPort, defaultValue: true);
+
+  static bool get nodeGuardBlockIpHost =>
+      _setting.get(SettingBoxKey.nodeGuardBlockIpHost, defaultValue: true);
+
+  static int get nodeGuardRedirectProbe =>
+      _setting.get(SettingBoxKey.nodeGuardRedirectProbe, defaultValue: 1);
 }

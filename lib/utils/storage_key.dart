@@ -456,7 +456,11 @@ abstract final class SettingBoxKey {
       avoidCrossIspIpv6Start = 'avoidCrossIspIpv6Start',
       avoidCrossIspIpv6End = 'avoidCrossIspIpv6End',
       avoidCrossIspIpv6Strict = 'avoidCrossIspIpv6Strict',
-      avoidCrossIspIpv6Toast = 'avoidCrossIspIpv6Toast';
+      avoidCrossIspIpv6Toast = 'avoidCrossIspIpv6Toast',
+      nodeGuardBlockPcdnDomain = 'nodeGuardBlockPcdnDomain',
+      nodeGuardBlockNonStdPort = 'nodeGuardBlockNonStdPort',
+      nodeGuardBlockIpHost = 'nodeGuardBlockIpHost',
+      nodeGuardRedirectProbe = 'nodeGuardRedirectProbe';
 }
 
 abstract final class LocalCacheKey {
