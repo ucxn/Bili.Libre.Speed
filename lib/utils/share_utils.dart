@@ -10,38 +10,68 @@ import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:share_plus/share_plus.dart';
 
 abstract final class ShareUtils {
-  static bool? _isIpad;
-  static Future<bool> get isIpad async {
-    return Platform.isIOS &&
-        (_isIpad ??= (await DeviceInfoPlugin().iosInfo).model
-            .toLowerCase()
-            .contains('ipad'));
-  }
+  static const _videoPrefix = '${HttpString.baseUrl}/video/';
+  static const _bangumiPrefix = '${HttpString.baseUrl}/bangumi/play/';
+  static const _shareFooter =
+      '\n～来自 PiliBro，无广告、网络路由优化、自动签到的多功能自由B站';
 
-  static Future<Rect?> get sharePositionOrigin async {
-    if (await isIpad) {
-      final screenSize = DeviceUtils.size;
-      return Rect.fromLTRB(0, 0, screenSize.width, screenSize.height * 0.5);
-    }
-    return null;
-  }
+  static bool? _isIpad;
+
+  static Future<bool> get isIpad => !Platform.isIOS
+      ? Future<bool>.value(false)
+      : _isIpad != null
+      ? Future<bool>.value(_isIpad!)
+      : DeviceInfoPlugin().iosInfo.then(
+          (info) => _isIpad =
+              info.model.contains('iPad') || info.model.contains('ipad'),
+        );
+
+  static Future<Rect?> get sharePositionOrigin => !Platform.isIOS
+      ? Future<Rect?>.value()
+      : isIpad.then(
+          (v) => v
+              ? switch (DeviceUtils.size) {
+                  final s => Rect.fromLTRB(0, 0, s.width, s.height * 0.5),
+                }
+              : null,
+        );
 
   /// [id] 形如 `av123` 或 `BV1xx`；[part] 为分 P 序号（从 1 起）
-  static String videoUrl(String id, [int? part]) =>
-      '${HttpString.baseUrl}/video/$id${part != null ? '?p=$part' : ''}';
+  static String videoUrl(String id, [int? part]) => part == null
+      ? '$_videoPrefix$id'
+      : '$_videoPrefix$id?p=$part';
 
-  /// 系统分享面板里的「分享视频」，所有入口共用同一份文案
+  static String toShortUrl(String url) => url.startsWith(_videoPrefix)
+      ? 'https://b23.tv/${url.substring(_videoPrefix.length)}'
+      : url.startsWith(_bangumiPrefix)
+      ? 'https://b23.tv/${url.substring(_bangumiPrefix.length)}'
+      : url;
+
+  /// 「分享视频」文案（移动端唤起系统分享，桌面端直接复制）
   static Future<void> shareVideo(String? title, String? up, String url) =>
-      shareText(up == null ? '$title - $url' : '$title UP主: $up - $url');
+      shareText(
+        up == null
+            ? '$title - ${toShortUrl(url)}$_shareFooter'
+            : '$title UP主: $up - ${toShortUrl(url)}$_shareFooter',
+      );
 
-  static Future<void> shareText(String text) async {
+  static Future<void> shareText(String text) {
     if (PlatformUtils.isDesktop) {
       Utils.copyText(text);
-      return;
+      return Future<void>.value();
     }
+    return _shareMobile(text);
+  }
+
+  static Future<void> _shareMobile(String text) async {
     try {
       await SharePlus.instance.share(
-        ShareParams(text: text, sharePositionOrigin: await sharePositionOrigin),
+        ShareParams(
+          text: text,
+          sharePositionOrigin: Platform.isIOS
+              ? await sharePositionOrigin
+              : null,
+        ),
       );
     } catch (e) {
       SmartDialog.showToast(e.toString());

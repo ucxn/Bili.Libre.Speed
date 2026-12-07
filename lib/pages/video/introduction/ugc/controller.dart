@@ -39,7 +39,6 @@ import 'package:PiliBro/utils/feed_back.dart';
 import 'package:PiliBro/utils/global_data.dart';
 import 'package:PiliBro/utils/id_utils.dart';
 import 'package:PiliBro/utils/page_utils.dart';
-import 'package:PiliBro/utils/platform_utils.dart';
 import 'package:PiliBro/utils/request_utils.dart';
 import 'package:PiliBro/utils/share_utils.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
@@ -455,28 +454,31 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
               PiliAndroidHelper.openUrl(videoUrl);
             },
           ),
-          if (PlatformUtils.isMobile)
-            ListTile(
-              dense: true,
-              title: const Text(
-                '分享视频',
-                style: TextStyle(fontSize: 14),
-              ),
-              onTap: () {
-                Get.back();
-                ShareUtils.shareVideo(
-                  videoDetail.title,
-                  videoDetail.owner?.name,
-                  videoUrl,
-                );
-              },
+          ListTile(
+            dense: true,
+            title: const Text(
+              '分享视频',
+              style: TextStyle(fontSize: 14),
             ),
+            onTap: () {
+              Get.back();
+              ShareUtils.shareVideo(
+                videoDetail.title,
+                videoDetail.owner?.name,
+                videoUrl,
+              );
+            },
+          ),
           ListTile(
             dense: true,
             title: const Text('二维码分享', style: TextStyle(fontSize: 14)),
             onTap: () {
               Get.back();
-              showQrDialog(context, data: videoUrl, title: videoDetail.title);
+              showQrDialog(
+                context,
+                data: ShareUtils.toShortUrl(videoUrl),
+                title: videoDetail.title,
+              );
             },
           ),
           if (isLogin)

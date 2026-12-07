@@ -1,9 +1,9 @@
-import 'package:PiliBro/common/widgets/dialog/qr_dialog.dart';
 import 'package:PiliBro/common/assets.dart';
 import 'package:PiliBro/common/constants.dart';
 import 'package:PiliBro/common/style.dart';
 import 'package:PiliBro/common/widgets/animated_height.dart';
 import 'package:PiliBro/common/widgets/dialog/dialog.dart';
+import 'package:PiliBro/common/widgets/dialog/qr_dialog.dart';
 import 'package:PiliBro/common/widgets/expandable.dart';
 import 'package:PiliBro/common/widgets/gesture/tap_gesture_recognizer.dart';
 import 'package:PiliBro/common/widgets/image/network_img_layer.dart';
@@ -41,8 +41,8 @@ import 'package:PiliBro/utils/id_utils.dart';
 import 'package:PiliBro/utils/num_utils.dart';
 import 'package:PiliBro/utils/page_utils.dart';
 import 'package:PiliBro/utils/platform_utils.dart';
-import 'package:PiliBro/utils/share_utils.dart';
 import 'package:PiliBro/utils/request_utils.dart';
+import 'package:PiliBro/utils/share_utils.dart';
 import 'package:PiliBro/utils/utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -301,25 +301,24 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
           },
           child: const Text('复制 b23.tv 链接'),
         ),
-        if (PlatformUtils.isMobile)
-          SimpleDialogOption(
-            onPressed: () {
-              Navigator.of(context).pop();
-              final d = introController.videoDetail.value;
-              ShareUtils.shareVideo(
-                d.title,
-                d.owner?.name,
-                ShareUtils.videoUrl('av$aid'),
-              );
-            },
-            child: const Text('分享视频'),
-          ),
+        SimpleDialogOption(
+          onPressed: () {
+            Navigator.of(context).pop();
+            final d = introController.videoDetail.value;
+            ShareUtils.shareVideo(
+              d.title,
+              d.owner?.name,
+              ShareUtils.videoUrl('av$aid'),
+            );
+          },
+          child: const Text('分享视频'),
+        ),
         SimpleDialogOption(
           onPressed: () {
             Navigator.of(context).pop();
             showQrDialog(
               this.context,
-              data: 'https://www.bilibili.com/video/$bvid',
+              data: 'https://b23.tv/$bvid',
               title: bvid,
             );
           },

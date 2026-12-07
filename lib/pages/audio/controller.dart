@@ -937,26 +937,25 @@ class AudioController extends GetxController
               PiliAndroidHelper.openUrl(audioUrl);
             },
           ),
-          if (PlatformUtils.isMobile)
-            DialogOption(
-              child: const Text('分享视频', style: TextStyle(fontSize: 14)),
-              onPressed: () {
-                Get.back();
-                if (audioItem.value case DetailItem(
-                  :final arc,
-                  :final owner,
-                )) {
-                  ShareUtils.shareVideo(arc.title, owner.name, audioUrl);
-                }
-              },
-            ),
+          DialogOption(
+            child: const Text('分享视频', style: TextStyle(fontSize: 14)),
+            onPressed: () {
+              Get.back();
+              if (audioItem.value case DetailItem(
+                :final arc,
+                :final owner,
+              )) {
+                ShareUtils.shareVideo(arc.title, owner.name, audioUrl);
+              }
+            },
+          ),
           DialogOption(
             child: const Text('二维码分享', style: TextStyle(fontSize: 14)),
             onPressed: () {
               Get.back();
               showQrDialog(
                 context,
-                data: audioUrl,
+                data: ShareUtils.toShortUrl(audioUrl),
                 title: audioItem.value?.arc.title,
               );
             },

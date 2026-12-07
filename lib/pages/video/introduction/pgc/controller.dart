@@ -1,7 +1,7 @@
-import 'package:PiliBro/common/widgets/dialog/qr_dialog.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:PiliBro/common/widgets/dialog/qr_dialog.dart';
 import 'package:PiliBro/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliBro/http/constants.dart';
 import 'package:PiliBro/http/fav.dart';
@@ -29,7 +29,6 @@ import 'package:PiliBro/utils/feed_back.dart';
 import 'package:PiliBro/utils/global_data.dart';
 import 'package:PiliBro/utils/id_utils.dart';
 import 'package:PiliBro/utils/page_utils.dart';
-import 'package:PiliBro/utils/platform_utils.dart';
 import 'package:PiliBro/utils/share_utils.dart';
 import 'package:PiliBro/utils/utils.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -149,8 +148,10 @@ class PgcIntroController extends CommonIntroController {
   int get copyright => 1;
 
   void shareEpisode(String url) {
-    ShareUtils.shareText(
-      '${pgcItem.title} ${findEpisode(cid.value).showTitle} - $url',
+    ShareUtils.shareVideo(
+      '${pgcItem.title} ${findEpisode(cid.value).showTitle}',
+      null,
+      url,
     );
   }
 
@@ -179,19 +180,22 @@ class PgcIntroController extends CommonIntroController {
               PiliAndroidHelper.openUrl(videoUrl);
             },
           ),
-          if (PlatformUtils.isMobile)
-            DialogOption(
-              child: const Text('分享视频', style: TextStyle(fontSize: 14)),
-              onPressed: () {
-                Get.back();
-                shareEpisode(videoUrl);
-              },
-            ),
+          DialogOption(
+            child: const Text('分享视频', style: TextStyle(fontSize: 14)),
+            onPressed: () {
+              Get.back();
+              shareEpisode(videoUrl);
+            },
+          ),
           DialogOption(
             child: const Text('二维码分享', style: TextStyle(fontSize: 14)),
             onPressed: () {
               Get.back();
-              showQrDialog(context, data: videoUrl, title: pgcItem.title);
+              showQrDialog(
+                context,
+                data: ShareUtils.toShortUrl(videoUrl),
+                title: pgcItem.title,
+              );
             },
           ),
           if (isLogin)
