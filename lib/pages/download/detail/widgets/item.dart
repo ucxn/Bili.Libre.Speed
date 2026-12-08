@@ -258,7 +258,7 @@ class DetailItem extends StatelessWidget {
                     ListenableBuilder(
                       listenable: progress!,
                       builder: (_, _) {
-                        final progress = GStorage.watchProgress.get(
+                        final progress = GStorage.watchProgressOrNull?.get(
                           cid.toString(),
                         );
                         if (progress != null) {

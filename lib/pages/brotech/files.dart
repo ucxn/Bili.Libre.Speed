@@ -2,7 +2,8 @@ import 'dart:convert' show jsonEncode;
 import 'dart:io' show Platform;
 import 'dart:isolate' show Isolate;
 
-import 'package:PiliBro/main.dart' show webViewEnvironment;
+import 'package:PiliBro/main.dart'
+    show ensureWebViewEnvironment, webViewEnvironment;
 import 'package:PiliBro/utils/page_utils.dart';
 import 'package:PiliBro/utils/share_utils.dart';
 import 'package:PiliBro/utils/storage_utils.dart';
@@ -356,6 +357,10 @@ class _BroTechDocPageState extends State<BroTechDocPage> {
     (text) => _highlightOnce(text, _lower),
   );
   InAppWebViewController? _webCtr;
+  late final Future<WebViewEnvironment?>? _envFuture =
+      Platform.isWindows && webViewEnvironment == null
+      ? ensureWebViewEnvironment()
+      : null;
   bool _webLoaded = false;
   bool? _hlDark;
   String? _hlJs;
@@ -552,8 +557,8 @@ class _BroTechDocPageState extends State<BroTechDocPage> {
     final quoteBar = isDark ? '#a78bfa' : '#7c3aed';
     final quoteBg = isDark ? 'rgba(167,139,250,.08)' : 'rgba(124,58,237,.05)';
     final thBg = isDark ? 'rgba(96,165,250,.12)' : 'rgba(29,78,216,.06)';
-    return InAppWebView(
-      webViewEnvironment: webViewEnvironment,
+    Widget buildWebView(WebViewEnvironment? env) => InAppWebView(
+      webViewEnvironment: env,
       initialSettings: InAppWebViewSettings(
         transparentBackground: true,
         useShouldOverrideUrlLoading: true,
@@ -614,6 +619,15 @@ class _BroTechDocPageState extends State<BroTechDocPage> {
         return .CANCEL;
       },
     );
+    if (_envFuture != null) {
+      return FutureBuilder<WebViewEnvironment?>(
+        future: _envFuture,
+        builder: (_, snapshot) => snapshot.connectionState == .done
+            ? buildWebView(snapshot.data)
+            : const Center(child: CircularProgressIndicator()),
+      );
+    }
+    return buildWebView(webViewEnvironment);
   }
 
   Widget _html(dom.Document doc) {

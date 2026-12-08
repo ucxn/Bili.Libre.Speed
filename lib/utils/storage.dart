@@ -30,8 +30,12 @@ abstract final class GStorage {
   static Box<dynamic> get playbackStats => _playbackStats!;
   static bool get playbackStatsReady => _playbackStats != null;
   static late Box<dynamic> commentHelper;
-  static late final Box<int> watchProgress;
+  static Box<int>? _watchProgress;
+  static Future<Box<int>>? _watchProgressInitFuture;
+  static Box<int>? get watchProgressOrNull => _watchProgress;
+  static Box<int> get watchProgress => _watchProgress!;
   static Box<Uint8List>? reply;
+  static Future<Box<Uint8List>?>? _replyInitFuture;
 
   /// The one layout number: written into files that carry their own format
   /// and into backup manifests, compared for equality only.
@@ -351,29 +355,27 @@ abstract final class GStorage {
       Hive.openBox('video').then((res) => video = res),
       Hive.openBox('commentHelper').then((res) => commentHelper = res),
       Accounts.init(),
-      Hive.openBox<int>(
-        'watchProgress',
-        keyComparator: _intStrDescKeyComparator,
-        compactionStrategy: (entries, deletedEntries) {
-          return deletedEntries > 4;
-        },
-      ).then((res) => watchProgress = res),
     ]);
 
-    final due = await _runPlaybackMaintenanceIfDue();
+    return _runPlaybackMaintenanceIfDue();
+  }
 
-    if (Pref.saveReply) {
-      reply = await Hive.openBox<Uint8List>(
-        'reply',
-        keyComparator: _intStrDescKeyComparator,
-        compactionStrategy: (entries, deletedEntries) {
-          return deletedEntries > 10;
-        },
-      );
-    } else {
-      reply = null;
-    }
-    return due;
+  static Future<Box<int>> ensureWatchProgress() => _watchProgress != null
+      ? Future<Box<int>>.value(_watchProgress!)
+      : (_watchProgressInitFuture ??= Hive.openBox<int>(
+          'watchProgress',
+          keyComparator: _intStrDescKeyComparator,
+          compactionStrategy: (entries, deletedEntries) => deletedEntries > 4,
+        ).then((res) => _watchProgress = res));
+
+  static Future<Box<Uint8List>?> ensureReply() {
+    if (!Pref.saveReply) return Future<Box<Uint8List>?>.value();
+    if (reply != null) return Future<Box<Uint8List>?>.value(reply);
+    return _replyInitFuture ??= Hive.openBox<Uint8List>(
+      'reply',
+      keyComparator: _intStrDescKeyComparator,
+      compactionStrategy: (entries, deletedEntries) => deletedEntries > 10,
+    ).then((res) => reply = res);
   }
 
   static Future<void> initializePlaybackStats() =>
@@ -494,9 +496,11 @@ abstract final class GStorage {
 
   static Future<void> restoreReplyHive(File source) async {
     final target = replyHiveFile;
+    final wasOpen = reply != null;
     await reply?.flush();
     await reply?.close();
     reply = null;
+    _replyInitFuture = null;
     try {
       await _replaceHiveFile(source, target);
       final restored = await Hive.openBox<Uint8List>(
@@ -506,14 +510,14 @@ abstract final class GStorage {
           return deletedEntries > 10;
         },
       );
-      if (Pref.saveReply) {
+      if (wasOpen && Pref.saveReply) {
         reply = restored;
       } else {
         await restored.close();
       }
     } catch (_) {
       await _rollbackHiveFile(target);
-      if (Pref.saveReply) {
+      if (wasOpen && Pref.saveReply) {
         reply = await Hive.openBox<Uint8List>(
           'reply',
           keyComparator: _intStrDescKeyComparator,
@@ -565,7 +569,7 @@ abstract final class GStorage {
       if (_playbackStats case final box?) box.close(),
       commentHelper.close(),
       Accounts.account.close(),
-      watchProgress.close(),
+      if (_watchProgress case final box?) box.close(),
       ?reply?.close(),
     ]);
   }
@@ -578,8 +582,14 @@ abstract final class GStorage {
       setting.clear(),
       video.clear(),
       Accounts.clear(),
-      watchProgress.clear(),
-      ?reply?.clear(),
+      if (_watchProgress case final box?)
+        box.clear()
+      else
+        Hive.deleteBoxFromDisk('watchProgress'),
+      if (reply case final box?)
+        box.clear()
+      else
+        Hive.deleteBoxFromDisk('reply'),
       if (_playbackStats case final box?) box.clear(),
       commentHelper.clear(),
       _deleteFileIfExists(cdnDiagnosticsFile),

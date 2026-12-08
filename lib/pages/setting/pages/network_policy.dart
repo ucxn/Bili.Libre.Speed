@@ -79,7 +79,7 @@ class _NetworkPolicyPageState extends State<NetworkPolicyPage> {
   }
 
   Future<void> _refreshStatus() async {
-    final value = await ConnectivityUtils.resolveForPlayback();
+    final value = await ConnectivityUtils.resolveForPlayback(force: true);
     if (mounted) setState(() => profile = value);
   }
 

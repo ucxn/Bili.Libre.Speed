@@ -100,6 +100,7 @@ public final class AndroidHelper {
         int rssi = -127;
         int signalLevel = -1;
         int cellularDbm = Integer.MAX_VALUE;
+        int networkType = -1;
         if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
             WifiManager wifiManager = context.getSystemService(WifiManager.class);
             WifiInfo wifiInfo = wifiManager == null ? null : wifiManager.getConnectionInfo();
@@ -110,35 +111,40 @@ public final class AndroidHelper {
                     signalLevel = WifiManager.calculateSignalLevel(rssi, 5);
                 }
             }
-        } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
-                && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            try {
-                TelephonyManager telephonyManager = context.getSystemService(TelephonyManager.class);
-                int defaultDataSubId = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
-                        ? SubscriptionManager.getDefaultDataSubscriptionId()
-                        : SubscriptionManager.INVALID_SUBSCRIPTION_ID;
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
-                        && telephonyManager != null
-                        && SubscriptionManager.isValidSubscriptionId(defaultDataSubId)) {
+        } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
+            TelephonyManager telephonyManager = context.getSystemService(TelephonyManager.class);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && telephonyManager != null) {
+                int defaultDataSubId = SubscriptionManager.getDefaultDataSubscriptionId();
+                if (SubscriptionManager.isValidSubscriptionId(defaultDataSubId)) {
                     telephonyManager = telephonyManager.createForSubscriptionId(defaultDataSubId);
                 }
-                SignalStrength strength = telephonyManager == null ? null : telephonyManager.getSignalStrength();
-                if (strength != null) {
-                    signalLevel = strength.getLevel();
-                    int bestLevel = -1;
-                    for (CellSignalStrength cell : strength.getCellSignalStrengths()) {
-                        int dbm = cell.getDbm();
-                        int level = cell.getLevel();
-                        if (dbm == Integer.MAX_VALUE || dbm >= 0 || dbm < -200) {
-                            continue;
+            }
+            if (telephonyManager != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    try {
+                        SignalStrength strength = telephonyManager.getSignalStrength();
+                        if (strength != null) {
+                            signalLevel = strength.getLevel();
+                            int bestLevel = -1;
+                            for (CellSignalStrength cell : strength.getCellSignalStrengths()) {
+                                int dbm = cell.getDbm();
+                                int level = cell.getLevel();
+                                if (dbm == Integer.MAX_VALUE || dbm >= 0 || dbm < -200) {
+                                    continue;
+                                }
+                                if (level > bestLevel || (level == bestLevel && (cellularDbm == Integer.MAX_VALUE || dbm > cellularDbm))) {
+                                    bestLevel = level;
+                                    cellularDbm = dbm;
+                                }
+                            }
                         }
-                        if (level > bestLevel || (level == bestLevel && (cellularDbm == Integer.MAX_VALUE || dbm > cellularDbm))) {
-                            bestLevel = level;
-                            cellularDbm = dbm;
-                        }
+                    } catch (SecurityException | UnsupportedOperationException ignored) {
                     }
                 }
-            } catch (SecurityException | UnsupportedOperationException ignored) {
+                try {
+                    networkType = telephonyManager.getDataNetworkType();
+                } catch (SecurityException ignored) {
+                }
             }
         }
 
@@ -179,24 +185,6 @@ public final class AndroidHelper {
         }
         if (!capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING)) {
             flags |= 128;
-        }
-        int networkType = -1;
-        if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
-            try {
-                TelephonyManager telephonyManager = context.getSystemService(TelephonyManager.class);
-                int defaultDataSubId = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
-                        ? SubscriptionManager.getDefaultDataSubscriptionId()
-                        : SubscriptionManager.INVALID_SUBSCRIPTION_ID;
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
-                        && telephonyManager != null
-                        && SubscriptionManager.isValidSubscriptionId(defaultDataSubId)) {
-                    telephonyManager = telephonyManager.createForSubscriptionId(defaultDataSubId);
-                }
-                if (telephonyManager != null) {
-                    networkType = telephonyManager.getDataNetworkType();
-                }
-            } catch (SecurityException ignored) {
-            }
         }
         return new int[]{
                 linkSpeed,

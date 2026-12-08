@@ -5,7 +5,8 @@ import 'package:PiliBro/common/widgets/route_aware_mixin.dart'
     show routeObserver;
 import 'package:PiliBro/common/widgets/selection_text.dart';
 import 'package:PiliBro/http/browser_ua.dart';
-import 'package:PiliBro/main.dart' show webViewEnvironment;
+import 'package:PiliBro/main.dart'
+    show ensureWebViewEnvironment, webViewEnvironment;
 import 'package:PiliBro/models/common/webview_menu_type.dart';
 import 'package:PiliBro/plugin/linux_webview.dart';
 import 'package:PiliBro/utils/app_scheme.dart';
@@ -55,6 +56,10 @@ class _WebviewPageState extends State<WebviewPage> with RouteAware {
 
   InAppWebViewController? _webViewController;
   LinuxWebViewController? _linuxController;
+  late final Future<WebViewEnvironment?>? _envFuture =
+      Platform.isWindows && webViewEnvironment == null
+      ? ensureWebViewEnvironment()
+      : null;
 
   @override
   void initState() {
@@ -340,32 +345,8 @@ document.addEventListener('click', function(e) {
     if (Platform.isLinux) {
       return _buildLinuxView(context);
     }
-    return Scaffold(
-      appBar: widget.url != null
-          ? null
-          : AppBar(
-              title: Obx(
-                () => Text(
-                  _title.value.isNotEmpty ? _title.value : _currentUrl,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              bottom: PreferredSize(
-                preferredSize: Size.zero,
-                child: Obx(
-                  () => _progress.value < 1
-                      ? LinearProgressIndicator(value: _progress.value)
-                      : const SizedBox.shrink(),
-                ),
-              ),
-              actions: _isPop ? null : _actions,
-            ),
-      body: _isPop
-          ? null
-          : SafeArea(
-              child: InAppWebView(
-                webViewEnvironment: webViewEnvironment,
+    Widget buildWebView(WebViewEnvironment? env) => InAppWebView(
+      webViewEnvironment: env,
                 initialSettings: InAppWebViewSettings(
                   clearCache: true,
                   javaScriptEnabled: true,
@@ -549,7 +530,39 @@ document.styleSheets[0].insertRule('#app__display-area > div.control-panel {disp
 
                   return .ALLOW;
                 },
+              );
+    return Scaffold(
+      appBar: widget.url != null
+          ? null
+          : AppBar(
+              title: Obx(
+                () => Text(
+                  _title.value.isNotEmpty ? _title.value : _currentUrl,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
+              bottom: PreferredSize(
+                preferredSize: Size.zero,
+                child: Obx(
+                  () => _progress.value < 1
+                      ? LinearProgressIndicator(value: _progress.value)
+                      : const SizedBox.shrink(),
+                ),
+              ),
+              actions: _isPop ? null : _actions,
+            ),
+      body: _isPop
+          ? null
+          : SafeArea(
+              child: _envFuture != null
+                  ? FutureBuilder<WebViewEnvironment?>(
+                      future: _envFuture,
+                      builder: (_, snapshot) => snapshot.connectionState == .done
+                          ? buildWebView(snapshot.data)
+                          : const Center(child: CircularProgressIndicator()),
+                    )
+                  : buildWebView(webViewEnvironment),
             ),
     );
   }

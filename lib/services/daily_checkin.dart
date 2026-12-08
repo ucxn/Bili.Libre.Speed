@@ -23,89 +23,107 @@ abstract final class DailyCheckin {
     (28616, 492793), (29665, 570343), (28455, 529969), (28509, 485290),
     (27652, 401045), (26985, 359465), (26405, 366704), (28390, 481060),];
 
-  static void onNewDay(int day) {
-    WidgetsBinding.instance.addPostFrameCallback((_) => _runDaily(day));
+  static void onNewDay(int day, void Function() markDay) {
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _runDaily(day, markDay),
+    );
   }
 
-  static Future<void> _runDaily(int day) async {
+  static Future<void> _runDaily(int day, void Function() markDay) async {
+    await Future<void>.delayed(const Duration(seconds: 3));
     final vip = _vip;
     final activated = await _activateWatch(vip);
-    await _report([
+    final gap = Future<void>.delayed(const Duration(seconds: 8));
+    if (await _report([
       if (Accounts.main.isLogin && Pref.mangaCheckin) ...[
-        _manga(),
-        _mangaRead(_comics[day & 7]),
+        _manga,
+        () => _mangaRead(_comics[day & 7]),
       ],
-      _share(),
-      if (vip) _vipPoints(),
-      if (Pref.silver2coin) _silver2coin(),
-    ]).catchError((_) {});
-    try {
-      if (await VideoHttp.videoIntro(bvid: 'BV1PtR7B8ECC')
-          case Success(:final response) when response.cid != null) {
-        await VideoHttp.clickAndroid2(
-          aid: response.aid,
-          bvid: 'BV1PtR7B8ECC',
-          cid: response.cid!,
-        );
-      }
-    } catch (_) {}
-    if (vip && activated) {
-      await Future<void>.delayed(const Duration(seconds: 9));
-      await _vipExp()
-          .then((err) {
-            if (err != null) SmartDialog.showToast(err);
-          })
-          .catchError((_) {});
-      await Future<void>.delayed(const Duration(seconds: 3));
-      await UserHttp.delHistory(
-        'archive_117434824589788',
-        account: Accounts.main,
-      ).catchError((_) {});
+      _share,
+      if (vip) _vipPoints,
+      if (Pref.silver2coin) _silver2coin,
+    ])) {
+      markDay();
     }
-  }
-
-  static Future<bool> _activateWatch(bool vip) async {
+    await gap;
     try {
-      if (vip) {
-        if (await VideoHttp.videoIntro(bvid: 'BV19ZpB64E6D')
-            case Success(:final response) when response.cid != null) {
-          final cid = response.cid!;
-          await VideoHttp.clickAndroid2(
-            aid: 117434824589788,
-            bvid: 'BV19ZpB64E6D',
-            cid: cid,
-          );
-          await Request().post(
-            Api.heartBeat,
-            data: {
-              'bvid': 'BV19ZpB64E6D',
-              'cid': cid,
-              'type': 3,
-              'played_time': DateTime.now().millisecondsSinceEpoch % 250 + 100,
-              'csrf': Accounts.main.csrf,
-            },
-            options: _form(),
-          );
-          return true;
-        }
-      } else if (await VideoHttp.videoIntro(bvid: 'BV1LZ6yBXESq')
+      if (await VideoHttp.videoIntro(bvid: 'BV1LZ6yBXESq')
           case Success(:final response) when response.cid != null) {
         await VideoHttp.clickAndroid2(
           aid: response.aid,
           bvid: 'BV1LZ6yBXESq',
           cid: response.cid!,
         );
+      }
+    } catch (_) {}
+    if (vip && activated) {
+      await Future<void>.delayed(const Duration(seconds: 1));
+      await _vipExp()
+          .then((err) {
+            if (err != null) SmartDialog.showToast(err);
+          })
+          .catchError((_) {});
+      await Future<void>.delayed(const Duration(seconds: 3));
+      try {
+        await UserHttp.delHistory(
+          'archive_117434824589788',
+          account: Accounts.main,
+        );
+      } catch (_) {}
+    }
+  }
+
+  static Future<bool> _activateWatch(bool vip) async {
+    try {
+      if (vip) {
+        try {
+          await VideoHttp.videoIntro(
+            bvid: 'BV19ZpB64E6D',
+          ).timeout(const Duration(seconds: 3));
+        } catch (_) {}
+        await VideoHttp.clickAndroid2(
+          aid: 117434824589788,
+          bvid: 'BV19ZpB64E6D',
+          cid: 42718203610,
+        );
+        await Request().post(
+          Api.heartBeat,
+          data: {
+            'bvid': 'BV19ZpB64E6D',
+            'cid': 42718203610,
+            'type': 3,
+            'played_time': DateTime.now().millisecondsSinceEpoch % 250 + 100,
+            'csrf': Accounts.main.csrf,
+          },
+          options: _form(),
+        );
         return true;
       }
+      await VideoHttp.clickAndroid2(
+        aid: 116708236922363,
+        bvid: 'BV1SeEb67Ep1',
+        cid: 38931663468,
+      );
     } catch (_) {}
     return false;
   }
 
-  static Future<void> _report(List<Future<String?>> tasks) async {
-    final failed = (await Future.wait(tasks)).nonNulls;
+  static Future<bool> _report(List<Future<String?> Function()> tasks) async {
+    final failed = <String>[];
+    var reached = false;
+    for (final task in tasks) {
+      try {
+        final err = await task();
+        reached = true;
+        if (err != null) failed.add(err);
+      } catch (_) {}
+    }
+    if (!reached) return false;
     SmartDialog.showToast(
       failed.isEmpty ? '今日签到全部完成，经验已到账' : failed.join('\n'),
-    );}
+    );
+    return true;
+  }
 
   static final _done = RegExp(
     '已签|重复|duplicate|already|余额不足',

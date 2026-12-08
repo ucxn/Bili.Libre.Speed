@@ -32,6 +32,7 @@ import 'package:PiliBro/utils/extension/theme_ext.dart';
 import 'package:PiliBro/utils/font_utils.dart';
 import 'package:PiliBro/utils/ios/pip_helper.dart';
 import 'package:PiliBro/utils/json_file_handler.dart';
+import 'package:PiliBro/utils/login_utils.dart';
 import 'package:PiliBro/utils/max_screen_size.dart';
 import 'package:PiliBro/utils/orientation_policy.dart';
 import 'package:PiliBro/utils/path_utils.dart';
@@ -59,6 +60,33 @@ import 'package:screen_brightness_platform_interface/screen_brightness_platform_
 import 'package:window_manager/window_manager.dart';
 
 WebViewEnvironment? webViewEnvironment;
+Future<WebViewEnvironment?>? _webViewEnvironmentFuture;
+
+Future<WebViewEnvironment?> ensureWebViewEnvironment() {
+  if (!Platform.isWindows) return Future<WebViewEnvironment?>.value();
+  if (webViewEnvironment != null) {
+    return Future<WebViewEnvironment?>.value(webViewEnvironment);
+  }
+  return _webViewEnvironmentFuture ??= () async {
+    try {
+      if (await WebViewEnvironment.getAvailableVersion() != null) {
+        return webViewEnvironment = await WebViewEnvironment.create(
+          settings: WebViewEnvironmentSettings(
+            userDataFolder: path.join(
+              appSupportDirPath,
+              'flutter_inappwebview',
+            ),
+            additionalBrowserArguments:
+                '--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows',
+          ),
+        );
+      }
+    } catch (e) {
+      if (kDebugMode) debugPrint('WebViewEnvironment init error: $e');
+    }
+    return null;
+  }();
+}
 
 EdgeInsets? tmpPadding;
 
@@ -127,6 +155,14 @@ void _showStartupAfterFirstFrame() {
 void _deferNonCriticalServicesUntilAfterFirstFrame() {
   WidgetsBinding.instance.addPostFrameCallback((_) {
     BiliSession.init();
+    if (Platform.isWindows) {
+      unawaited(
+        ensureWebViewEnvironment().then((env) {
+          if (env != null) LoginUtils.setWebCookie();
+        }),
+      );
+      if (Pref.enableWindowsSmtc) unawaited(setupWindowsMediaSession());
+    }
     unawaited(
       Future<void>(() async {
         // Large telemetry/history is deliberately kept off the cold-start path.
@@ -159,7 +195,6 @@ void main() async {
   });
   ScaledWidgetsFlutterBinding.instance.scaleFactor = Pref.uiScale;
   CrossIspIpv6.compile();
-  if (PlatformUtils.isMobile) await OrientationPolicy.initialize();
 
   var showFirstRunDeviceSetup = false;
   if (Platform.isAndroid && due != null && due <= 0) {
@@ -167,6 +202,7 @@ void main() async {
   }
 
   await Future.wait([
+    if (PlatformUtils.isMobile) OrientationPolicy.initialize(),
     _initDownPath(),
     _initTmpPath(),
     CacheManager.ensureInitialized(),
@@ -192,23 +228,6 @@ void main() async {
         if (context != null) unawaited(FirstRunDeviceSetup.show(context));
       });
     }
-  } else if (Platform.isWindows) {
-    await Future.wait([
-      () async {
-        if (await WebViewEnvironment.getAvailableVersion() != null) {
-          webViewEnvironment = await WebViewEnvironment.create(
-            settings: WebViewEnvironmentSettings(
-              userDataFolder: path.join(
-                appSupportDirPath,
-                'flutter_inappwebview',
-              ),
-              additionalBrowserArguments: '--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows',
-            ),
-          );
-        }
-      }(),
-      if (Pref.enableWindowsSmtc) setupWindowsMediaSession(),
-    ]);
   } else if (Platform.isMacOS || Platform.isLinux) {
     await setupServiceLocator();
   }

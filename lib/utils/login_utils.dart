@@ -1,9 +1,9 @@
-import 'dart:async' show FutureOr;
 import 'dart:io' show Platform;
 
 import 'package:PiliBro/http/loading_state.dart';
 import 'package:PiliBro/http/user.dart';
-import 'package:PiliBro/main.dart' show webViewEnvironment;
+import 'package:PiliBro/main.dart'
+    show ensureWebViewEnvironment, webViewEnvironment;
 import 'package:PiliBro/services/account_service.dart';
 import 'package:PiliBro/utils/accounts.dart';
 import 'package:PiliBro/utils/accounts/account.dart';
@@ -19,13 +19,17 @@ import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 
 abstract final class LoginUtils {
-  static FutureOr setWebCookie([Account? account]) {
-    if (Platform.isLinux) return null;
+  static Future<void> setWebCookie([Account? account]) async {
+    if (Platform.isLinux) return;
+    final env = Platform.isWindows
+        ? (webViewEnvironment ?? await ensureWebViewEnvironment())
+        : null;
+    if (Platform.isWindows && env == null) return;
     final cookies = (account ?? Accounts.main).cookieJar.toList();
     final webManager = web.CookieManager.instance(
-      webViewEnvironment: webViewEnvironment,
+      webViewEnvironment: env,
     );
-    return Future.wait(
+    await Future.wait(
       cookies.map(
         (cookie) => webManager.setCookie(
           url: web.WebUri(
@@ -78,18 +82,24 @@ abstract final class LoginUtils {
     }
   }
 
-  static Future<void> onLogoutMain() {
+  static Future<void> onLogoutMain() async {
     Get.find<AccountService>()
       ..face.value = ''
       ..isLogin.value = false;
 
-    return Future.wait([
+    await Future.wait([
       if (Platform.isLinux)
         LinuxCookieManager.deleteAllCookies()
+      else if (Platform.isWindows)
+        () async {
+          if (await ensureWebViewEnvironment() case final env?) {
+            await web.CookieManager.instance(
+              webViewEnvironment: env,
+            ).deleteAllCookies();
+          }
+        }()
       else
-        web.CookieManager.instance(
-          webViewEnvironment: webViewEnvironment,
-        ).deleteAllCookies(),
+        web.CookieManager.instance().deleteAllCookies(),
       GStorage.userInfo.delete('userInfoCache'),
     ]);
   }

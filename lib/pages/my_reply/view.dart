@@ -42,12 +42,20 @@ class _MyReplyState extends State<MyReply> with DynMixin {
   @override
   void initState() {
     super.initState();
-    _initReply();
+    if (GStorage.reply != null) {
+      _initReply();
+    } else {
+      GStorage.ensureReply().then((box) {
+        if (box != null && mounted) setState(_initReply);
+      });
+    }
   }
 
   void _initReply() {
+    final box = GStorage.reply;
+    if (box == null) return;
     _replies
-      ..assignAll(GStorage.reply!.values.map(ReplyInfo.fromBuffer))
+      ..assignAll(box.values.map(ReplyInfo.fromBuffer))
       ..sort((a, b) => b.ctime.compareTo(a.ctime)); // rpid not aligned;
   }
 
@@ -64,7 +72,7 @@ class _MyReplyState extends State<MyReply> with DynMixin {
                 context: context,
                 title: const Text('Clear Local Storage?'),
                 onConfirm: () {
-                  GStorage.reply!.clear();
+                  GStorage.reply?.clear();
                   _replies.clear();
                   setState(() {});
                 },
@@ -224,7 +232,9 @@ class _MyReplyState extends State<MyReply> with DynMixin {
   }
 
   Future<void> _onImport(List<dynamic> list) async {
-    await GStorage.reply!.putAll(MyReply.json2ReplyProto(list));
+    final box = await GStorage.ensureReply();
+    if (box == null) return;
+    await box.putAll(MyReply.json2ReplyProto(list));
     if (mounted) {
       _initReply();
       setState(() {});

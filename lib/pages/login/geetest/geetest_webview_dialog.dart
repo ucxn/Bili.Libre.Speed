@@ -28,6 +28,10 @@ class GeetestWebviewDialog extends StatefulWidget {
 class _GeetestWebviewDialogState extends State<GeetestWebviewDialog> {
   static const _geetestJsUri =
       'https://static.geetest.com/static/js/fullpage.0.0.0.js';
+  late final Future<WebViewEnvironment?>? _envFuture =
+      Platform.isWindows && webViewEnvironment == null
+      ? ensureWebViewEnvironment()
+      : null;
   static const _geetestConfigUri = 'https://api.geetest.com/gettype.php';
 
   static String _buildHtml(String gt, String challenge) {
@@ -88,10 +92,8 @@ class _GeetestWebviewDialogState extends State<GeetestWebviewDialog> {
       );
     }
 
-    return Stack(
-      children: [
-        InAppWebView(
-          webViewEnvironment: webViewEnvironment,
+    Widget buildWebView(WebViewEnvironment? env) => InAppWebView(
+          webViewEnvironment: env,
           initialSettings: InAppWebViewSettings(
             clearCache: true,
             javaScriptEnabled: true,
@@ -150,7 +152,18 @@ class _GeetestWebviewDialogState extends State<GeetestWebviewDialog> {
                 callback: (args) => Get.back(),
               );
           },
-        ),
+        );
+    return Stack(
+      children: [
+        if (_envFuture != null)
+          FutureBuilder<WebViewEnvironment?>(
+            future: _envFuture,
+            builder: (_, snapshot) => snapshot.connectionState == .done
+                ? buildWebView(snapshot.data)
+                : const Center(child: CircularProgressIndicator()),
+          )
+        else
+          buildWebView(webViewEnvironment),
         Positioned(
           left: 8,
           top: 8,

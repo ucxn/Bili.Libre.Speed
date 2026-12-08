@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:io' show FileStat, FileSystemEntityType, Platform, Process;
 
-import 'package:PiliBro/main.dart' show webViewEnvironment;
+import 'package:PiliBro/main.dart'
+    show ensureWebViewEnvironment, webViewEnvironment;
 import 'package:PiliBro/pages/brotech/files.dart';
 import 'package:PiliBro/services/brotech_scripts.dart';
 import 'package:PiliBro/utils/device_utils.dart';
@@ -326,7 +327,8 @@ class _BroTechPageState extends State<BroTechPage> {
                                   final res =
                                       await BroTechScripts.updateFromGithub(
                                         idx,
-                                        webViewEnvironment: webViewEnvironment,
+                                        webViewEnvironment:
+                                            await ensureWebViewEnvironment(),
                                       );
                                   SmartDialog.showToast(res.message);
                                   if (context.mounted) {
@@ -800,7 +802,11 @@ class _BroTechWebPageState extends State<BroTechWebPage> {
   InAppWebViewController? _controller;
 
   Future<UserScript?> _prepare() async {
+    final envFuture = Platform.isWindows && webViewEnvironment == null
+        ? ensureWebViewEnvironment()
+        : null;
     final source = await BroTechScripts.load(_index);
+    if (envFuture != null) await envFuture;
     if (source == null) return null;
     return buildBroTechUserScript(
       id: _id,

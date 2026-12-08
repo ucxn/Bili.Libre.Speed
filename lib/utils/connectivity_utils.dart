@@ -15,9 +15,6 @@ abstract final class ConnectivityUtils {
     sync: true,
   );
   static final _connectivity = Connectivity();
-  static final _sampleClock = Stopwatch()..start();
-  static final _profileReuseTicks = _sampleClock.frequency << 3;
-  static int _lastSampleTicks = -0x7FFFFFFFFFFFFFFF;
 
   static bool _wiredNetworkPolicy = false;
   static int _wiredMinLinkSpeed = 1000;
@@ -46,6 +43,14 @@ abstract final class ConnectivityUtils {
   static NetworkManagerClient? _linuxNm;
   static bool _bufferingWeak = false;
   static bool _peakActive = false;
+  static bool _cellularCarrierCacheValid = false;
+  static String? _cachedCarrierName;
+  static ({List<String> details, Set<String> matchValues})
+  _cachedCellularFlattened = (
+    details: const <String>[],
+    matchValues: const <String>{},
+  );
+  static bool _cellularCarrierMatched = false;
 
   static NetworkProfile? get current => _current;
 
@@ -53,26 +58,38 @@ abstract final class ConnectivityUtils {
     if (_subscription != null) return;
     _refreshPolicyCache();
     _current = await _sample();
-    _lastSampleTicks = _sampleClock.elapsedTicks;
     _peakActive = isNetworkPeak(_current!);
     _schedulePeakBoundary();
     _subscription = _connectivity.onConnectivityChanged.skip(1).listen((_) {
       _networkDebounce?.cancel();
       _networkDebounce = Timer(const Duration(milliseconds: 800), () {
         _bufferingWeak = false;
+        _cellularCarrierCacheValid = false;
         _refresh();
       });
     });
   }
 
-  static Future<NetworkProfile> resolveForPlayback() async {
+  static bool _needsDynamicCheck(NetworkProfile profile) => switch (profile.transport) {
+    NetworkTransport.wifi => _wifiNetworkPolicy,
+    NetworkTransport.wired => _wiredNetworkPolicy,
+    NetworkTransport.cellular =>
+      _cellularQualityMode != 0 &&
+          (_cellularQualityMatches.isEmpty || _cellularCarrierMatched),
+    NetworkTransport.unknown => true,
+  };
+
+  static Future<NetworkProfile> resolveForPlayback({bool force = false}) async {
     if (_subscription == null) {
       await initialize();
       return _current!;
     }
+    if (force) {
+      _cellularCarrierCacheValid = false;
+      return _refresh();
+    }
     final current = _current;
-    if (current != null &&
-        _sampleClock.elapsedTicks - _lastSampleTicks < _profileReuseTicks) {
+    if (current != null && !_needsDynamicCheck(current)) {
       return current;
     }
     return _refresh();
@@ -85,7 +102,6 @@ abstract final class ConnectivityUtils {
     bool forcePeakRefresh = false,
   }) async {
     final next = await _sample();
-    _lastSampleTicks = _sampleClock.elapsedTicks;
     final previous = _current;
     final peak = isNetworkPeak(next);
     final peakChanged = peak != _peakActive;
@@ -103,6 +119,7 @@ abstract final class ConnectivityUtils {
 
   static Future<void> notifySettingsChanged() async {
     _refreshPolicyCache();
+    _cellularCarrierCacheValid = false;
     if (_subscription == null) {
       await initialize();
       return;
@@ -243,7 +260,10 @@ abstract final class ConnectivityUtils {
       // Linux 认不出热点、USB 共享这类走手机流量的连接，按 NetworkManager 的计费标记当移动网络
       final linuxMetered = Platform.isLinux ? await _isLinuxMetered() : false;
       final windows = isWindows
-          ? WindowsNetworkInfoReader.read()
+          ? WindowsNetworkInfoReader.read(
+              needWifi: hasWifi,
+              needWired: hasEthernet,
+            )
           : null;
       var wiredActive = hasEthernet && !hasWifi;
       if (isWindows && hasEthernet && hasWifi) {
@@ -336,18 +356,27 @@ abstract final class ConnectivityUtils {
         final hasCellularFilter = _cellularQualityMatches.isNotEmpty;
         final checkCellularQuality =
             _cellularQualityMode != 0 && (hasCellularFilter || godMode);
-        final carrierName = checkCellularQuality && hasCellularFilter
-            ? PiliAndroidHelper.networkOperator()
-            : null;
-        final flattened = checkCellularQuality && hasCellularFilter
-            ? _flattenCellularDetails(
-                PiliAndroidHelper.subscriptionInfo(),
-              )
-            : (details: const <String>[], matchValues: const <String>{});
+        final String? carrierName;
+        final ({List<String> details, Set<String> matchValues}) flattened;
+        if (checkCellularQuality && hasCellularFilter) {
+          if (!_cellularCarrierCacheValid) {
+            _cachedCarrierName = PiliAndroidHelper.networkOperator();
+            _cachedCellularFlattened = _flattenCellularDetails(
+              PiliAndroidHelper.subscriptionInfo(),
+            );
+            _cellularCarrierCacheValid = true;
+          }
+          carrierName = _cachedCarrierName;
+          flattened = _cachedCellularFlattened;
+        } else {
+          carrierName = null;
+          flattened = (details: const <String>[], matchValues: const <String>{});
+        }
         final matched = checkCellularQuality &&
             (!hasCellularFilter ||
                 _cellularQualityMatches.contains(carrierName?.trim()) ||
                 _cellularQualityMatches.any(flattened.matchValues.contains));
+        _cellularCarrierMatched = matched;
 
         bool useCellularPreferences = true;
         if (matched) {

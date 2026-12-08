@@ -1335,11 +1335,11 @@ class ReplyItemGrpc extends StatelessWidget {
     return _morePanelLayout(
       context: context,
       items: [
-        if (kDebugMode && GStorage.reply != null) ...[
+        if (kDebugMode && Pref.saveReply) ...[
           ListTile(
-            onTap: () {
+            onTap: () async {
               Get.back();
-              GStorage.reply!.put(
+              (await GStorage.ensureReply())?.put(
                 item.id.toString(),
                 (item.deepCopy()
                       ..unknownFields.clear()
@@ -1354,10 +1354,10 @@ class ReplyItemGrpc extends StatelessWidget {
             ),
           ),
           ListTile(
-            onTap: () {
+            onTap: () async {
               Get.back();
               onDelete?.call();
-              GStorage.reply!.delete(item.id.toString());
+              (await GStorage.ensureReply())?.delete(item.id.toString());
             },
             title: Text(
               'remove from local',
@@ -1365,7 +1365,7 @@ class ReplyItemGrpc extends StatelessWidget {
             ),
           ),
           ListTile(
-            onTap: () {
+            onTap: () async {
               Get.back();
               final oid = item.oid.toInt();
               final data =
@@ -1374,7 +1374,7 @@ class ReplyItemGrpc extends StatelessWidget {
                         ..replies.clear()
                         ..clearTrackInfo())
                       .writeToBuffer();
-              GStorage.reply!.putAll({
+              (await GStorage.ensureReply())?.putAll({
                 for (var i = oid; i < oid + 1000; i++) i.toString(): data,
               });
             },

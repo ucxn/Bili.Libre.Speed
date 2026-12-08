@@ -753,13 +753,15 @@ abstract final class VideoHttp {
     if (res.data['code'] == 0) {
       try {
         final replyInfo = RequestUtils.replyCast(res.data['data']['reply']);
-        GStorage.reply?.put(
-          replyInfo.id.toString(),
-          (replyInfo.deepCopy()
-                ..unknownFields.clear()
-                ..clearTrackInfo())
-              .writeToBuffer(),
-        );
+        if (Pref.saveReply) {
+          (await GStorage.ensureReply())?.put(
+            replyInfo.id.toString(),
+            (replyInfo.deepCopy()
+                  ..unknownFields.clear()
+                  ..clearTrackInfo())
+                .writeToBuffer(),
+          );
+        }
         return Success(replyInfo);
       } catch (e, s) {
         Utils.reportError(e, s);
@@ -786,7 +788,9 @@ abstract final class VideoHttp {
       options: Options(contentType: Headers.formUrlEncodedContentType),
     );
     if (res.data['code'] == 0) {
-      GStorage.reply?.delete(rpid.toString());
+      if (Pref.saveReply) {
+        (await GStorage.ensureReply())?.delete(rpid.toString());
+      }
       return const Success(null);
     } else {
       return const Error('请退出账号后重新登录');

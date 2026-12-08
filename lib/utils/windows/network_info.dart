@@ -44,11 +44,17 @@ final class WindowsLinkInfo {
 }
 
 abstract final class WindowsNetworkInfoReader {
-  static WindowsNetworkInfo read() => WindowsNetworkInfo(
-    rssi: _readRssi(),
-    wifi: _readLinkInfo(71),
-    wired: _readLinkInfo(6),
-  );
+  static WindowsNetworkInfo read({
+    bool needWifi = true,
+    bool needWired = true,
+  }) {
+    final links = _readLinkInfos(needWifi: needWifi, needWired: needWired);
+    return WindowsNetworkInfo(
+      rssi: needWifi ? _readRssi() : null,
+      wifi: links.wifi,
+      wired: links.wired,
+    );
+  }
 
   static int? _readRssi() {
     return using((arena) {
@@ -101,7 +107,11 @@ abstract final class WindowsNetworkInfoReader {
     });
   }
 
-  static WindowsLinkInfo? _readLinkInfo(int interfaceType) {
+  static ({WindowsLinkInfo? wifi, WindowsLinkInfo? wired}) _readLinkInfos({
+    required bool needWifi,
+    required bool needWired,
+  }) {
+    if (!needWifi && !needWired) return (wifi: null, wired: null);
     final size = calloc<Uint32>();
     Pointer<IP_ADAPTER_ADDRESSES_LH> buffer = nullptr;
     try {
@@ -111,7 +121,9 @@ abstract final class WindowsNetworkInfoReader {
         null,
         size,
       );
-      if (result != ERROR_BUFFER_OVERFLOW || size.value == 0) return null;
+      if (result != ERROR_BUFFER_OVERFLOW || size.value == 0) {
+        return (wifi: null, wired: null);
+      }
 
       buffer = malloc<Uint8>(size.value).cast<IP_ADAPTER_ADDRESSES_LH>();
       result = GetAdaptersAddresses(
@@ -120,14 +132,18 @@ abstract final class WindowsNetworkInfoReader {
         buffer,
         size,
       );
-      if (result != NO_ERROR) return null;
+      if (result != NO_ERROR) return (wifi: null, wired: null);
 
-      WindowsLinkInfo? resultInfo;
-      int? metric;
+      WindowsLinkInfo? wifiInfo;
+      WindowsLinkInfo? wiredInfo;
+      int? wifiMetric;
+      int? wiredMetric;
       var adapter = buffer;
       while (adapter != nullptr) {
         final item = adapter.ref;
-        if (item.IfType == interfaceType &&
+        final isWifi = needWifi && item.IfType == 71;
+        final isWired = needWired && item.IfType == 6;
+        if ((isWifi || isWired) &&
             item.OperStatus == IfOperStatusUp &&
             item.FirstGatewayAddress != nullptr) {
           final itemMetric = item.Ipv4Metric == 0
@@ -137,31 +153,36 @@ abstract final class WindowsNetworkInfoReader {
               : item.Ipv4Metric < item.Ipv6Metric
               ? item.Ipv4Metric
               : item.Ipv6Metric;
-          if (metric == null || itemMetric < metric) {
-            final receive = item.ReceiveLinkSpeed <= 0
-                ? null
-                : (item.ReceiveLinkSpeed * 0.000001).round();
-            final transmit = item.TransmitLinkSpeed <= 0
-                ? null
-                : (item.TransmitLinkSpeed * 0.000001).round();
-            resultInfo = WindowsLinkInfo(
+          final currentMetric = isWifi ? wifiMetric : wiredMetric;
+          if (currentMetric == null || itemMetric < currentMetric) {
+            final info = WindowsLinkInfo(
               name: item.FriendlyName == nullptr
                   ? null
                   : item.FriendlyName.toDartString(),
               description: item.Description == nullptr
                   ? null
                   : item.Description.toDartString(),
-              receiveSpeedMbps: receive,
-              transmitSpeedMbps: transmit,
+              receiveSpeedMbps: item.ReceiveLinkSpeed <= 0
+                  ? null
+                  : (item.ReceiveLinkSpeed * 0.000001).round(),
+              transmitSpeedMbps: item.TransmitLinkSpeed <= 0
+                  ? null
+                  : (item.TransmitLinkSpeed * 0.000001).round(),
               metric: itemMetric,
               mtu: item.Mtu,
             );
-            metric = itemMetric;
+            if (isWifi) {
+              wifiInfo = info;
+              wifiMetric = itemMetric;
+            } else {
+              wiredInfo = info;
+              wiredMetric = itemMetric;
+            }
           }
         }
         adapter = item.Next;
       }
-      return resultInfo;
+      return (wifi: wifiInfo, wired: wiredInfo);
     } finally {
       if (buffer != nullptr) malloc.free(buffer);
       calloc.free(size);

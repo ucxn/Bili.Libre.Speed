@@ -23,6 +23,7 @@ import 'package:PiliBro/utils/extension/file_ext.dart';
 import 'package:PiliBro/utils/extension/string_ext.dart';
 import 'package:PiliBro/utils/id_utils.dart';
 import 'package:PiliBro/utils/path_utils.dart';
+import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:flutter/foundation.dart'
     show kDebugMode, debugPrint, VoidCallback;
@@ -79,7 +80,10 @@ class DownloadService extends GetxService {
   }
 
   void initDownloadList() {
-    waitForInitialization = _readDownloadList();
+    waitForInitialization = Future.wait([
+      _readDownloadList(),
+      GStorage.ensureWatchProgress(),
+    ]);
   }
 
   Future<void> _readDownloadList() async {

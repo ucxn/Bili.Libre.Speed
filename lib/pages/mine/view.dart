@@ -415,7 +415,7 @@ class _MediaPageState extends CommonPageState<MinePage>
             ),
             msgBadge(_mainController),
           ],
-          if (GStorage.reply != null)
+          if (Pref.saveReply)
             IconButton(
               iconSize: iconSize,
               padding: padding,
