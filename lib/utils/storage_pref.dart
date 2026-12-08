@@ -306,6 +306,12 @@ abstract final class Pref {
   static int get orientationOverlay =>
       _setting.get(SettingBoxKey.orientationOverlay, defaultValue: 0);
 
+  static bool get hideStatusBar =>
+      _setting.get(SettingBoxKey.hideStatusBar, defaultValue: false);
+
+  static bool get hideNavBar =>
+      _setting.get(SettingBoxKey.hideNavBar, defaultValue: false);
+
   static bool get gravityFollowSystemLock =>
       _setting.get(SettingBoxKey.gravityFollowSystemLock, defaultValue: true);
 

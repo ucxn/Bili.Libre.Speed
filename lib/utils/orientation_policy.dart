@@ -249,6 +249,7 @@ abstract final class OrientationPolicy {
   static final _brotherAppRuntimeLatch = _BrotherAppRuntimeLatch();
   static final _brotherAppProposedRuntime = _BrotherAppProposedRuntime();
   static bool _brotherAppPhaseActive = false;
+  static int compileSeq = 0;
   static bool _brotherEnabled = false;
   static BrotherOrientationPlan _brotherPlan = const BrotherOrientationPlan(
     app: BrotherPhaseConfig(
@@ -395,7 +396,9 @@ abstract final class OrientationPolicy {
   }
 
   static Future<void> _compileBody() async {
+    compileSeq++;
     BedOverlay.sync(Pref.orientationOverlay);
+    setSystemBarMask((Pref.hideStatusBar ? 1 : 0) | (Pref.hideNavBar ? 2 : 0));
     _brotherAppRuntimeLatch.clear();
     _brotherAppProposedRuntime.clear();
     final mode = Pref.orientationPolicyMode;
@@ -1019,6 +1022,8 @@ final class _BedMode with WidgetsBindingObserver {
   static const int slotCount = 4;
   static const List<String> _presetKeys = [
     SettingBoxKey.orientationOverlay,
+    SettingBoxKey.hideStatusBar,
+    SettingBoxKey.hideNavBar,
     SettingBoxKey.horizontalScreen,
     SettingBoxKey.removeSafeAreaPortrait,
     SettingBoxKey.removeSafeAreaLandscape,
@@ -1202,8 +1207,7 @@ final class _BedMode with WidgetsBindingObserver {
   Future<void> _refresh() async {
     if (await _arm()) {
       await OrientationPolicy._compileBody();
-      if ((_mode == 3 || _mode == 4) &&
-          OrientationPolicy._brotherAppPhaseActive) {
+      if (OrientationPolicy._brotherAppPhaseActive) {
         await OrientationPolicy.restoreApp();
       }
     }

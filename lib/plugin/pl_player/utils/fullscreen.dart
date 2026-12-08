@@ -173,7 +173,35 @@ Future<void>? applyAutoOrientationMask(
 }
 
 bool _showSystemBar = true;
+int _systemBarMask = 0;
 bool get showSystemBar_ => _showSystemBar;
+
+Future<void> _applyNormalSystemBar({bool startup = false}) => switch (_systemBarMask) {
+  1 => SystemChrome.setEnabledSystemUIMode(
+    .manual,
+    overlays: const [.bottom],
+  ),
+  2 => SystemChrome.setEnabledSystemUIMode(
+    .manual,
+    overlays: const [.top],
+  ),
+  3 => SystemChrome.setEnabledSystemUIMode(.immersiveSticky),
+  _ => startup
+      ? SystemChrome.setEnabledSystemUIMode(.edgeToEdge)
+      : SystemChrome.setEnabledSystemUIMode(
+          Platform.isAndroid && DeviceUtils.sdkInt < 29 ? .manual : .edgeToEdge,
+          overlays: SystemUiOverlay.values,
+        ),
+};
+
+Future<void>? applyStartupSystemBar() => _applyNormalSystemBar(startup: true);
+
+Future<void>? setSystemBarMask(int mask) {
+  if (_systemBarMask == mask) return null;
+  _systemBarMask = mask;
+  return _showSystemBar ? _applyNormalSystemBar() : null;
+}
+
 Future<void>? hideSystemBar() {
   if (!_showSystemBar) {
     return null;
@@ -188,8 +216,5 @@ Future<void>? showSystemBar() {
     return null;
   }
   _showSystemBar = true;
-  return SystemChrome.setEnabledSystemUIMode(
-    Platform.isAndroid && DeviceUtils.sdkInt < 29 ? .manual : .edgeToEdge,
-    overlays: SystemUiOverlay.values,
-  );
+  return _applyNormalSystemBar();
 }

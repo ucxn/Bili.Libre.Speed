@@ -29,11 +29,14 @@ class OrientationSettingsPage extends StatefulWidget {
 class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
   BrotherOrientationPhase _brotherPhase = BrotherOrientationPhase.app;
   int _presetRev = 0;
+  final int _enterCompileSeq = OrientationPolicy.compileSeq;
 
   @override
   void dispose() {
     if (OrientationPolicy.editingPresetSlot != null) {
       OrientationPolicy.setEditingPresetSlot(null);
+    } else if (OrientationPolicy.compileSeq != _enterCompileSeq) {
+      OrientationPolicy.restoreApp();
     }
     super.dispose();
   }
@@ -400,9 +403,6 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
   Future<void> _writeBrotherPhase(BrotherPhaseConfig config) async {
     await GStorage.setting.put(_brotherPhaseKey, config.toStorage());
     await OrientationPolicy.compile();
-    if (_brotherPhase == BrotherOrientationPhase.app) {
-      await OrientationPolicy.restoreApp();
-    }
     if (mounted) setState(() {});
   }
 
@@ -1514,6 +1514,20 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
                 subtitle: '关闭后，锁定播放器控件不会禁止屏幕继续旋转',
                 setKey: SettingBoxKey.controlsLockOrientation,
                 defaultVal: Pref.controlsLockOrientation,
+                onChanged: (_) => OrientationPolicy.compile(),
+              ),
+              SetSwitchItem(
+                title: '隐藏顶部状态栏',
+                subtitle: '可与底部导航栏任意组合，随时随槽位切换',
+                setKey: SettingBoxKey.hideStatusBar,
+                defaultVal: Pref.hideStatusBar,
+                onChanged: (_) => OrientationPolicy.compile(),
+              ),
+              SetSwitchItem(
+                title: '隐藏底部导航栏',
+                subtitle: '隐藏系统底部导航栏 / 三大金刚键，可单独开关',
+                setKey: SettingBoxKey.hideNavBar,
+                defaultVal: Pref.hideNavBar,
                 onChanged: (_) => OrientationPolicy.compile(),
               ),
               _selectTile(
