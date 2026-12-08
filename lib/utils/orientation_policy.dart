@@ -531,7 +531,16 @@ abstract final class OrientationPolicy {
         (appPhase &&
             phase.runtimeLatchAxis != BrotherRuntimeLatchAxis.off &&
             phase.runtimeLatchMode == BrotherRuntimeMode.proposedSystem);
+    bool usesDelayedFollowSystem(BrotherPhaseConfig phase) =>
+        phase.runtimeActivation == BrotherRuntimeActivation.afterSourceChange &&
+        (phase.runtimeMode == BrotherRuntimeMode.followSystemAllowed ||
+            phase.resumePortraitRuntimeMode ==
+                BrotherRuntimeMode.followSystemAllowed ||
+            phase.resumeLandscapeRuntimeMode ==
+                BrotherRuntimeMode.followSystemAllowed);
     final systemLockNeeded =
+        usesDelayedFollowSystem(windowed) ||
+        usesDelayedFollowSystem(fullscreen) ||
         (usesProposed(app, appPhase: true) && app.gravityFollowSystemLock) ||
         (usesProposed(windowed, appPhase: false) &&
             windowed.gravityFollowSystemLock) ||
