@@ -11,7 +11,7 @@ $Archive = Join-Path $Tmp $Name
 New-Item -ItemType Directory -Force -Path $Tmp | Out-Null
 Invoke-WebRequest "https://github.com/My-Responsitories/libmpv-win32-video-cmake/releases/download/20260911/$Name" -OutFile $Archive
 if ((Get-FileHash $Archive -Algorithm MD5).Hash -ne $Md5) { throw "MD5 mismatch: $Name" }
-tar -xf $Archive -C $Tmp libmpv-2.dll
+& "$env:SystemRoot\System32\tar.exe" -xf $Archive -C $Tmp libmpv-2.dll
 if ($LASTEXITCODE -ne 0) { throw "tar failed: $Name" }
 Copy-Item (Join-Path $Tmp "libmpv-2.dll") $Dir -Force
 Copy-Item "windows/packaging/portable/*.txt" $Dir
