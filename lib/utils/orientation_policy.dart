@@ -1,10 +1,11 @@
-import 'dart:async' show Timer;
+import 'dart:async' show StreamSubscription, Timer;
 import 'dart:io' show Platform;
 import 'dart:ui' show AppLifecycleState, Brightness;
 import 'package:PiliBro/plugin/pl_player/models/fullscreen_mode.dart';
 import 'package:PiliBro/plugin/pl_player/models/orientation_mode.dart';
 import 'package:PiliBro/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliBro/plugin/pl_player/utils/orientation_platform.dart';
+import 'package:PiliBro/utils/bed_overlay.dart';
 import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/storage_key.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
@@ -246,6 +247,7 @@ abstract final class OrientationPolicy {
   static final _finalGuard = _FinalOrientationGuard();
   static final _brotherGuard = _BrotherOrientationGuard();
   static final _brotherAppRuntimeLatch = _BrotherAppRuntimeLatch();
+  static final _brotherAppProposedRuntime = _BrotherAppProposedRuntime();
   static bool _brotherEnabled = false;
   static BrotherOrientationPlan _brotherPlan = const BrotherOrientationPlan(
     app: BrotherPhaseConfig(
@@ -305,18 +307,31 @@ abstract final class OrientationPolicy {
 
   static final _bedMode = _BedMode();
 
+  static const int presetSlotCount = _BedMode.slotCount;
   static int get activePresetSlot => _bedMode.activeSlot;
   static int get scheduledPresetSlot => _bedMode.scheduledSlot;
   static int? get editingPresetSlot => _bedMode.editingSlot;
 
+  static Future<void> selectPresetSlot(int slot) async {
+    if (Pref.bedMode == 3 || Pref.bedMode == 4) {
+      _bedMode.editingSlot = slot;
+    } else {
+      await _bedMode._swapToSlot(slot);
+    }
+    await compile();
+    await restoreApp();
+  }
+
   static Future<void> setEditingPresetSlot(int? slot) async {
     _bedMode.editingSlot = slot;
     await compile();
+    await restoreApp();
   }
 
-  static Future<void> copyOtherPresetToActive() async {
-    await _bedMode.copyOtherToActive();
+  static Future<void> copyPresetSlotToActive(int sourceSlot) async {
+    await _bedMode.copySlotToActive(sourceSlot);
     await compile();
+    await restoreApp();
   }
 
   static OrientationPlan get plan => _plan;
@@ -375,7 +390,9 @@ abstract final class OrientationPolicy {
 
   static Future<void> compile() async {
     await _bedMode.configure();
+    BedOverlay.sync(Pref.orientationOverlay);
     _brotherAppRuntimeLatch.clear();
+    _brotherAppProposedRuntime.clear();
     final mode = Pref.orientationPolicyMode;
     _brotherEnabled = mode == OrientationPolicyMode.brotherTech;
     if (_brotherEnabled) {
@@ -485,7 +502,9 @@ abstract final class OrientationPolicy {
   }
 
   static Future<void> _compileBrotherTech() async {
-    final app = Pref.brotherAppPhase;
+    final app = OrientationPlatform.virtualLock
+        ? Pref.brotherAppPhase.copyWith(gravityFollowSystemLock: true)
+        : Pref.brotherAppPhase;
     final windowed = OrientationPlatform.virtualLock
         ? Pref.brotherWindowedPhase.copyWith(gravityFollowSystemLock: true)
         : Pref.brotherWindowedPhase;
@@ -497,26 +516,31 @@ abstract final class OrientationPolicy {
         (phase.runtimeMode == BrotherRuntimeMode.appGravity ||
             phase.resumePortraitRuntimeMode == BrotherRuntimeMode.appGravity ||
             phase.resumeLandscapeRuntimeMode == BrotherRuntimeMode.appGravity);
-    final gravityNeeded =
-        usesGravity(app, appPhase: true) ||
-        usesGravity(windowed, appPhase: false) ||
-        usesGravity(fullscreen, appPhase: false) ||
-        Pref.brotherLandscapeEnter &&
-            Pref.brotherEnterSignalMask &
-                    BrotherOrientationSignalMask.appGravity !=
-                0 ||
-        Pref.brotherPortraitExit &&
-            Pref.brotherExitSignalMask &
-                    BrotherOrientationSignalMask.appGravity !=
-                0 ||
-        Pref.brotherManualExitConfirmations > 0 &&
-            Pref.brotherManualExitSignalMask &
-                    BrotherOrientationSignalMask.appGravity !=
-                0;
-    final gravityUsesSystemGate =
-        windowed.gravityFollowSystemLock ||
-        fullscreen.gravityFollowSystemLock;
-    final systemAutoRotate = gravityNeeded && gravityUsesSystemGate
+    bool usesProposed(BrotherPhaseConfig phase) =>
+        phase.runtimeMode == BrotherRuntimeMode.proposedSystem ||
+        phase.resumePortraitRuntimeMode == BrotherRuntimeMode.proposedSystem ||
+        phase.resumeLandscapeRuntimeMode == BrotherRuntimeMode.proposedSystem;
+    final systemLockNeeded =
+        (usesProposed(app) && app.gravityFollowSystemLock) ||
+        (usesProposed(windowed) && windowed.gravityFollowSystemLock) ||
+        (usesProposed(fullscreen) && fullscreen.gravityFollowSystemLock) ||
+        ((usesGravity(windowed, appPhase: false) ||
+                usesGravity(fullscreen, appPhase: false) ||
+                Pref.brotherLandscapeEnter &&
+                    Pref.brotherEnterSignalMask &
+                            BrotherOrientationSignalMask.appGravity !=
+                        0 ||
+                Pref.brotherPortraitExit &&
+                    Pref.brotherExitSignalMask &
+                            BrotherOrientationSignalMask.appGravity !=
+                        0 ||
+                Pref.brotherManualExitConfirmations > 0 &&
+                    Pref.brotherManualExitSignalMask &
+                            BrotherOrientationSignalMask.appGravity !=
+                        0) &&
+            (windowed.gravityFollowSystemLock ||
+                fullscreen.gravityFollowSystemLock));
+    final systemAutoRotate = systemLockNeeded
         ? await OrientationPlatform.systemAutoRotate()
         : true;
 
@@ -650,8 +674,10 @@ abstract final class OrientationPolicy {
     _brotherAppRuntimeLatch.checkNow();
   }
 
-  static void clearBrotherAppRuntimeLatch() =>
-      _brotherAppRuntimeLatch.clear();
+  static void clearBrotherAppRuntimeLatch() {
+    _brotherAppRuntimeLatch.clear();
+    _brotherAppProposedRuntime.clear();
+  }
 
   static Future<int> resolveBrotherAllowedMask(
     BrotherPhaseConfig phase, {
@@ -750,7 +776,9 @@ abstract final class OrientationPolicy {
         allowedMask == OrientationMask.landscape ||
         allowedMask == 13;
     return switch (phase.runtimeMode) {
-      BrotherRuntimeMode.appGravity || BrotherRuntimeMode.locked => false,
+      BrotherRuntimeMode.appGravity ||
+      BrotherRuntimeMode.proposedSystem ||
+      BrotherRuntimeMode.locked => false,
       BrotherRuntimeMode.followSystemAllowed ||
       BrotherRuntimeMode.alwaysAutoAllowed ||
       BrotherRuntimeMode.systemGate => !nativeMask,
@@ -802,6 +830,9 @@ abstract final class OrientationPolicy {
     required int allowedMask,
     bool appPhase = false,
   }) async {
+    if (appPhase) {
+      _brotherAppProposedRuntime.clear();
+    }
     if (allowedMask == 0) {
       await lockedMode();
       return;
@@ -812,6 +843,14 @@ abstract final class OrientationPolicy {
     switch (phase.runtimeMode) {
       case BrotherRuntimeMode.inheritRequest:
       case BrotherRuntimeMode.appGravity:
+        return;
+      case BrotherRuntimeMode.proposedSystem:
+        if (!appPhase) return;
+        if (phase.gravityFollowSystemLock && !_brotherPlan.systemAutoRotate) {
+          await lockedMode();
+          return;
+        }
+        _brotherAppProposedRuntime.arm(allowedMask);
         return;
       case BrotherRuntimeMode.followSystemAllowed:
         await applySystemPolicy(
@@ -871,7 +910,8 @@ abstract final class OrientationPolicy {
           BrotherRuntimeMode.followSystemAllowed ||
           BrotherRuntimeMode.alwaysAutoAllowed ||
           BrotherRuntimeMode.systemGate ||
-          BrotherRuntimeMode.appGravity => null,
+          BrotherRuntimeMode.appGravity ||
+          BrotherRuntimeMode.proposedSystem => null,
         };
         if (request != null) await androidRequestedOrientationMode(request);
     }
@@ -962,9 +1002,11 @@ abstract final class OrientationPolicy {
 }
 
 
-// 被窝模式：1/2 为原版按时段/深色强锁；3/4 为按时段/深浅自动切换两套完整横竖屏预设
+// 被窝模式：1/2 为原版按时段/深色强锁；3/4 为按时段/深浅自动切换槽位；支持 4 个自由配置槽位
 final class _BedMode with WidgetsBindingObserver {
+  static const int slotCount = 4;
   static const List<String> _presetKeys = [
+    SettingBoxKey.orientationOverlay,
     SettingBoxKey.horizontalScreen,
     SettingBoxKey.removeSafeAreaPortrait,
     SettingBoxKey.removeSafeAreaLandscape,
@@ -1049,20 +1091,23 @@ final class _BedMode with WidgetsBindingObserver {
 
   Future<bool> _swapToSlot(int targetSlot) async {
     final box = GStorage.setting;
-    final currentSlot =
-        box.get(SettingBoxKey.bedPresetSlot, defaultValue: 0) as int;
+    final currentSlot = activeSlot;
     if (currentSlot == targetSlot) return false;
     final currentSnap = <String, dynamic>{};
     for (final k in _presetKeys) {
       if (box.containsKey(k)) currentSnap[k] = box.get(k);
     }
-    final rawBackup = box.get(SettingBoxKey.bedPresetBackup);
-    if (rawBackup is Map) {
+    final slots = Map<dynamic, dynamic>.from(
+      box.get(SettingBoxKey.bedPresetSlots) as Map? ?? const {},
+    );
+    slots[currentSlot] = currentSnap;
+    final rawTarget = slots[targetSlot];
+    if (rawTarget is Map) {
       final toPut = <String, dynamic>{};
       final toDel = <String>[];
       for (final k in _presetKeys) {
-        if (rawBackup.containsKey(k)) {
-          toPut[k] = rawBackup[k];
+        if (rawTarget.containsKey(k)) {
+          toPut[k] = rawTarget[k];
         } else if (box.containsKey(k)) {
           toDel.add(k);
         }
@@ -1071,21 +1116,24 @@ final class _BedMode with WidgetsBindingObserver {
       if (toPut.isNotEmpty) await box.putAll(toPut);
     }
     await box.putAll({
-      SettingBoxKey.bedPresetBackup: currentSnap,
+      SettingBoxKey.bedPresetSlots: slots,
       SettingBoxKey.bedPresetSlot: targetSlot,
     });
     return true;
   }
 
-  Future<void> copyOtherToActive() async {
+  Future<void> copySlotToActive(int sourceSlot) async {
+    if (sourceSlot == activeSlot) return;
     final box = GStorage.setting;
-    final rawBackup = box.get(SettingBoxKey.bedPresetBackup);
-    if (rawBackup is! Map) return;
+    final rawSlots = box.get(SettingBoxKey.bedPresetSlots);
+    if (rawSlots is! Map) return;
+    final rawSource = rawSlots[sourceSlot];
+    if (rawSource is! Map) return;
     final toPut = <String, dynamic>{};
     final toDel = <String>[];
     for (final k in _presetKeys) {
-      if (rawBackup.containsKey(k)) {
-        toPut[k] = rawBackup[k];
+      if (rawSource.containsKey(k)) {
+        toPut[k] = rawSource[k];
       } else if (box.containsKey(k)) {
         toDel.add(k);
       }
@@ -1117,9 +1165,11 @@ final class _BedMode with WidgetsBindingObserver {
       );
     }
     final nextLock = (_mode == 1 || _mode == 2) && inBed;
-    scheduledSlot = (_mode == 3 || _mode == 4) && inBed ? 1 : 0;
+    scheduledSlot = (_mode == 3 || _mode == 4)
+        ? (inBed ? Pref.bedNightSlot : Pref.bedDaySlot)
+        : activeSlot;
     final targetSlot =
-        (_mode == 3 || _mode == 4) ? (editingSlot ?? scheduledSlot) : 0;
+        (_mode == 3 || _mode == 4) ? (editingSlot ?? scheduledSlot) : activeSlot;
     final swapped = await _swapToSlot(targetSlot);
     if (nextLock == OrientationPlatform.virtualLock && !swapped) {
       return false;
@@ -1130,7 +1180,12 @@ final class _BedMode with WidgetsBindingObserver {
 
   // 生效状态或预设槽位翻转了才重新编译
   Future<void> _refresh() async {
-    if (await _arm()) await OrientationPolicy.compile();
+    if (await _arm()) {
+      await OrientationPolicy.compile();
+      if (_mode == 3 || _mode == 4) {
+        await OrientationPolicy.restoreApp();
+      }
+    }
   }
 
   @override
@@ -1146,6 +1201,39 @@ final class _BedMode with WidgetsBindingObserver {
     } else if (state == AppLifecycleState.paused) {
       _timer?.cancel();
     }
+  }
+}
+
+final class _BrotherAppProposedRuntime {
+  StreamSubscription<int>? _sub;
+  int _allowedMask = 0;
+
+  void arm(int allowedMask) {
+    clear();
+    if (!Platform.isAndroid || allowedMask == 0) return;
+    _allowedMask = allowedMask;
+    _sub = OrientationPlatform.proposedRotations.listen(_onRotation);
+  }
+
+  void clear() {
+    _sub?.cancel();
+    _sub = null;
+    _allowedMask = 0;
+  }
+
+  void _onRotation(int rotation) {
+    if (rotation < 0 || rotation > 3) return;
+    final bit = const [
+      OrientationMask.portraitUp,
+      OrientationMask.landscapeLeft,
+      OrientationMask.portraitDown,
+      OrientationMask.landscapeRight,
+    ][rotation];
+    if (_allowedMask & bit == 0 ||
+        OrientationPolicy.effectiveFinalMask & bit == 0) {
+      return;
+    }
+    OrientationPolicy._applyDirectionBit(bit);
   }
 }
 

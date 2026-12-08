@@ -1,6 +1,7 @@
 import 'dart:async' show Stream;
 import 'dart:io' show Platform;
 
+import 'package:PiliBro/utils/bed_overlay.dart';
 import 'package:flutter/services.dart';
 
 abstract final class OrientationPlatform {
@@ -11,7 +12,8 @@ abstract final class OrientationPlatform {
   static final Stream<int> proposedRotations = _proposedRotationChannel
       .receiveBroadcastStream()
       .where((value) => value is int)
-      .cast<int>();
+      .cast<int>()
+      .map(BedOverlay.shiftRotation);
 
   // 被窝模式生效时为 true：系统旋转锁一律当作开着
   static bool virtualLock = false;

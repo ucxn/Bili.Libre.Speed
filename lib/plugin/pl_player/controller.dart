@@ -42,6 +42,7 @@ import 'package:PiliBro/utils/accounts.dart';
 import 'package:PiliBro/utils/android/android_helper.dart';
 import 'package:PiliBro/utils/android/bindings.g.dart';
 import 'package:PiliBro/utils/asset_utils.dart';
+import 'package:PiliBro/utils/bed_overlay.dart';
 import 'package:PiliBro/utils/connectivity_utils.dart';
 import 'package:PiliBro/utils/desktop/window_controller.dart';
 import 'package:PiliBro/utils/device_utils.dart';
@@ -729,6 +730,9 @@ class PlPlayerController
   bool _observingSystemOrientation = false;
   int _fullScreenAllowedMask = OrientationMask.all;
   bool _entryDirectionApplied = false;
+  bool _proposedRuntimePending = false;
+  int? _proposedRuntimeBaseline;
+  int? _lastProposedRotation;
   bool _systemRuntimePending = false;
   bool _systemRuntimeActivating = false;
   int? _systemRuntimeBaselineRotation;
@@ -817,6 +821,13 @@ class PlPlayerController
   bool get _needsProposedRotation {
     if (!_supportsProposedRotation) return false;
     if (_brotherMode) {
+      final phase = _brotherCurrentPhase;
+      if (phase.runtimeMode == BrotherRuntimeMode.proposedSystem &&
+          _brotherAllowedMask != 0 &&
+          (!phase.gravityFollowSystemLock || _brotherPlan.systemAutoRotate) &&
+          (!controlsLock.value || !_brotherPlan.controlsLockOrientation)) {
+        return true;
+      }
       if (_systemRuntimePending &&
           (!controlsLock.value ||
               !_brotherPlan.controlsLockOrientation)) {
@@ -938,6 +949,7 @@ class PlPlayerController
     _proposedRotationListener?.cancel();
     _proposedRotationListener = null;
     _proposedLandscape = null;
+    _lastProposedRotation = null;
   }
 
   void _stopOrientationListener() {
@@ -956,6 +968,7 @@ class PlPlayerController
 
   void _onProposedRotation(int rotation) {
     if (rotation < 0 || rotation > 3) return;
+    _lastProposedRotation = rotation;
     final next = rotation == 1 || rotation == 3;
     final previous = _proposedLandscape;
     _proposedLandscape = next;
@@ -971,12 +984,35 @@ class PlPlayerController
       }
     }
 
+    var applyProposedRuntime = false;
+    if (_brotherMode) {
+      final phase = _brotherCurrentPhase;
+      if (phase.runtimeMode == BrotherRuntimeMode.proposedSystem &&
+          (!phase.gravityFollowSystemLock || _brotherPlan.systemAutoRotate) &&
+          (!controlsLock.value || !_brotherPlan.controlsLockOrientation)) {
+        if (_proposedRuntimePending) {
+          final baseline = _proposedRuntimeBaseline;
+          if (baseline == null) {
+            _proposedRuntimeBaseline = rotation;
+          } else if (baseline != rotation) {
+            _proposedRuntimePending = false;
+            applyProposedRuntime = true;
+          }
+        } else {
+          applyProposedRuntime = true;
+        }
+      }
+    }
+
     if (previous != next) {
       // Native normalizes Surface rotation to the portrait-based Flutter order.
       _evaluateOrientationTrigger(
         signal: BrotherOrientationSignalMask.proposedSystem,
         triggerOrientation: DeviceOrientation.values[rotation],
       );
+    }
+    if (applyProposedRuntime && !_fsProcessing) {
+      _applyBrotherGravityOrientation(DeviceOrientation.values[rotation]);
     }
     if (runtimeChanged && !_fsProcessing) {
       unawaited(
@@ -1044,12 +1080,13 @@ class PlPlayerController
 
 
   void _onOrientationChanged(OrientationParams param) {
-    _orientation = param.orientation;
+    final orientation = BedOverlay.shiftDeviceOrientation(param.orientation);
+    _orientation = orientation;
     if (Platform.isIOS && !visible) return;
     final previousLandscape = _gravityLandscape;
     _gravityLandscape =
-        param.orientation == DeviceOrientation.landscapeLeft ||
-        param.orientation == DeviceOrientation.landscapeRight;
+        orientation == DeviceOrientation.landscapeLeft ||
+        orientation == DeviceOrientation.landscapeRight;
 
     if (_brotherMode) {
       final phase = _brotherCurrentPhase;
@@ -1059,8 +1096,8 @@ class PlPlayerController
         if (_gravityRuntimePending) {
           final baseline = _gravityRuntimeBaseline;
           if (baseline == null) {
-            _gravityRuntimeBaseline = param.orientation;
-          } else if (baseline != param.orientation) {
+            _gravityRuntimeBaseline = orientation;
+          } else if (baseline != orientation) {
             _gravityRuntimePending = false;
             applyRuntime = true;
           }
@@ -1071,11 +1108,11 @@ class PlPlayerController
       if (previousLandscape != _gravityLandscape) {
         _evaluateOrientationTrigger(
           signal: BrotherOrientationSignalMask.appGravity,
-          triggerOrientation: param.orientation,
+          triggerOrientation: orientation,
         );
       }
       if (applyRuntime && !_fsProcessing) {
-        _applyBrotherGravityOrientation(param.orientation);
+        _applyBrotherGravityOrientation(orientation);
       }
       return;
     }
@@ -1088,8 +1125,8 @@ class PlPlayerController
       if (_gravityRuntimePending) {
         final baseline = _gravityRuntimeBaseline;
         if (baseline == null) {
-          _gravityRuntimeBaseline = param.orientation;
-        } else if (baseline != param.orientation) {
+          _gravityRuntimeBaseline = orientation;
+        } else if (baseline != orientation) {
           _gravityRuntimePending = false;
           applyRuntime = true;
         }
@@ -1102,7 +1139,7 @@ class PlPlayerController
       _evaluateOrientationTrigger(signal: BrotherOrientationSignalMask.appGravity);
     }
     if (applyRuntime && !_fsProcessing && isFullScreen.value) {
-      _applyGravityOrientation(param.orientation);
+      _applyGravityOrientation(orientation);
     }
   
   }
@@ -2731,6 +2768,8 @@ class PlPlayerController
     _systemRuntimeBaselineRotation = null;
     _gravityRuntimePending = false;
     _gravityRuntimeBaseline = null;
+    _proposedRuntimePending = false;
+    _proposedRuntimeBaseline = null;
 
     final resumeSourceDirectionBit = resume
         ? await OrientationPlatform.currentOrientationBit() ??
@@ -2781,8 +2820,24 @@ class PlPlayerController
       return;
     }
 
+    if (runtimePhase.runtimeMode == BrotherRuntimeMode.proposedSystem) {
+      if (runtimePhase.gravityFollowSystemLock && !_brotherPlan.systemAutoRotate) {
+        await lockedMode();
+        _updateOrientationInputs();
+        return;
+      }
+      if (runtimePhase.runtimeActivation == BrotherRuntimeActivation.afterSourceChange) {
+        _proposedRuntimePending = true;
+      } else if (_lastProposedRotation case final r?) {
+        _applyBrotherGravityOrientation(DeviceOrientation.values[r]);
+      }
+      _updateOrientationInputs();
+      return;
+    }
+
     if (runtimePhase.runtimeActivation == BrotherRuntimeActivation.afterSourceChange &&
         runtimePhase.runtimeMode != BrotherRuntimeMode.appGravity &&
+        runtimePhase.runtimeMode != BrotherRuntimeMode.proposedSystem &&
         runtimePhase.runtimeMode != BrotherRuntimeMode.inheritRequest &&
         runtimePhase.runtimeMode != BrotherRuntimeMode.locked) {
       if (!_supportsProposedRotation) {
@@ -2811,6 +2866,8 @@ class PlPlayerController
     _systemRuntimeBaselineRotation = null;
     _gravityRuntimePending = false;
     _gravityRuntimeBaseline = null;
+    _proposedRuntimePending = false;
+    _proposedRuntimeBaseline = null;
     if (_brotherAllowedMask == 0) {
       await lockedMode();
       _updateOrientationInputs();
@@ -2833,8 +2890,24 @@ class PlPlayerController
       return;
     }
 
+    if (phase.runtimeMode == BrotherRuntimeMode.proposedSystem) {
+      if (phase.gravityFollowSystemLock && !_brotherPlan.systemAutoRotate) {
+        await lockedMode();
+        _updateOrientationInputs();
+        return;
+      }
+      if (phase.runtimeActivation == BrotherRuntimeActivation.afterSourceChange) {
+        _proposedRuntimePending = true;
+      } else if (_lastProposedRotation case final r?) {
+        _applyBrotherGravityOrientation(DeviceOrientation.values[r]);
+      }
+      _updateOrientationInputs();
+      return;
+    }
+
     if (phase.runtimeActivation == BrotherRuntimeActivation.afterSourceChange &&
         phase.runtimeMode != BrotherRuntimeMode.appGravity &&
+        phase.runtimeMode != BrotherRuntimeMode.proposedSystem &&
         phase.runtimeMode != BrotherRuntimeMode.inheritRequest &&
         phase.runtimeMode != BrotherRuntimeMode.locked) {
       if (!_supportsProposedRotation) {
@@ -2933,6 +3006,8 @@ class PlPlayerController
     _systemRuntimeBaselineRotation = null;
     _gravityRuntimePending = false;
     _gravityRuntimeBaseline = null;
+    _proposedRuntimePending = false;
+    _proposedRuntimeBaseline = null;
 
     if (plan.fullScreenAllowed == FullScreenAllowedOrientation.entryExact ||
         allowed == 0) {

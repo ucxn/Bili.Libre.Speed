@@ -34,6 +34,8 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
   void dispose() {
     if (OrientationPolicy.editingPresetSlot != null) {
       OrientationPolicy.setEditingPresetSlot(null);
+    } else {
+      OrientationPolicy.restoreApp();
     }
     super.dispose();
   }
@@ -60,6 +62,83 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
 
   String _hhmm(int minutes) =>
       '${minutes ~/ 60}:${(minutes % 60).toString().padLeft(2, '0')}';
+
+  String _slotName(int slot) => '槽位 ${slot + 1}';
+
+  String _overlayLabel(int mode) => switch (mode) {
+    1 => '画面旋转（阳奉阴违）顺时针 90°',
+    2 => '画面旋转（阳奉阴违）180°',
+    3 => '画面旋转（阳奉阴违）逆时针 90°',
+    5 => '底层方向映射 +90°（右侧躺）',
+    6 => '底层方向映射 +180°',
+    7 => '底层方向映射 +270°（左侧躺）',
+    _ => '关闭',
+  };
+
+  Future<void> _selectOrientationOverlay() async {
+    final res = await showDialog<int>(
+      context: context,
+      builder: (context) => SelectDialog<int>(
+        title: '方向叠加层（画面旋转 / 底层映射）',
+        value: Pref.orientationOverlay,
+        values: const [
+          (0, '关闭'),
+          (1, '画面旋转（阳奉阴违）顺时针 90°'),
+          (2, '画面旋转（阳奉阴违）180°'),
+          (3, '画面旋转（阳奉阴违）逆时针 90°'),
+          (5, '底层方向映射 +90°（右侧躺）'),
+          (6, '底层方向映射 +180°'),
+          (7, '底层方向映射 +270°（左侧躺）'),
+        ],
+      ),
+    );
+    if (res == null || res == Pref.orientationOverlay) return;
+    await GStorage.setting.put(SettingBoxKey.orientationOverlay, res);
+    await OrientationPolicy.compile();
+    await OrientationPolicy.restoreApp();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _selectAutoSlot({
+    required String title,
+    required String key,
+    required int current,
+  }) async {
+    final res = await showDialog<int>(
+      context: context,
+      builder: (context) => SelectDialog<int>(
+        title: title,
+        value: current,
+        values: [
+          for (var i = 0; i < OrientationPolicy.presetSlotCount; i++)
+            (i, _slotName(i)),
+        ],
+      ),
+    );
+    if (res == null || res == current) return;
+    await GStorage.setting.put(key, res);
+    await OrientationPolicy.compile();
+    await OrientationPolicy.restoreApp();
+    if (mounted) setState(() => _presetRev++);
+  }
+
+  Future<void> _copyFromOtherSlot() async {
+    final active = OrientationPolicy.activePresetSlot;
+    final res = await showDialog<int>(
+      context: context,
+      builder: (context) => SelectDialog<int>(
+        title: '复制到${_slotName(active)}',
+        value: -1,
+        values: [
+          for (var i = 0; i < OrientationPolicy.presetSlotCount; i++)
+            if (i != active) (i, '从${_slotName(i)}复制'),
+        ],
+      ),
+    );
+    if (res == null) return;
+    await OrientationPolicy.copyPresetSlotToActive(res);
+    if (mounted) setState(() => _presetRev++);
+  }
 
   Future<void> _selectBedMode() async {
     final mode = await showDialog<int>(
@@ -323,6 +402,9 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
   Future<void> _writeBrotherPhase(BrotherPhaseConfig config) async {
     await GStorage.setting.put(_brotherPhaseKey, config.toStorage());
     await OrientationPolicy.compile();
+    if (_brotherPhase == BrotherOrientationPhase.app) {
+      await OrientationPolicy.restoreApp();
+    }
     if (mounted) setState(() {});
   }
 
@@ -745,21 +827,20 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
         subtitle: '${_directionMaskLabel(phase.allowedMask)}${phase.allowedBasis == BrotherAllowedBasis.fixed ? '' : '（未选「固定方向」，此项不生效）'}',
         onTap: _editBrotherAllowedMask,
       ),
-      if (_brotherPhase != BrotherOrientationPhase.app) ...[
-        SwitchListTile(
-          title: const Text('APP 重力传感器遵守系统旋转锁定'),
-          subtitle: const Text('仅在使用 APP 重力传感器时生效：系统旋转锁定开启时不按重力旋转'),
-          value: phase.gravityFollowSystemLock,
-          onChanged: (value) => _writeBrotherPhase(
-            phase.copyWith(gravityFollowSystemLock: value),
-          ),
+      SwitchListTile(
+        title: const Text('重力 / 系统建议方向遵守系统旋转锁定'),
+        subtitle: const Text('仅在使用重力传感器或系统建议方向时生效：系统旋转锁定开启时不自动跟转'),
+        value: phase.gravityFollowSystemLock,
+        onChanged: (value) => _writeBrotherPhase(
+          phase.copyWith(gravityFollowSystemLock: value),
         ),
+      ),
+      if (_brotherPhase != BrotherOrientationPhase.app)
         _selectTile(
           title: 'APP 重力判定横竖的倾斜角度',
           subtitle: '${phase.angleDegrees}°',
           onTap: _editBrotherAngle,
         ),
-      ],
     ];
   }
 
@@ -1438,60 +1519,78 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
                 onChanged: (_) => OrientationPolicy.compile(),
               ),
               _selectTile(
+                title: '方向叠加层（画布旋转 / 底层映射）',
+                subtitle: _overlayLabel(Pref.orientationOverlay),
+                onTap: _selectOrientationOverlay,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    for (var slot = 0;
+                        slot < OrientationPolicy.presetSlotCount;
+                        slot++)
+                      ChoiceChip(
+                        label: Text(
+                          (Pref.bedMode == 3 || Pref.bedMode == 4) &&
+                                  OrientationPolicy.scheduledPresetSlot == slot
+                              ? '${_slotName(slot)}（生效中）'
+                              : _slotName(slot),
+                        ),
+                        selected: OrientationPolicy.activePresetSlot == slot,
+                        onSelected: (selected) async {
+                          if (!selected ||
+                              OrientationPolicy.activePresetSlot == slot) {
+                            return;
+                          }
+                          await OrientationPolicy.selectPresetSlot(slot);
+                          if (mounted) setState(() => _presetRev++);
+                        },
+                      ),
+                    TextButton(
+                      onPressed: _copyFromOtherSlot,
+                      child: const Text('从其他槽位复制'),
+                    ),
+                  ],
+                ),
+              ),
+              _selectTile(
                 title: '被窝模式',
                 subtitle: switch (Pref.bedMode) {
                   1 =>
                     '${_hhmm(Pref.bedStart)} 到 ${_hhmm(Pref.bedEnd)} 把系统旋转锁当作开着，重力感应不转屏',
                   2 => '系统深色时把系统旋转锁当作开着，重力感应不转屏',
                   3 =>
-                    '${_hhmm(Pref.bedStart)} 到 ${_hhmm(Pref.bedEnd)} 自动切到被窝预设，其余时段用日常预设',
-                  4 => '系统深色时自动切到被窝预设，浅色时用日常预设',
+                    '${_hhmm(Pref.bedStart)} 到 ${_hhmm(Pref.bedEnd)} 切到${_slotName(Pref.bedNightSlot)}，其余时段用${_slotName(Pref.bedDaySlot)}',
+                  4 =>
+                    '系统深色切到${_slotName(Pref.bedNightSlot)}，浅色用${_slotName(Pref.bedDaySlot)}',
                   _ => '关',
                 },
                 onTap: _selectBedMode,
               ),
-              if (Pref.bedMode == 3 || Pref.bedMode == 4)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      for (final (slot, name) in const [
-                        (0, '日常预设'),
-                        (1, '被窝预设'),
-                      ])
-                        ChoiceChip(
-                          label: Text(
-                            OrientationPolicy.scheduledPresetSlot == slot
-                                ? '$name（生效中）'
-                                : name,
-                          ),
-                          selected: OrientationPolicy.activePresetSlot == slot,
-                          onSelected: (selected) async {
-                            if (!selected ||
-                                OrientationPolicy.activePresetSlot == slot) {
-                              return;
-                            }
-                            await OrientationPolicy.setEditingPresetSlot(slot);
-                            if (mounted) setState(() => _presetRev++);
-                          },
-                        ),
-                      TextButton(
-                        onPressed: () async {
-                          await OrientationPolicy.copyOtherPresetToActive();
-                          if (mounted) setState(() => _presetRev++);
-                        },
-                        child: Text(
-                          OrientationPolicy.activePresetSlot == 1
-                              ? '复制日常预设过来'
-                              : '复制被窝预设过来',
-                        ),
-                      ),
-                    ],
+              if (Pref.bedMode == 3 || Pref.bedMode == 4) ...[
+                _selectTile(
+                  title: Pref.bedMode == 3 ? '其余时段使用的槽位' : '系统浅色使用的槽位',
+                  subtitle: _slotName(Pref.bedDaySlot),
+                  onTap: () => _selectAutoSlot(
+                    title: Pref.bedMode == 3 ? '其余时段使用的槽位' : '系统浅色使用的槽位',
+                    key: SettingBoxKey.bedDaySlot,
+                    current: Pref.bedDaySlot,
                   ),
                 ),
+                _selectTile(
+                  title: Pref.bedMode == 3 ? '被窝时段使用的槽位' : '系统深色使用的槽位',
+                  subtitle: _slotName(Pref.bedNightSlot),
+                  onTap: () => _selectAutoSlot(
+                    title: Pref.bedMode == 3 ? '被窝时段使用的槽位' : '系统深色使用的槽位',
+                    key: SettingBoxKey.bedNightSlot,
+                    current: Pref.bedNightSlot,
+                  ),
+                ),
+              ],
               _selectTile(
                 title: '最终允许方向集合',
                 subtitle: Pref.finalDirectionMask == 0

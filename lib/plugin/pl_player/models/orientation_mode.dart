@@ -192,7 +192,8 @@ enum BrotherRuntimeMode {
   followSystemAllowed('跟随系统旋转锁定，限于最终许可'),
   alwaysAutoAllowed('忽略系统旋转锁定，限于最终许可'),
   systemGate('只读系统旋转开关：开启时锁定，关闭时四向旋转'),
-  appGravity('由 APP 重力传感器控制');
+  appGravity('由 APP 重力传感器控制'),
+  proposedSystem('由系统建议旋转方向控制');
 
   final String desc;
   const BrotherRuntimeMode(this.desc);
