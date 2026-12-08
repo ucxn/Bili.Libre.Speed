@@ -15,12 +15,10 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
-import android.hardware.SensorManager
 import android.os.Build
 import android.telephony.TelephonyManager
 import android.os.Bundle
 import android.provider.Settings
-import android.view.OrientationEventListener
 import android.view.Surface
 import android.view.WindowManager.LayoutParams
 import com.ryanheise.audioservice.AudioServiceActivity
@@ -34,10 +32,6 @@ class MainActivity : AudioServiceActivity() {
     private var proposedRotationSink: EventChannel.EventSink? = null
     private var proposedRotationListener: IntConsumer? = null
     private var localNetworkResult: MethodChannel.Result? = null
-    private var bedMapOffset: Int = 0
-    private var bedMapLastOrientation: Int = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-    private var bedMapListener: OrientationEventListener? = null
-    private var activityResumed: Boolean = false
 
     companion object {
         private const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
@@ -75,32 +69,7 @@ class MainActivity : AudioServiceActivity() {
                         ) == 1
                     )
                     "setRequestedOrientation" -> {
-                        val req = call.arguments as Int
-                        if (bedMapOffset != 0) {
-                            when (req) {
-                                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
-                                ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT,
-                                ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
-                                ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE,
-                                ActivityInfo.SCREEN_ORIENTATION_LOCKED -> {
-                                    if (req != ActivityInfo.SCREEN_ORIENTATION_LOCKED) {
-                                        bedMapLastOrientation = req
-                                    }
-                                    requestedOrientation = req
-                                }
-                                else -> {
-                                    if (bedMapLastOrientation != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) {
-                                        requestedOrientation = bedMapLastOrientation
-                                    }
-                                }
-                            }
-                        } else {
-                            requestedOrientation = req
-                        }
-                        result.success(null)
-                    }
-                    "setBedMapOffset" -> {
-                        setBedMapOffset(call.arguments as Int)
+                        requestedOrientation = call.arguments as Int
                         result.success(null)
                     }
                     "currentOrientation" -> result.success(currentOrientationRequest())
@@ -297,50 +266,7 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
-    private fun setBedMapOffset(offset: Int) {
-        bedMapOffset = offset
-        bedMapLastOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        bedMapListener?.disable()
-        bedMapListener = null
-        if (offset == 0) return
-        val listener = object : OrientationEventListener(this, SensorManager.SENSOR_DELAY_NORMAL) {
-            override fun onOrientationChanged(orientation: Int) {
-                if (orientation == ORIENTATION_UNKNOWN) return
-                val mapped = (orientation + bedMapOffset) % 360
-                val target = when {
-                    mapped <= 30 || mapped >= 330 -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                    mapped in 60..120 -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
-                    mapped in 150..210 -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
-                    mapped in 240..300 -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                    else -> return
-                }
-                if (target != bedMapLastOrientation) {
-                    bedMapLastOrientation = target
-                    requestedOrientation = target
-                }
-            }
-        }
-        bedMapListener = listener
-        if (activityResumed && listener.canDetectOrientation()) {
-            listener.enable()
-        }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        activityResumed = true
-        bedMapListener?.let { if (it.canDetectOrientation()) it.enable() }
-    }
-
-    override fun onPause() {
-        activityResumed = false
-        bedMapListener?.disable()
-        super.onPause()
-    }
-
     override fun onDestroy() {
-        bedMapListener?.disable()
-        bedMapListener = null
         stopProposedRotation()
         stopService(Intent(this, com.ryanheise.audioservice.AudioService::class.java))
         super.onDestroy()

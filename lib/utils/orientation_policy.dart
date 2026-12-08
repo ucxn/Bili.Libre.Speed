@@ -5,7 +5,6 @@ import 'package:PiliBro/plugin/pl_player/models/fullscreen_mode.dart';
 import 'package:PiliBro/plugin/pl_player/models/orientation_mode.dart';
 import 'package:PiliBro/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliBro/plugin/pl_player/utils/orientation_platform.dart';
-import 'package:PiliBro/utils/bed_rotation_mode.dart';
 import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/storage_key.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
@@ -1102,19 +1101,14 @@ final class _BedMode with WidgetsBindingObserver {
     final t = now.hour * 60 + now.minute;
     final start = Pref.bedStart;
     final end = Pref.bedEnd;
-    final isRot90 = _mode == 5 || _mode == 6;
-    final rotTrigger = isRot90 ? Pref.bedRotationTrigger : 0;
-    final useTime = _mode == 1 || _mode == 3 || (isRot90 && rotTrigger == 1);
-    final useDark = _mode == 2 || _mode == 4 || (isRot90 && rotTrigger == 2);
-    final inBed = isRot90 && rotTrigger == 0
-        ? true
-        : useTime
-        ? (start <= end ? t >= start && t < end : t >= start || t < end)
-        : useDark
-        ? WidgetsBinding.instance.platformDispatcher.platformBrightness ==
-              Brightness.dark
-        : false;
-    if (useTime) {
+    final inBed = switch (_mode) {
+      1 || 3 => start <= end ? t >= start && t < end : t >= start || t < end,
+      2 || 4 =>
+        WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+            Brightness.dark,
+      _ => false,
+    };
+    if (_mode == 1 || _mode == 3) {
       var minutes = (inBed ? end : start) - t;
       if (minutes < 1) minutes += 1440;
       _timer = Timer(
@@ -1127,14 +1121,7 @@ final class _BedMode with WidgetsBindingObserver {
     final targetSlot =
         (_mode == 3 || _mode == 4) ? (editingSlot ?? scheduledSlot) : 0;
     final swapped = await _swapToSlot(targetSlot);
-    final rotChanged = BedRotationMode.sync(
-      bedMode: _mode,
-      active: inBed,
-      side: Pref.bedRotationSide,
-    );
-    if (nextLock == OrientationPlatform.virtualLock &&
-        !swapped &&
-        !rotChanged) {
+    if (nextLock == OrientationPlatform.virtualLock && !swapped) {
       return false;
     }
     OrientationPlatform.virtualLock = nextLock;
@@ -1143,30 +1130,17 @@ final class _BedMode with WidgetsBindingObserver {
 
   // 生效状态或预设槽位翻转了才重新编译
   Future<void> _refresh() async {
-    if (await _arm()) {
-      await OrientationPolicy.compile();
-      if (_mode == 5 || _mode == 6) {
-        await OrientationPolicy.restoreApp();
-      }
-    }
+    if (await _arm()) await OrientationPolicy.compile();
   }
 
   @override
   void didChangePlatformBrightness() {
-    if (_mode == 2 ||
-        _mode == 4 ||
-        ((_mode == 5 || _mode == 6) && Pref.bedRotationTrigger == 2)) {
-      _refresh();
-    }
+    if (_mode == 2 || _mode == 4) _refresh();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (_mode != 1 &&
-        _mode != 3 &&
-        !((_mode == 5 || _mode == 6) && Pref.bedRotationTrigger == 1)) {
-      return;
-    }
+    if (_mode != 1 && _mode != 3) return;
     if (state == AppLifecycleState.resumed) {
       _refresh();
     } else if (state == AppLifecycleState.paused) {

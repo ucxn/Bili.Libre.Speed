@@ -20,7 +20,6 @@ import 'package:PiliBro/services/playback_archive_service.dart';
 import 'package:PiliBro/services/playback_stats_service.dart';
 import 'package:PiliBro/services/service_locator.dart';
 import 'package:PiliBro/services/traffic_stats_service.dart';
-import 'package:PiliBro/utils/bed_rotation_mode.dart';
 import 'package:PiliBro/utils/bili_session.dart';
 import 'package:PiliBro/utils/cache_manager.dart';
 import 'package:PiliBro/utils/connectivity_utils.dart';
@@ -389,14 +388,6 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (light, dark) = getAllTheme();
-    final smartDialog = FlutterSmartDialog.init(
-      toastBuilder: CustomToast.new,
-      loadingBuilder: LoadingWidget.new,
-      notifyStyle: const FlutterSmartNotifyStyle(
-        warningBuilder: NotifyWarning.new,
-      ),
-      builder: _builder,
-    );
     return GetMaterialApp(
       title: Constants.appName,
       theme: light,
@@ -409,10 +400,14 @@ class MyApp extends StatelessWidget {
       initialRoute: '/',
       getPages: Routes.getPages,
       defaultTransition: Pref.pageTransition,
-      builder: PlatformUtils.isMobile
-          ? (context, child) =>
-                BedRotationMode.wrap(context, smartDialog(context, child))
-          : smartDialog,
+      builder: FlutterSmartDialog.init(
+        toastBuilder: CustomToast.new,
+        loadingBuilder: LoadingWidget.new,
+        notifyStyle: const FlutterSmartNotifyStyle(
+          warningBuilder: NotifyWarning.new,
+        ),
+        builder: _builder,
+      ),
       navigatorObservers: [
         routeObserver,
         PlaybackStatsService.pageRouteObserver,

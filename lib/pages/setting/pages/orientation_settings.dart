@@ -61,32 +61,6 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
   String _hhmm(int minutes) =>
       '${minutes ~/ 60}:${(minutes % 60).toString().padLeft(2, '0')}';
 
-  Future<bool> _pickBedTimeRange() async {
-    final start = await showTimePicker(
-      context: context,
-      helpText: '开始',
-      initialTime: TimeOfDay(
-        hour: Pref.bedStart ~/ 60,
-        minute: Pref.bedStart % 60,
-      ),
-    );
-    if (start == null || !mounted) return false;
-    final end = await showTimePicker(
-      context: context,
-      helpText: '结束',
-      initialTime: TimeOfDay(
-        hour: Pref.bedEnd ~/ 60,
-        minute: Pref.bedEnd % 60,
-      ),
-    );
-    if (end == null) return false;
-    await GStorage.setting.putAll({
-      SettingBoxKey.bedStart: start.hour * 60 + start.minute,
-      SettingBoxKey.bedEnd: end.hour * 60 + end.minute,
-    });
-    return true;
-  }
-
   Future<void> _selectBedMode() async {
     final mode = await showDialog<int>(
       context: context,
@@ -99,23 +73,39 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
           (2, '跟随系统深色'),
           (3, '按时段切换预设'),
           (4, '按深浅切换预设'),
-          (5, '旋转模式（阳奉阴违 90° 转画布）'),
-          (6, '映射模式（原生 90° 方向重映射）'),
         ],
       ),
     );
     if (mode == null || !mounted) return;
     if (mode == 1 || mode == 3) {
-      if (!await _pickBedTimeRange()) return;
+      final start = await showTimePicker(
+        context: context,
+        helpText: '开始',
+        initialTime: TimeOfDay(
+          hour: Pref.bedStart ~/ 60,
+          minute: Pref.bedStart % 60,
+        ),
+      );
+      if (start == null || !mounted) return;
+      final end = await showTimePicker(
+        context: context,
+        helpText: '结束',
+        initialTime: TimeOfDay(
+          hour: Pref.bedEnd ~/ 60,
+          minute: Pref.bedEnd % 60,
+        ),
+      );
+      if (end == null) return;
+      await GStorage.setting.putAll({
+        SettingBoxKey.bedStart: start.hour * 60 + start.minute,
+        SettingBoxKey.bedEnd: end.hour * 60 + end.minute,
+      });
     }
     await GStorage.setting.put(SettingBoxKey.bedMode, mode);
     if (mode != 3 && mode != 4 && OrientationPolicy.editingPresetSlot != null) {
       await OrientationPolicy.setEditingPresetSlot(null);
     } else {
       await OrientationPolicy.compile();
-    }
-    if (mode == 5 || mode == 6 || mode == 0) {
-      await OrientationPolicy.restoreApp();
     }
     if (mounted) setState(() => _presetRev++);
   }
@@ -1456,86 +1446,10 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
                   3 =>
                     '${_hhmm(Pref.bedStart)} 到 ${_hhmm(Pref.bedEnd)} 自动切到被窝预设，其余时段用日常预设',
                   4 => '系统深色时自动切到被窝预设，浅色时用日常预设',
-                  5 =>
-                    '零传感器：根界面旋转 90°（${Pref.bedRotationSide == 0 ? '左侧躺' : '右侧躺'}，${switch (Pref.bedRotationTrigger) { 1 => '${_hhmm(Pref.bedStart)}–${_hhmm(Pref.bedEnd)}', 2 => '跟随深色', _ => '始终生效' }}）',
-                  6 =>
-                    '原生重映射：物理朝向平移 90° 下发原生方向（${Pref.bedRotationSide == 0 ? '左侧躺' : '右侧躺'}，${switch (Pref.bedRotationTrigger) { 1 => '${_hhmm(Pref.bedStart)}–${_hhmm(Pref.bedEnd)}', 2 => '跟随深色', _ => '始终生效' }}）',
                   _ => '关',
                 },
                 onTap: _selectBedMode,
               ),
-              if (Pref.bedMode == 5 || Pref.bedMode == 6)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          for (final (side, label) in const [
-                            (0, '左侧躺（左耳贴枕）'),
-                            (1, '右侧躺（右耳贴枕）'),
-                          ])
-                            ChoiceChip(
-                              label: Text(label),
-                              selected: Pref.bedRotationSide == side,
-                              onSelected: (selected) async {
-                                if (!selected ||
-                                    Pref.bedRotationSide == side) {
-                                  return;
-                                }
-                                await GStorage.setting.put(
-                                  SettingBoxKey.bedRotationSide,
-                                  side,
-                                );
-                                await OrientationPolicy.compile();
-                                await OrientationPolicy.restoreApp();
-                                if (mounted) setState(() {});
-                              },
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          for (final (trig, label) in [
-                            (0, '始终生效'),
-                            (
-                              1,
-                              '按时段（${_hhmm(Pref.bedStart)}–${_hhmm(Pref.bedEnd)}）',
-                            ),
-                            (2, '跟随系统深色'),
-                          ])
-                            ChoiceChip(
-                              label: Text(label),
-                              selected: Pref.bedRotationTrigger == trig,
-                              onSelected: (selected) async {
-                                if (!selected) return;
-                                if (trig == 1) {
-                                  if (!await _pickBedTimeRange()) return;
-                                } else if (Pref.bedRotationTrigger == trig) {
-                                  return;
-                                }
-                                await GStorage.setting.put(
-                                  SettingBoxKey.bedRotationTrigger,
-                                  trig,
-                                );
-                                await OrientationPolicy.compile();
-                                await OrientationPolicy.restoreApp();
-                                if (mounted) setState(() {});
-                              },
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
               if (Pref.bedMode == 3 || Pref.bedMode == 4)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),

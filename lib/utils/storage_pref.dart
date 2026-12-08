@@ -286,7 +286,7 @@ abstract final class Pref {
         defaultValue: FullScreenAllowedOrientation.all.index,
       )];
 
-  // 0 关，1 按时段，2 跟随系统深色，3 按时段切换预设，4 按深浅切换预设，5 旋转模式，6 映射模式
+  // 0 关，1 按时段，2 跟随系统深色，3 按时段切换预设，4 按深浅切换预设
   static int get bedMode =>
       _setting.get(SettingBoxKey.bedMode, defaultValue: 0);
 
@@ -295,14 +295,6 @@ abstract final class Pref {
 
   static int get bedEnd =>
       _setting.get(SettingBoxKey.bedEnd, defaultValue: 540);
-
-  // 0 左侧躺（左耳贴枕），1 右侧躺（右耳贴枕）
-  static int get bedRotationSide =>
-      _setting.get(SettingBoxKey.bedRotationSide, defaultValue: 0);
-
-  // 0 始终生效，1 按时段，2 跟随系统深色
-  static int get bedRotationTrigger =>
-      _setting.get(SettingBoxKey.bedRotationTrigger, defaultValue: 0);
 
   static bool get gravityFollowSystemLock =>
       _setting.get(SettingBoxKey.gravityFollowSystemLock, defaultValue: true);

@@ -1,7 +1,6 @@
 import 'dart:async' show Stream;
 import 'dart:io' show Platform;
 
-import 'package:PiliBro/utils/bed_rotation_mode.dart';
 import 'package:flutter/services.dart';
 
 abstract final class OrientationPlatform {
@@ -23,16 +22,8 @@ abstract final class OrientationPlatform {
     return await _channel.invokeMethod<bool>('systemAutoRotate') ?? true;
   }
 
-  static Future<void> setBedMapOffset(int offset) async {
-    if (!Platform.isAndroid) return;
-    await _channel.invokeMethod<void>('setBedMapOffset', offset);
-  }
-
   static Future<void> setAndroidRequestedOrientation(int value) async {
     if (!Platform.isAndroid) return;
-    if (BedRotationMode.isCanvasActive) {
-      value = BedRotationMode.transformAndroidRequest(value);
-    }
     if (virtualLock) {
       value = switch (value) {
         AndroidRequestedOrientation.unspecified ||
@@ -54,16 +45,13 @@ abstract final class OrientationPlatform {
   static Future<int?> currentOrientationBit() async {
     if (!Platform.isAndroid) return null;
     final value = await _channel.invokeMethod<int>('currentOrientation');
-    final bit = switch (value) {
+    return switch (value) {
       AndroidRequestedOrientation.portrait => 1,
       AndroidRequestedOrientation.reversePortrait => 2,
       AndroidRequestedOrientation.landscape => 4,
       AndroidRequestedOrientation.reverseLandscape => 8,
       _ => null,
     };
-    return bit != null && BedRotationMode.isCanvasActive
-        ? BedRotationMode.transformOrientationBit(bit)
-        : bit;
   }
 }
 
