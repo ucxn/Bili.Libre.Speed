@@ -62,6 +62,8 @@ abstract final class SettingBoxKey {
       bedEnd = 'bedEnd',
       bedPresetSlot = 'bedPresetSlot',
       bedPresetBackup = 'bedPresetBackup',
+      bedRotationSide = 'bedRotationSide',
+      bedRotationTrigger = 'bedRotationTrigger',
       orientationFullscreenTrigger = 'orientationFullscreenTrigger',
       orientationTriggerSource = 'orientationTriggerSource',
       exitOrientationMode = 'exitOrientationMode',
