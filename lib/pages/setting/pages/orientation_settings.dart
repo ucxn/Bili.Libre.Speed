@@ -34,8 +34,6 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
   void dispose() {
     if (OrientationPolicy.editingPresetSlot != null) {
       OrientationPolicy.setEditingPresetSlot(null);
-    } else {
-      OrientationPolicy.restoreApp();
     }
     super.dispose();
   }

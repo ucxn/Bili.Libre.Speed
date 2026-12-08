@@ -248,6 +248,7 @@ abstract final class OrientationPolicy {
   static final _brotherGuard = _BrotherOrientationGuard();
   static final _brotherAppRuntimeLatch = _BrotherAppRuntimeLatch();
   static final _brotherAppProposedRuntime = _BrotherAppProposedRuntime();
+  static bool _brotherAppPhaseActive = false;
   static bool _brotherEnabled = false;
   static BrotherOrientationPlan _brotherPlan = const BrotherOrientationPlan(
     app: BrotherPhaseConfig(
@@ -390,6 +391,10 @@ abstract final class OrientationPolicy {
 
   static Future<void> compile() async {
     await _bedMode.configure();
+    await _compileBody();
+  }
+
+  static Future<void> _compileBody() async {
     BedOverlay.sync(Pref.orientationOverlay);
     _brotherAppRuntimeLatch.clear();
     _brotherAppProposedRuntime.clear();
@@ -516,14 +521,19 @@ abstract final class OrientationPolicy {
         (phase.runtimeMode == BrotherRuntimeMode.appGravity ||
             phase.resumePortraitRuntimeMode == BrotherRuntimeMode.appGravity ||
             phase.resumeLandscapeRuntimeMode == BrotherRuntimeMode.appGravity);
-    bool usesProposed(BrotherPhaseConfig phase) =>
+    bool usesProposed(BrotherPhaseConfig phase, {required bool appPhase}) =>
         phase.runtimeMode == BrotherRuntimeMode.proposedSystem ||
         phase.resumePortraitRuntimeMode == BrotherRuntimeMode.proposedSystem ||
-        phase.resumeLandscapeRuntimeMode == BrotherRuntimeMode.proposedSystem;
+        phase.resumeLandscapeRuntimeMode == BrotherRuntimeMode.proposedSystem ||
+        (appPhase &&
+            phase.runtimeLatchAxis != BrotherRuntimeLatchAxis.off &&
+            phase.runtimeLatchMode == BrotherRuntimeMode.proposedSystem);
     final systemLockNeeded =
-        (usesProposed(app) && app.gravityFollowSystemLock) ||
-        (usesProposed(windowed) && windowed.gravityFollowSystemLock) ||
-        (usesProposed(fullscreen) && fullscreen.gravityFollowSystemLock) ||
+        (usesProposed(app, appPhase: true) && app.gravityFollowSystemLock) ||
+        (usesProposed(windowed, appPhase: false) &&
+            windowed.gravityFollowSystemLock) ||
+        (usesProposed(fullscreen, appPhase: false) &&
+            fullscreen.gravityFollowSystemLock) ||
         ((usesGravity(windowed, appPhase: false) ||
                 usesGravity(fullscreen, appPhase: false) ||
                 Pref.brotherLandscapeEnter &&
@@ -642,6 +652,7 @@ abstract final class OrientationPolicy {
   }
 
   static Future<void> applyBrotherApp({required bool resume}) async {
+    _brotherAppPhaseActive = true;
     final phase = _brotherPlan.app;
     final resumeSourceDirectionBit = resume
         ? await OrientationPlatform.currentOrientationBit() ??
@@ -675,6 +686,7 @@ abstract final class OrientationPolicy {
   }
 
   static void clearBrotherAppRuntimeLatch() {
+    _brotherAppPhaseActive = false;
     _brotherAppRuntimeLatch.clear();
     _brotherAppProposedRuntime.clear();
   }
@@ -1071,8 +1083,9 @@ final class _BedMode with WidgetsBindingObserver {
   Timer? _timer;
   int scheduledSlot = 0;
   int? editingSlot;
+  int? _cachedSlot;
 
-  int get activeSlot =>
+  int get activeSlot => _cachedSlot ??=
       GStorage.setting.get(SettingBoxKey.bedPresetSlot, defaultValue: 0) as int;
 
   // compile 开头调用：读设置、挂好监听，再定一次当前是否生效及预设槽位
@@ -1119,6 +1132,7 @@ final class _BedMode with WidgetsBindingObserver {
       SettingBoxKey.bedPresetSlots: slots,
       SettingBoxKey.bedPresetSlot: targetSlot,
     });
+    _cachedSlot = targetSlot;
     return true;
   }
 
@@ -1145,6 +1159,12 @@ final class _BedMode with WidgetsBindingObserver {
   // 定下当前是否生效、挂好下一次判断；状态或槽位变化了返回 true
   Future<bool> _arm() async {
     _timer?.cancel();
+    if (_mode == 0) {
+      scheduledSlot = activeSlot;
+      if (!OrientationPlatform.virtualLock) return false;
+      OrientationPlatform.virtualLock = false;
+      return true;
+    }
     final now = DateTime.now();
     final t = now.hour * 60 + now.minute;
     final start = Pref.bedStart;
@@ -1181,8 +1201,9 @@ final class _BedMode with WidgetsBindingObserver {
   // 生效状态或预设槽位翻转了才重新编译
   Future<void> _refresh() async {
     if (await _arm()) {
-      await OrientationPolicy.compile();
-      if (_mode == 3 || _mode == 4) {
+      await OrientationPolicy._compileBody();
+      if ((_mode == 3 || _mode == 4) &&
+          OrientationPolicy._brotherAppPhaseActive) {
         await OrientationPolicy.restoreApp();
       }
     }
@@ -1210,8 +1231,9 @@ final class _BrotherAppProposedRuntime {
 
   void arm(int allowedMask) {
     clear();
-    if (!Platform.isAndroid || allowedMask == 0) return;
-    _allowedMask = allowedMask;
+    final mask = allowedMask & OrientationPolicy.effectiveFinalMask;
+    if (!Platform.isAndroid || mask == 0) return;
+    _allowedMask = mask;
     _sub = OrientationPlatform.proposedRotations.listen(_onRotation);
   }
 
@@ -1229,10 +1251,7 @@ final class _BrotherAppProposedRuntime {
       OrientationMask.portraitDown,
       OrientationMask.landscapeRight,
     ][rotation];
-    if (_allowedMask & bit == 0 ||
-        OrientationPolicy.effectiveFinalMask & bit == 0) {
-      return;
-    }
+    if (_allowedMask & bit == 0) return;
     OrientationPolicy._applyDirectionBit(bit);
   }
 }

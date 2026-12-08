@@ -410,7 +410,9 @@ class MyApp extends StatelessWidget {
       getPages: Routes.getPages,
       defaultTransition: Pref.pageTransition,
       builder: PlatformUtils.isMobile
-          ? (context, child) => BedOverlay.wrap(context, smartDialog, child)
+          ? (context, child) => BedOverlay.canvasTurns == 0
+                ? smartDialog(context, child)
+                : BedOverlay.wrap(context, smartDialog, child)
           : smartDialog,
       navigatorObservers: [
         routeObserver,

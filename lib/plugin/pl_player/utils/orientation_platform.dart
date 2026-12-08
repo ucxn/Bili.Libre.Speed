@@ -12,8 +12,7 @@ abstract final class OrientationPlatform {
   static final Stream<int> proposedRotations = _proposedRotationChannel
       .receiveBroadcastStream()
       .where((value) => value is int)
-      .cast<int>()
-      .map(BedOverlay.shiftRotation);
+      .map((value) => BedOverlay.shiftRotation(value as int));
 
   // 被窝模式生效时为 true：系统旋转锁一律当作开着
   static bool virtualLock = false;

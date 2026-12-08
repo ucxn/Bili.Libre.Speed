@@ -61,7 +61,6 @@ abstract final class SettingBoxKey {
       bedStart = 'bedStart',
       bedEnd = 'bedEnd',
       bedPresetSlot = 'bedPresetSlot',
-      bedPresetBackup = 'bedPresetBackup',
       bedPresetSlots = 'bedPresetSlots',
       bedDaySlot = 'bedDaySlot',
       bedNightSlot = 'bedNightSlot',

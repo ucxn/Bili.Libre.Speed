@@ -215,7 +215,15 @@ abstract final class BrotherDiagnosticsCompiler {
           if (!interpreted.enabled) continue;
           latchListening = true;
           final target = interpreted.targetPhase;
-          if (target.runtimeMode != BrotherRuntimeMode.appGravity &&
+          if (target.runtimeMode == BrotherRuntimeMode.proposedSystem) {
+            if (!target.gravityFollowSystemLock || plan.systemAutoRotate) {
+              if (_supportsProposedRotation) {
+                listeners |= BrotherDiagnosticListener.proposedSystem;
+              } else {
+                notes.add('${target.runtimeMode.desc}：系统低于 API 34，无法接收系统建议方向');
+              }
+            }
+          } else if (target.runtimeMode != BrotherRuntimeMode.appGravity &&
               OrientationPolicy.brotherRuntimeNeedsGuard(target, mask)) {
             listeners |= BrotherDiagnosticListener.metrics;
           }
