@@ -58,6 +58,8 @@ abstract final class PiliAndroidHelper {
     }
   }
 
+  static int activeIpv6Prefix16() => AndroidHelper.activeIpv6Prefix16();
+
   static String? defaultGateway() => AndroidHelper.defaultGateway()
       ?.toDartString(releaseOriginal: true);
 

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:PiliBro/common/widgets/custom_toast.dart';
 import 'package:PiliBro/models/common/video/cdn_type.dart';
+import 'package:PiliBro/utils/android/android_helper.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:PiliBro/utils/video_utils.dart';
 import 'package:flutter/widgets.dart'
@@ -368,6 +369,13 @@ abstract final class CrossIspIpv6 {
   }
 
   static Future<int> _probeLocalPrefix() async {
+    if (Platform.isAndroid) {
+      try {
+        return _cachedLocalPrefix = PiliAndroidHelper.activeIpv6Prefix16();
+      } catch (_) {
+        return _cachedLocalPrefix = -1;
+      }
+    }
     try {
       final interfaces = await NetworkInterface.list(
         type: InternetAddressType.IPv6,

@@ -26,11 +26,13 @@ import android.graphics.drawable.Icon;
 import android.media.session.PlaybackState;
 import android.net.Uri;
 import android.net.ConnectivityManager;
+import android.net.LinkAddress;
 import android.net.LinkProperties;
 import android.net.Network;
 import android.net.RouteInfo;
 import android.net.NetworkCapabilities;
 import java.net.Inet4Address;
+import java.net.Inet6Address;
 import java.net.InetAddress;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
@@ -206,6 +208,60 @@ public final class AndroidHelper {
                 networkType,
                 cellularDbm
         };
+    }
+
+    private static int extractGlobalIpv6Prefix16(LinkProperties properties) {
+        if (properties == null) return -1;
+        int firstGlobal = -1;
+        for (LinkAddress linkAddress : properties.getLinkAddresses()) {
+            InetAddress address = linkAddress.getAddress();
+            if (!(address instanceof Inet6Address)) continue;
+            byte[] raw = address.getAddress();
+            if (raw.length != 16 || (raw[0] & 0xE0) != 0x20) continue;
+            int prefix = ((raw[0] & 0xFF) << 8) | (raw[1] & 0xFF);
+            if (prefix == 0x2408 || prefix == 0x2409 || prefix == 0x240E) {
+                return prefix;
+            }
+            if (firstGlobal < 0) firstGlobal = prefix;
+        }
+        return firstGlobal;
+    }
+
+    // Active internet network's global unicast IPv6 /16 prefix.
+    // Ignores background VoLTE/IMS cellular interfaces that lack NET_CAPABILITY_INTERNET.
+    public static int activeIpv6Prefix16() {
+        ConnectivityManager cm = getContext().getSystemService(ConnectivityManager.class);
+        if (cm == null) return -1;
+        Network active = cm.getActiveNetwork();
+        if (active != null) {
+            NetworkCapabilities activeCaps = cm.getNetworkCapabilities(active);
+            int p = extractGlobalIpv6Prefix16(cm.getLinkProperties(active));
+            if (p > 0) return p;
+            if (activeCaps != null
+                    && activeCaps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)) {
+                return -1;
+            }
+        }
+        int bestPrefix = -1;
+        int bestScore = -1;
+        for (Network network : cm.getAllNetworks()) {
+            NetworkCapabilities caps = cm.getNetworkCapabilities(network);
+            if (caps == null
+                    || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)) {
+                continue;
+            }
+            int p = extractGlobalIpv6Prefix16(cm.getLinkProperties(network));
+            if (p <= 0) continue;
+            int score = (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                    || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ? 2 : 0)
+                    + (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) ? 1 : 0);
+            if (score > bestScore) {
+                bestScore = score;
+                bestPrefix = p;
+            }
+        }
+        return bestPrefix;
     }
 
     // IPv4 default gateway of the Wi-Fi or Ethernet network, looked up across
