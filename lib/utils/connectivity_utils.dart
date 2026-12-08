@@ -50,6 +50,7 @@ abstract final class ConnectivityUtils {
     matchValues: const <String>{},
   );
   static bool _cellularCarrierMatched = false;
+  static int _refreshSeq = 0;
 
   static NetworkProfile? get current => _current;
 
@@ -59,7 +60,12 @@ abstract final class ConnectivityUtils {
     _current = await _sample();
     _peakActive = isNetworkPeak(_current!);
     _schedulePeakBoundary();
-    _subscription = _connectivity.onConnectivityChanged.skip(1).listen((_) {
+    _subscription = _connectivity.onConnectivityChanged.skip(1).listen((
+      results,
+    ) {
+      if (results.length == 1 && results.single == ConnectivityResult.none) {
+        return;
+      }
       _bufferingWeak = false;
       _cellularCarrierCacheValid = false;
       _refresh();
@@ -98,7 +104,9 @@ abstract final class ConnectivityUtils {
     bool forcePeakRefresh = false,
     bool includeDiagnostics = false,
   }) async {
+    final seq = ++_refreshSeq;
     final next = await _sample(includeDiagnostics: includeDiagnostics);
+    if (seq != _refreshSeq) return _current ?? next;
     final previous = _current;
     final peak = isNetworkPeak(next);
     final peakChanged = peak != _peakActive;
