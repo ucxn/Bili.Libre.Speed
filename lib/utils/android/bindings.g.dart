@@ -266,6 +266,20 @@ extension type AndroidHelper._(jni$_.JObject _$this) implements jni$_.JObject {
     ).integer;
   }
 
+  static final _id_vpnFlags = _class.staticMethodId(
+    r'vpnFlags',
+    r'()I',
+  );
+
+  /// from: `static public int vpnFlags()`
+  static core$_.int vpnFlags() {
+    final _$$classRef = _class.reference;
+    return _sdkInt(
+      _$$classRef.pointer,
+      _id_vpnFlags.pointer,
+    ).integer;
+  }
+
   static final _id_networkInfo = _class.staticMethodId(
     r'networkInfo',
     r'()[I',

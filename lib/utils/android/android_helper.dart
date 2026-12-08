@@ -26,9 +26,11 @@ abstract final class PiliAndroidHelper {
     bool validated,
     bool internet,
     bool vpn,
-    bool systemVpn,
     bool roaming,
     bool weakHint,
+    bool hasWifi,
+    bool hasEthernet,
+    bool hasCellular,
   })? networkInfo() {
     final info = AndroidHelper.networkInfo();
     if (info == null) return null;
@@ -49,14 +51,18 @@ abstract final class PiliAndroidHelper {
         validated: flags & 16 != 0,
         internet: flags & 32 != 0,
         vpn: flags & 64 != 0,
-        systemVpn: flags & 256 != 0,
         roaming: flags & 128 != 0,
         weakHint: flags & 14 != 0,
+        hasWifi: flags & 512 != 0,
+        hasEthernet: flags & 1024 != 0,
+        hasCellular: flags & 2048 != 0,
       );
     } finally {
       info.release();
     }
   }
+
+  static int vpnFlags() => AndroidHelper.vpnFlags();
 
   static int activeIpv6Prefix16() => AndroidHelper.activeIpv6Prefix16();
 

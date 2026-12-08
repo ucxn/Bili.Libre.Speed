@@ -64,8 +64,8 @@ abstract final class Update {
 
   static ({bool systemVpn, bool appVpn}) _readAndroidVpn() {
     if (!Platform.isAndroid) return (systemVpn: false, appVpn: false);
-    final info = PiliAndroidHelper.networkInfo();
-    return (systemVpn: info?.systemVpn ?? false, appVpn: info?.vpn ?? false);
+    final flags = PiliAndroidHelper.vpnFlags();
+    return (systemVpn: flags & 2 != 0, appVpn: flags & 1 != 0);
   }
 
   static Abi? _winAbi;

@@ -37,7 +37,6 @@ abstract final class ConnectivityUtils {
   // App-lifetime observer; ConnectivityUtils lives for the whole process.
   // ignore: cancel_subscriptions
   static StreamSubscription<List<ConnectivityResult>>? _subscription;
-  static Timer? _networkDebounce;
   static Timer? _peakTimer;
   static NetworkProfile? _current;
   static NetworkManagerClient? _linuxNm;
@@ -61,12 +60,9 @@ abstract final class ConnectivityUtils {
     _peakActive = isNetworkPeak(_current!);
     _schedulePeakBoundary();
     _subscription = _connectivity.onConnectivityChanged.skip(1).listen((_) {
-      _networkDebounce?.cancel();
-      _networkDebounce = Timer(const Duration(milliseconds: 800), () {
-        _bufferingWeak = false;
-        _cellularCarrierCacheValid = false;
-        _refresh();
-      });
+      _bufferingWeak = false;
+      _cellularCarrierCacheValid = false;
+      _refresh();
     });
   }
 
@@ -76,17 +72,17 @@ abstract final class ConnectivityUtils {
     NetworkTransport.cellular =>
       _cellularQualityMode != 0 &&
           (_cellularQualityMatches.isEmpty || _cellularCarrierMatched),
-    NetworkTransport.unknown => true,
+    NetworkTransport.other => true,
   };
 
   static Future<NetworkProfile> resolveForPlayback({bool force = false}) async {
     if (_subscription == null) {
       await initialize();
-      return _current!;
+      if (!force) return _current!;
     }
     if (force) {
       _cellularCarrierCacheValid = false;
-      return _refresh();
+      return _refresh(includeDiagnostics: true);
     }
     final current = _current;
     if (current != null && !_needsDynamicCheck(current)) {
@@ -100,8 +96,9 @@ abstract final class ConnectivityUtils {
 
   static Future<NetworkProfile> _refresh({
     bool forcePeakRefresh = false,
+    bool includeDiagnostics = false,
   }) async {
-    final next = await _sample();
+    final next = await _sample(includeDiagnostics: includeDiagnostics);
     final previous = _current;
     final peak = isNetworkPeak(next);
     final peakChanged = peak != _peakActive;
@@ -245,18 +242,34 @@ abstract final class ConnectivityUtils {
     }
   }
 
-  static Future<NetworkProfile> _sample() async {
+  static Future<NetworkProfile> _sample({
+    bool includeDiagnostics = false,
+  }) async {
     try {
-      final connectivity = await _connectivity.checkConnectivity();
-      if (connectivity.length == 1 &&
-          connectivity.single == ConnectivityResult.none) {
-        return _current ?? _fallback;
-      }
-
-      final hasWifi = connectivity.contains(ConnectivityResult.wifi);
-      final hasEthernet = connectivity.contains(ConnectivityResult.ethernet);
       final isWindows = Platform.isWindows;
       final isAndroid = Platform.isAndroid;
+      final android = isAndroid ? PiliAndroidHelper.networkInfo() : null;
+      final bool hasWifi;
+      final bool hasEthernet;
+      final bool hasMobile;
+      if (android != null &&
+          (android.hasWifi || android.hasEthernet || android.hasCellular)) {
+        hasWifi = android.hasWifi;
+        hasEthernet = android.hasEthernet;
+        hasMobile = android.hasCellular;
+      } else {
+        final connectivity = await _connectivity.checkConnectivity();
+        if (connectivity.length == 1 &&
+            connectivity.single == ConnectivityResult.none) {
+          return _current ?? _fallback;
+        }
+        hasWifi = connectivity.contains(ConnectivityResult.wifi);
+        hasEthernet = connectivity.contains(ConnectivityResult.ethernet);
+        hasMobile = connectivity.contains(ConnectivityResult.mobile);
+      }
+      final bool? androidSystemVpn = isAndroid && includeDiagnostics
+          ? PiliAndroidHelper.vpnFlags() & 2 != 0
+          : null;
       // Linux 认不出热点、USB 共享这类走手机流量的连接，按 NetworkManager 的计费标记当移动网络
       final linuxMetered = Platform.isLinux ? await _isLinuxMetered() : false;
       final windows = isWindows
@@ -275,9 +288,6 @@ abstract final class ConnectivityUtils {
 
       if (hasWifi && !wiredActive) {
         final windowsLink = windows?.wifi;
-        final android = isAndroid
-            ? PiliAndroidHelper.networkInfo()
-            : null;
         final rssi = windows?.rssi ?? android?.rssi;
         final linkSpeed = windowsLink?.minimumSpeedMbps ?? android?.linkSpeed;
         final signalLevel = android?.signalLevel;
@@ -319,7 +329,7 @@ abstract final class ConnectivityUtils {
           validated: android?.validated ?? false,
           internet: android?.internet ?? false,
           vpn: android?.vpn ?? false,
-          systemVpn: android?.systemVpn ?? false,
+          systemVpn: androidSystemVpn,
           roaming: android?.roaming ?? false,
           weakHint: weakHint,
         );
@@ -348,10 +358,7 @@ abstract final class ConnectivityUtils {
         );
       }
 
-      if (connectivity.contains(ConnectivityResult.mobile)) {
-        final android = isAndroid
-            ? PiliAndroidHelper.networkInfo()
-            : null;
+      if (hasMobile) {
         final godMode = _cellularQualityMode == 3;
         final hasCellularFilter = _cellularQualityMatches.isNotEmpty;
         final checkCellularQuality =
@@ -437,7 +444,7 @@ abstract final class ConnectivityUtils {
           validated: android?.validated ?? false,
           internet: android?.internet ?? false,
           vpn: android?.vpn ?? false,
-          systemVpn: android?.systemVpn ?? false,
+          systemVpn: androidSystemVpn,
           roaming: android?.roaming ?? false,
           weakHint: android?.weakHint ?? false,
         );

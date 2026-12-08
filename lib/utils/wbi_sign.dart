@@ -84,7 +84,10 @@ abstract final class WbiSign {
             Utils.getFileName(wbiUrls['sub_url'], fileExt: false),
       );
 
-      _localCache.put(LocalCacheKey.mixinKey, mixinKey);
+      await _localCache.putAll({
+        LocalCacheKey.mixinKey: mixinKey,
+        LocalCacheKey.timeStamp: DateTime.now().millisecondsSinceEpoch,
+      });
 
       return mixinKey;
     } catch (_) {
@@ -93,6 +96,7 @@ abstract final class WbiSign {
   }
 
   static FutureOr<String> getWbiKeys() {
+    if (_future case final pending?) return pending;
     final nowDate = DateTime.now();
     if (DateTime.fromMillisecondsSinceEpoch(
           _localCache.get(LocalCacheKey.timeStamp, defaultValue: 0) as int,
@@ -100,12 +104,8 @@ abstract final class WbiSign {
         nowDate.day) {
       final String? mixinKey = _localCache.get(LocalCacheKey.mixinKey);
       if (mixinKey != null) return mixinKey;
-      return _future ??= _getWbiKeys();
-    } else {
-      return _future = _localCache
-          .put(LocalCacheKey.timeStamp, nowDate.millisecondsSinceEpoch)
-          .then((_) => _getWbiKeys());
     }
+    return _future = _getWbiKeys().whenComplete(() => _future = null);
   }
 
   static Future<Map<String, Object>> makSign(

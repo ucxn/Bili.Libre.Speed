@@ -2018,6 +2018,6 @@ abstract final class Pref {
 
   static int get nodeGuardToastMode => _setting.get(
     SettingBoxKey.nodeGuardToastMode,
-    defaultValue: PlatformUtils.isMobile ? 1 : 2,
+    defaultValue: 2,
   );
 }

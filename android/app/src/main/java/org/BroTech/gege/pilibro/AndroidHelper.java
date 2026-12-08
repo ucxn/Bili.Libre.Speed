@@ -166,25 +166,20 @@ public final class AndroidHelper {
         if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
             flags |= 32;
         }
-        boolean appVpn = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
-        if (appVpn) {
+        if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
             flags |= 64;
-        }
-        boolean systemVpn = appVpn;
-        if (!systemVpn) {
-            for (Network network : connectivityManager.getAllNetworks()) {
-                NetworkCapabilities nc = connectivityManager.getNetworkCapabilities(network);
-                if (nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
-                    systemVpn = true;
-                    break;
-                }
-            }
-        }
-        if (systemVpn) {
-            flags |= 256;
         }
         if (!capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING)) {
             flags |= 128;
+        }
+        if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+            flags |= 512;
+        }
+        if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
+            flags |= 1024;
+        }
+        if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
+            flags |= 2048;
         }
         return new int[]{
                 linkSpeed,
@@ -196,6 +191,21 @@ public final class AndroidHelper {
                 networkType,
                 cellularDbm
         };
+    }
+
+    public static int vpnFlags() {
+        ConnectivityManager cm = getContext().getSystemService(ConnectivityManager.class);
+        if (cm == null) return 0;
+        NetworkCapabilities active = cm.getNetworkCapabilities(cm.getActiveNetwork());
+        boolean appVpn = active != null && active.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
+        if (appVpn) return 3;
+        for (Network network : cm.getAllNetworks()) {
+            NetworkCapabilities nc = cm.getNetworkCapabilities(network);
+            if (nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                return 2;
+            }
+        }
+        return 0;
     }
 
     private static int extractGlobalIpv6Prefix16(LinkProperties properties) {
