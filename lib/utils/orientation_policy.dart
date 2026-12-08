@@ -1225,7 +1225,7 @@ final class _BedMode with WidgetsBindingObserver {
   }
 }
 
-final class _BrotherAppProposedRuntime {
+final class _BrotherAppProposedRuntime with WidgetsBindingObserver {
   StreamSubscription<int>? _sub;
   int _allowedMask = 0;
 
@@ -1234,13 +1234,29 @@ final class _BrotherAppProposedRuntime {
     final mask = allowedMask & OrientationPolicy.effectiveFinalMask;
     if (!Platform.isAndroid || mask == 0) return;
     _allowedMask = mask;
+    WidgetsBinding.instance.addObserver(this);
     _sub = OrientationPlatform.proposedRotations.listen(_onRotation);
   }
 
   void clear() {
+    if (_allowedMask != 0) {
+      WidgetsBinding.instance.removeObserver(this);
+      _allowedMask = 0;
+    }
     _sub?.cancel();
     _sub = null;
-    _allowedMask = 0;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      _sub?.cancel();
+      _sub = null;
+    } else if (state == AppLifecycleState.resumed &&
+        _allowedMask != 0 &&
+        _sub == null) {
+      _sub = OrientationPlatform.proposedRotations.listen(_onRotation);
+    }
   }
 
   void _onRotation(int rotation) {
