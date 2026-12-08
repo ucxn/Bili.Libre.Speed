@@ -150,7 +150,14 @@ class RcmdController extends CommonListController {
 
   @override
   Future<LoadingState> customGetData() async {
-    if (_feeds.length == 1) return _fetch(_feeds.first, page);
+    if (_feeds.length == 1) {
+      return switch (await _fetch(_feeds.first, page)) {
+        Success(:final response) => Success(
+          List<BaseRcmdVideoItemModel>.of(response),
+        ),
+        final other => other,
+      };
+    }
     if (page == 0) {
       _seen.clear();
       for (final feed in _feeds) {

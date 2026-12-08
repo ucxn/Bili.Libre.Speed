@@ -180,8 +180,8 @@ class WindowController {
 
   void show() {
     _window
-      ?..focus()
-      ..show();
+      ?..show()
+      ..focus();
     if (_hiddenPlaying) {
       _hiddenPlaying = false;
       PlPlayerController.instance?.play();

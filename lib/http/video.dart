@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io' show Cookie;
 
 import 'package:PiliBro/grpc/bilibili/main/community/reply/v1.pb.dart'
     show ReplyInfo;
@@ -43,9 +42,9 @@ import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:PiliBro/utils/subtitle_utils.dart';
 import 'package:PiliBro/utils/utils.dart';
 import 'package:PiliBro/utils/wbi_sign.dart';
-import 'package:cookie_jar/cookie_jar.dart' show SerializableCookie;
-import 'package:crypto/crypto.dart' show md5;
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:dio/dio.dart';
+import 'package:encrypt/encrypt.dart' as enc;
 import 'package:flutter/foundation.dart' show compute;
 import 'package:protobuf/protobuf.dart';
 
@@ -892,151 +891,57 @@ abstract final class VideoHttp {
     );
   }
 
-  static const String _webClickUa =
-      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
-  static Future<void>? _webFpInitFuture;
-  static int? _clickServerTimeOffset;
+  static final _clickAesEncrypter = enc.Encrypter(
+    enc.AES(
+      enc.Key.fromUtf8('fd6b639dbcff0c2a1b03b389ec763c4b'),
+      mode: enc.AESMode.cbc,
+    ),
+  );
+  static final _clickAesIv = enc.IV.fromUtf8('77b07a672d57d64c');
+  static final String _clickDid = Uri.encodeQueryComponent(
+    base64Encode(utf8.encode(BiliDevice.buvid)),
+  );
 
-  static Future<void> _ensureWebClickContext(Account account) {
-    final jar = (account.cookieJar.domainCookies['bilibili.com'] ??= {'/': {}})['/']!;
-    if (jar.containsKey('buvid4') &&
-        jar.containsKey('b_nut') &&
-        _clickServerTimeOffset != null) {
-      return Future<void>.value();
-    }
-    return _webFpInitFuture ??= () async {
-      try {
-        final localNow = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-        final webOpts = Options(
-          headers: const {
-            'user-agent': _webClickUa,
-            'origin': HttpString.baseUrl,
-            'referer': '${HttpString.baseUrl}/',
-          },
-          extra: const {'webOnly': true},
-        );
-        final results = await Future.wait([
-          if (!jar.containsKey('buvid4'))
-            Request()
-                .get('/x/frontend/finger/spi', options: webOpts)
-                .catchError((_) => Response(requestOptions: RequestOptions()))
-          else
-            Future<Response>.value(Response(requestOptions: RequestOptions())),
-          if (_clickServerTimeOffset == null)
-            Request()
-                .get('/x/click-interface/click/now', options: webOpts)
-                .catchError((_) => Response(requestOptions: RequestOptions()))
-          else
-            Future<Response>.value(Response(requestOptions: RequestOptions())),
-        ]);
-        if (results[0].data case {'code': 0, 'data': final Map spi}) {
-          if (spi['b_3'] case final String b3 when b3.isNotEmpty) {
-            jar['buvid3'] = SerializableCookie(
-              Cookie('buvid3', b3)..setBiliDomain(),
-            );
-          }
-          if (spi['b_4'] case final String b4 when b4.isNotEmpty) {
-            jar['buvid4'] = SerializableCookie(
-              Cookie('buvid4', b4)..setBiliDomain(),
-            );
-          }
-        }
-        if (results[1].data case {'code': 0, 'data': {'now': final int srv}}) {
-          _clickServerTimeOffset = srv - localNow;
-        }
-        jar['b_nut'] ??= SerializableCookie(
-          Cookie('b_nut', '$localNow')..setBiliDomain(),
-        );
-        jar['CURRENT_FNVAL'] ??= SerializableCookie(
-          Cookie('CURRENT_FNVAL', '4048')..setBiliDomain(),
-        );
-        jar['_uuid'] ??= SerializableCookie(
-          Cookie('_uuid', IdUtils.genBuvid3())..setBiliDomain(),
-        );
-        final msHex = DateTime.now().millisecondsSinceEpoch
-            .toRadixString(16)
-            .toUpperCase();
-        final randHex = Utils.random
-            .nextInt(0xFFFFFFFF)
-            .toRadixString(16)
-            .padLeft(8, '0')
-            .toUpperCase();
-        jar['b_lsid'] ??= SerializableCookie(
-          Cookie('b_lsid', '${randHex}_$msHex')..setBiliDomain(),
-        );
-      } finally {
-        _webFpInitFuture = null;
-      }
-    }();
-  }
-
-  // 开始观看视频（计播放量）
-  static Future<void> clickWebH5({
+  // 客户端起播上报
+  static Future<void> clickAndroid2({
     int? aid,
     String? bvid,
     required int cid,
+    int part = 1,
     int type = 3,
     int? subType,
+    int? seasonId,
   }) async {
     try {
       final resolvedAid = aid ?? (bvid != null ? IdUtils.bv2av(bvid) : null);
       if (resolvedAid == null) return;
       final account = Accounts.main;
-      await _ensureWebClickContext(account);
-      final stime =
-          DateTime.now().millisecondsSinceEpoch ~/ 1000 +
-          (_clickServerTimeOffset ?? 0);
-      final ftime = stime - 2 - Utils.random.nextInt(4);
-      final videoReferer =
-          '${HttpString.baseUrl}/video/${bvid ?? 'av$resolvedAid'}/';
-      final session = md5
-          .convert(
-            utf8.encode(
-              '${resolvedAid}_${cid}_${stime}_${Utils.random.nextInt(1 << 30)}',
-            ),
-          )
-          .toString();
+      final stime = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      final body =
+          'aid=$resolvedAid&cid=$cid&did=$_clickDid'
+          '&ftime=${BiliDevice.fts <= stime ? BiliDevice.fts : stime - 3}'
+          '&lv=${account.isLogin ? (Pref.userInfoCache?.levelInfo?.currentLevel ?? 0) : 0}'
+          '&mid=${account.isLogin ? account.mid : 0}'
+          '&part=$part&sid=${seasonId ?? 0}&stime=$stime'
+          '&sub_type=${subType ?? 0}&type=$type';
+      final query = <String, dynamic>{
+        ...account.app.commonParams,
+        'access_key': ?account.accessKey,
+      };
+      AppSign.appSign(query, account.app);
       await Request().post(
-        Api.clickWebH5,
-        queryParameters: await WbiSign.makSign({
-          'w_aid': resolvedAid,
-          'w_part': 1,
-          'w_ftime': ftime,
-          'w_stime': stime,
-          'w_type': type,
-          'web_location': 1315873,
-        }),
-        data: {
-          'aid': resolvedAid,
-          'cid': cid,
-          'bvid': ?bvid,
-          'part': 1,
-          'mid': account.isLogin ? account.mid : 0,
-          'lv': account.isLogin
-              ? (Pref.userInfoCache?.levelInfo?.currentLevel ?? 0)
-              : 0,
-          'ftime': ftime,
-          'stime': stime,
-          'jsonp': 'jsonp',
-          'type': type,
-          'sub_type': subType ?? 0,
-          'from_spmid': '',
-          'auto_continued_play': 0,
-          'refer_url': '',
-          'bsource': '',
-          'spmid': '333.788.0.0',
-          'outer': 0,
-          'session': session,
-          'csrf': account.csrf,
-        },
+        Api.clickAndroid2,
+        queryParameters: query,
+        data: _clickAesEncrypter
+            .encrypt(
+              '$body&sign=${sha256.convert(utf8.encode('${body}9cafa6466a028bfb'))}',
+              iv: _clickAesIv,
+            )
+            .bytes,
         options: Options(
-          contentType: Headers.formUrlEncodedContentType,
-          headers: {
-            'user-agent': _webClickUa,
-            'origin': HttpString.baseUrl,
-            'referer': videoReferer,
-          },
-          extra: const {'webOnly': true},
+          contentType: 'application/octet-stream',
+          headers: {...account.appHeaders, ...BiliSession.dynamicHeaders},
+          extra: const {'account': NoAccount()},
         ),
       );
     } catch (_) {}

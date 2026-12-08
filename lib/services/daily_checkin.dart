@@ -2,6 +2,7 @@ import 'package:PiliBro/http/api.dart';
 import 'package:PiliBro/http/browser_ua.dart';
 import 'package:PiliBro/http/constants.dart';
 import 'package:PiliBro/http/init.dart';
+import 'package:PiliBro/http/loading_state.dart';
 import 'package:PiliBro/http/user.dart';
 import 'package:PiliBro/http/video.dart';
 import 'package:PiliBro/utils/accounts.dart';
@@ -23,38 +24,82 @@ abstract final class DailyCheckin {
     (27652, 401045), (26985, 359465), (26405, 366704), (28390, 481060),];
 
   static void onNewDay(int day) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _report([if (Accounts.main.isLogin && Pref.mangaCheckin) ...[
-          _manga(), _mangaRead(_comics[day & 7]),],
-        _share(), if (_vip) _vipPoints(),
-        if (Pref.silver2coin) _silver2coin(),
-      ]);_dailyWatch();});}
+    WidgetsBinding.instance.addPostFrameCallback((_) => _runDaily(day));
+  }
 
-  static Future<void> _dailyWatch() async {
-    final cid = (await VideoHttp.videoIntro(bvid: 'BV19ZpB64E6D')).data.cid!;
-    await VideoHttp.clickWebH5(
-      aid: 117434824589788,
-      bvid: 'BV19ZpB64E6D',
-      cid: cid,);
-    await Request().post(
-      Api.heartBeat,
-      data: {
-        'bvid': 'BV19ZpB64E6D',
-        'cid': cid,
-        'type': 3,
-        'played_time': DateTime.now().millisecondsSinceEpoch % 250 + 100,
-        'csrf': Accounts.main.csrf,
-      },options: _form(),
-    );
-    if (_vip) {
+  static Future<void> _runDaily(int day) async {
+    final vip = _vip;
+    final activated = await _activateWatch(vip);
+    await _report([
+      if (Accounts.main.isLogin && Pref.mangaCheckin) ...[
+        _manga(),
+        _mangaRead(_comics[day & 7]),
+      ],
+      _share(),
+      if (vip) _vipPoints(),
+      if (Pref.silver2coin) _silver2coin(),
+    ]).catchError((_) {});
+    try {
+      if (await VideoHttp.videoIntro(bvid: 'BV1PtR7B8ECC')
+          case Success(:final response) when response.cid != null) {
+        await VideoHttp.clickAndroid2(
+          aid: response.aid,
+          bvid: 'BV1PtR7B8ECC',
+          cid: response.cid!,
+        );
+      }
+    } catch (_) {}
+    if (vip && activated) {
       await Future<void>.delayed(const Duration(seconds: 9));
-      final err = await _vipExp();
-      if (err != null) SmartDialog.showToast(err);}
-    await Future<void>.delayed(const Duration(seconds: 3));
-    await UserHttp.delHistory(
-      'archive_117434824589788',
-      account: Accounts.main,
-    );}
+      await _vipExp()
+          .then((err) {
+            if (err != null) SmartDialog.showToast(err);
+          })
+          .catchError((_) {});
+      await Future<void>.delayed(const Duration(seconds: 3));
+      await UserHttp.delHistory(
+        'archive_117434824589788',
+        account: Accounts.main,
+      ).catchError((_) {});
+    }
+  }
+
+  static Future<bool> _activateWatch(bool vip) async {
+    try {
+      if (vip) {
+        if (await VideoHttp.videoIntro(bvid: 'BV19ZpB64E6D')
+            case Success(:final response) when response.cid != null) {
+          final cid = response.cid!;
+          await VideoHttp.clickAndroid2(
+            aid: 117434824589788,
+            bvid: 'BV19ZpB64E6D',
+            cid: cid,
+          );
+          await Request().post(
+            Api.heartBeat,
+            data: {
+              'bvid': 'BV19ZpB64E6D',
+              'cid': cid,
+              'type': 3,
+              'played_time': DateTime.now().millisecondsSinceEpoch % 250 + 100,
+              'csrf': Accounts.main.csrf,
+            },
+            options: _form(),
+          );
+          return true;
+        }
+      } else if (await VideoHttp.videoIntro(bvid: 'BV1LZ6yBXESq')
+          case Success(:final response) when response.cid != null) {
+        await VideoHttp.clickAndroid2(
+          aid: response.aid,
+          bvid: 'BV1LZ6yBXESq',
+          cid: response.cid!,
+        );
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
 
   static Future<void> _report(List<Future<String?>> tasks) async {
     final failed = (await Future.wait(tasks)).nonNulls;

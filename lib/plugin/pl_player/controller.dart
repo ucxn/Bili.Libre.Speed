@@ -1506,11 +1506,12 @@ class PlPlayerController
           cid != _clickedCid) {
         _clickedCid = cid;
         unawaited(
-          VideoHttp.clickWebH5(
+          VideoHttp.clickAndroid2(
             aid: aid,
             bvid: bvid,
             cid: cid,
             subType: pgcType,
+            seasonId: seasonId,
             type: _videoType.type,
           ),
         );

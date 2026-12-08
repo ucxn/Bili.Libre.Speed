@@ -278,8 +278,8 @@ abstract final class Api {
   // https://github.com/SocialSisterYi/bilibili-API-collect/blob/master/docs/video/report.md
   static const String heartBeat = '/x/click-interface/web/heartbeat';
 
-  // 开始观看视频（计入播放）
-  static const String clickWebH5 = '/x/click-interface/click/web/h5';
+  // 客户端起播上报
+  static const String clickAndroid2 = '/x/report/click/android2';
 
   static const String historyReport = '/x/v2/history/report';
 
