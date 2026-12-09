@@ -113,6 +113,7 @@ abstract final class SettingBoxKey {
       brotherAutoExitCauses = 'brotherAutoExitCauses',
       brotherManualExitConfirmations = 'brotherManualExitConfirmations',
       pauseOnMinimize = 'pauseOnMinimize',
+      minimizePipMode = 'minimizePipMode',
       pgcSkipType = 'pgcSkipType',
       tripleMode = 'tripleMode',
       audioPlayMode = 'audioPlayMode',

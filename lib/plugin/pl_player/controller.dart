@@ -313,7 +313,7 @@ class PlPlayerController
     setAlwaysOnTop(false, window: window);
   }
 
-  void enterDesktopPip() {
+  void enterDesktopPip({bool alwaysOnTop = true}) {
     final window = WindowController.instance.window;
     if (window == null) return;
 
@@ -355,7 +355,7 @@ class PlPlayerController
     }
 
     window.minimumSize = minimumSize;
-    setAlwaysOnTop(true, window: window);
+    setAlwaysOnTop(alwaysOnTop, window: window);
     if (_lastPipBounds != null) {
       window.bounds = _adjustPipBounds(_lastPipBounds!, size, aspectRatio);
     } else {

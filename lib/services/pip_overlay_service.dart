@@ -195,80 +195,88 @@ class _PipWindowState extends State<_PipWindow> {
           onExit: PlatformUtils.isDesktop
               ? (_) => setState(() => _showControls = false)
               : null,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _toggleControls,
-            onDoubleTap: _cycleScale,
-            onScaleStart: (_) => _scaleStart = _scale,
-            onScaleUpdate: (details) {
-              setState(() {
-                if (details.pointerCount > 1) {
-                  _zoom(_scaleStart * details.scale);
-                }
-                _left = left + details.focalPointDelta.dx;
-                _top = top + details.focalPointDelta.dy;
-              });
-            },
-            onScaleEnd: (_) => _save(),
-            child: Material(
-              color: Colors.black,
-              elevation: 8,
-              borderRadius: const BorderRadius.all(Radius.circular(12)),
-              clipBehavior: Clip.antiAlias,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Builder(builder: (_) {
-                    final controller = _player.videoController;
-                    if (controller == null) return const SizedBox.shrink();
-                    return FittedBox(
-                      child: SimpleVideo(
-                        controller: controller,
-                        fill: Colors.black,
-                      ),
-                    );
-                  }),
-                  if (_showControls) ...[
-                    const ColoredBox(color: Colors.black38),
-                    Center(
-                      child: IconButton(
-                        iconSize: 36,
-                        color: Colors.white,
-                        onPressed: _togglePlay,
-                        icon: Icon(
-                          _status.isPlaying
-                              ? Icons.pause_circle_outline
-                              : _status.isCompleted
-                              ? Icons.replay_circle_filled_outlined
-                              : Icons.play_circle_outline,
-                        ),
-                      ),
-                    ),
-                    const Positioned(
-                      left: 0,
-                      top: 0,
-                      child: IconButton(
-                        tooltip: '返回',
-                        iconSize: 20,
-                        color: Colors.white,
-                        onPressed: PipOverlayService.restore,
-                        icon: Icon(Icons.open_in_full),
+          child: Material(
+            color: Colors.black,
+            elevation: 8,
+            borderRadius: const BorderRadius.all(Radius.circular(12)),
+            clipBehavior: Clip.antiAlias,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _toggleControls,
+                  onDoubleTap: _cycleScale,
+                  onScaleStart: (_) => _scaleStart = _scale,
+                  onScaleUpdate: (details) {
+                    setState(() {
+                      if (details.pointerCount > 1) {
+                        _zoom(_scaleStart * details.scale);
+                      }
+                      _left = ((_left ?? left) + details.focalPointDelta.dx)
+                          .clamp(minLeft, maxLeft);
+                      _top = ((_top ?? top) + details.focalPointDelta.dy)
+                          .clamp(minTop, maxTop);
+                    });
+                  },
+                  onScaleEnd: (_) => _save(),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Builder(builder: (_) {
+                        final controller = _player.videoController;
+                        if (controller == null) return const SizedBox.shrink();
+                        return FittedBox(
+                          child: SimpleVideo(
+                            controller: controller,
+                            fill: Colors.black,
+                          ),
+                        );
+                      }),
+                      if (_showControls)
+                        const ColoredBox(color: Colors.black38),
+                    ],
+                  ),
+                ),
+                if (_showControls) ...[
+                  Center(
+                    child: IconButton(
+                      iconSize: 36,
+                      color: Colors.white,
+                      onPressed: _togglePlay,
+                      icon: Icon(
+                        _status.isPlaying
+                            ? Icons.pause_circle_outline
+                            : _status.isCompleted
+                            ? Icons.replay_circle_filled_outlined
+                            : Icons.play_circle_outline,
                       ),
                     ),
-                    const Positioned(
-                      right: 0,
-                      top: 0,
-                      child: IconButton(
-                        tooltip: '关闭',
-                        iconSize: 20,
-                        color: Colors.white,
-                        onPressed: PipOverlayService.close,
-                        icon: Icon(Icons.close),
-                      ),
+                  ),
+                  const Positioned(
+                    left: 0,
+                    top: 0,
+                    child: IconButton(
+                      tooltip: '返回',
+                      iconSize: 20,
+                      color: Colors.white,
+                      onPressed: PipOverlayService.restore,
+                      icon: Icon(Icons.open_in_full),
                     ),
-                  ],
+                  ),
+                  const Positioned(
+                    right: 0,
+                    top: 0,
+                    child: IconButton(
+                      tooltip: '关闭',
+                      iconSize: 20,
+                      color: Colors.white,
+                      onPressed: PipOverlayService.close,
+                      icon: Icon(Icons.close),
+                    ),
+                  ),
                 ],
-              ),
+              ],
             ),
           ),
         ),

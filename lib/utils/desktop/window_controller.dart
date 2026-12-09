@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 
 import 'package:PiliBro/pages/audio/mini_player.dart' show PlaybackBar;
 import 'package:PiliBro/plugin/pl_player/controller.dart';
+import 'package:PiliBro/services/pip_overlay_service.dart';
 import 'package:PiliBro/services/playback_archive_service.dart';
 import 'package:PiliBro/services/playback_stats_service.dart';
 import 'package:PiliBro/services/traffic_stats_service.dart';
@@ -37,6 +38,7 @@ class WindowController {
   static const _kDuration = Duration(milliseconds: 200);
   late int exitBehavior = Pref.exitBehavior;
   late bool pauseOnMinimize = Pref.pauseOnMinimize;
+  late int minimizePipMode = Pref.minimizePipMode;
   bool _hiddenPlaying = false;
   bool _minimizedPlaying = false;
 
@@ -60,6 +62,21 @@ class WindowController {
       case WindowBlurredEvent():
         break;
       case WindowMinimizedEvent():
+        if (minimizePipMode != 0) {
+          final player = PlPlayerController.instance;
+          if (player != null &&
+              player.playerStatus.isPlaying &&
+              !player.isDesktopPip &&
+              !player.isFullScreen.value) {
+            _isMinimized = false;
+            _window?.restore();
+            if (PipOverlayService.active) {
+              PipOverlayService.restore();
+            }
+            player.enterDesktopPip(alwaysOnTop: minimizePipMode == 1);
+            break;
+          }
+        }
         _isMinimized = true;
         if (pauseOnMinimize) {
           if (PlPlayerController.instance case final player?) {

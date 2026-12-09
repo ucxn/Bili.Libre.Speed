@@ -8,12 +8,14 @@ import 'package:PiliBro/pages/setting/models/play_settings.dart'
     show audioNormalization, showMaxVolumeDialog, showPlayerVolumeDialog;
 import 'package:PiliBro/pages/setting/models/video_settings.dart'
     show showAudioOutputDialog;
+import 'package:PiliBro/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliBro/services/service_locator.dart';
 import 'package:PiliBro/utils/android/android_helper.dart';
 import 'package:PiliBro/utils/audio_first_mode.dart';
 import 'package:PiliBro/utils/desktop/window_controller.dart';
 import 'package:PiliBro/utils/ios/pip_helper.dart';
 import 'package:PiliBro/utils/platform_utils.dart';
+import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/storage_key.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -102,7 +104,7 @@ List<SettingsModel> get audioSettings => [
       setKey: SettingBoxKey.pipNoDanmaku,
       defaultVal: true,
     ),
-  if (PlatformUtils.isDesktop)
+  if (PlatformUtils.isDesktop) ...[
     SwitchModel(
       title: '最小化时暂停/还原时播放',
       leading: const Icon(Icons.pause_circle_outline),
@@ -110,6 +112,14 @@ List<SettingsModel> get audioSettings => [
       defaultVal: false,
       onChanged: (value) => WindowController.instance.pauseOnMinimize = value,
     ),
+    NormalModel(
+      title: '最小化时自动开启画中画',
+      getSubtitle: () =>
+          '播放视频时最小化窗口自动转为桌面画中画，当前：「${_minimizePipLabels[Pref.minimizePipMode.clamp(0, 2)]}」',
+      leading: const Icon(Icons.picture_in_picture_alt_outlined),
+      onTap: _showMinimizePipDialog,
+    ),
+  ],
   if (Platform.isWindows)
     const SwitchModel(
       title: 'Windows 系统媒体控制（SMTC）',
@@ -177,4 +187,32 @@ class AudioSettingsPage extends StatelessWidget {
       ),
     );
   }
+}
+
+const _minimizePipLabels = [
+  '关闭',
+  '始终置顶',
+  '普通悬浮',
+];
+
+Future<void> _showMinimizePipDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  final value = await showDialog<int>(
+    context: context,
+    builder: (context) => SelectDialog<int>(
+      title: '最小化时自动开启画中画',
+      value: Pref.minimizePipMode,
+      values: const [
+        (0, '关闭'),
+        (1, '始终置顶'),
+        (2, '普通悬浮'),
+      ],
+    ),
+  );
+  if (value == null) return;
+  await GStorage.setting.put(SettingBoxKey.minimizePipMode, value);
+  WindowController.instance.minimizePipMode = value;
+  setState();
 }
