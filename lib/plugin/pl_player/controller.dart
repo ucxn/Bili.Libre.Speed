@@ -2129,7 +2129,7 @@ class PlPlayerController
                 // if (kDebugMode) {
                 //   debugPrint("_buffered.value: ${_buffered.value}");
                 // }
-                if (isBuffering.value && buffered.value == 0) {
+                if (isBuffering.value && buffered.value <= position.value) {
                   if (await onCdnFallback?.call() == true) return;
                   SmartDialog.showToast(
                     '视频链接打开失败，重试中',
