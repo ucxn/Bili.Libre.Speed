@@ -14,10 +14,12 @@ OutputBaseFilename={{OUTPUT_BASE_FILENAME}}
 #ifdef FAST_PACK
 Compression=lzma2/fast
 #else
-#ifdef INNO7_X64
 Compression=lzma2/ultra64
-#else
-Compression=lzma
+InternalCompressLevel=ultra64
+LZMADictionarySize=524288
+LZMANumFastBytes=273
+#ifndef INNO7_X64
+LZMAUseSeparateProcess=yes
 #endif
 #endif
 SolidCompression=yes

@@ -566,7 +566,7 @@ abstract final class Update {
                     ] else if (Platform.isLinux) ...[
                       downloadBtn('rpm', ext: 'rpm'),
                       downloadBtn('deb', ext: 'deb'),
-                      downloadBtn('targz', ext: 'tar.gz'),
+                      downloadBtn('tar.xz', ext: 'tar.xz'),
                     ] else
                       downloadBtn('更新'),
                 ];

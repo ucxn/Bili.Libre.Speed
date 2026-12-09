@@ -215,6 +215,89 @@ jobs:
             mv "$file" "PiliBro_android_${{ env.artifact_version }}_${abi}.apk"
           done
 
+      - name: Recompress and resign APK (7-Zip ultra Deflate)
+        if: ${{ needs.validate.outputs.is_release == 'true' }}
+        shell: bash
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if ! command -v 7z >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y p7zip-full
+          fi
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          ZIPALIGN="$BUILD_TOOLS/zipalign"
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+
+          for apk in PiliBro_android_*.apk; do
+            before=$(stat -c%s "$apk")
+            workdir=$(mktemp -d)
+            python3 - "$apk" "$workdir" <<'PY'
+          import os
+          import sys
+          import zipfile
+
+          apk_path, workdir = sys.argv[1], sys.argv[2]
+          extract_dir = os.path.join(workdir, "files")
+          os.makedirs(extract_dir, exist_ok=True)
+          deflated, stored = [], []
+
+          with zipfile.ZipFile(apk_path, "r") as zf:
+              for info in zf.infolist():
+                  name = info.filename
+                  if info.is_dir():
+                      continue
+                  upper = name.upper()
+                  if upper.startswith("META-INF/") and "/" not in name[9:] and (
+                      upper == "META-INF/MANIFEST.MF"
+                      or upper.endswith((".SF", ".RSA", ".DSA", ".EC"))
+                  ):
+                      continue
+                  target = os.path.join(extract_dir, name)
+                  os.makedirs(os.path.dirname(target), exist_ok=True)
+                  with zf.open(info, "r") as src, open(target, "wb") as dst:
+                      dst.write(src.read())
+                  if info.compress_type == zipfile.ZIP_STORED:
+                      stored.append(name)
+                  else:
+                      deflated.append(name)
+
+          with open(os.path.join(workdir, "deflated.lst"), "w", encoding="utf-8") as f:
+              f.write("\n".join(deflated) + ("\n" if deflated else ""))
+          with open(os.path.join(workdir, "stored.lst"), "w", encoding="utf-8") as f:
+              f.write("\n".join(stored) + ("\n" if stored else ""))
+          PY
+            repacked="$workdir/repacked.apk"
+            aligned="$workdir/aligned.apk"
+            (
+              cd "$workdir/files"
+              if [ -s "$workdir/deflated.lst" ]; then
+                7z a -tzip -mx=9 -mfb=258 -mpass=15 -mmt=on -scsUTF-8 "$repacked" "@$workdir/deflated.lst" >/dev/null
+              fi
+              if [ -s "$workdir/stored.lst" ]; then
+                7z a -tzip -mx=0 -scsUTF-8 "$repacked" "@$workdir/stored.lst" >/dev/null
+              fi
+            )
+            "$ZIPALIGN" -p -f 4 "$repacked" "$aligned"
+            "$APKSIGNER" sign \
+              --ks android/app/key.jks \
+              --ks-key-alias "$KEY_ALIAS" \
+              --ks-pass env:KEYSTORE_PASSWORD \
+              --key-pass env:KEY_PASSWORD \
+              --v1-signing-enabled true \
+              --v2-signing-enabled true \
+              --v4-signing-enabled false \
+              --out "$apk" \
+              "$aligned"
+            "$APKSIGNER" verify --verbose "$apk" >/dev/null
+            after=$(stat -c%s "$apk")
+            echo "$apk: $((before / 1024)) KiB -> $((after / 1024)) KiB (saved $(((before - after) / 1024)) KiB)"
+            rm -rf "$workdir"
+          done
+
       - name: Upload Android
         if: ${{ needs.validate.outputs.is_release == 'true' }}
         uses: actions/upload-artifact@v7
@@ -280,10 +363,18 @@ jobs:
       - name: Build iOS
         shell: bash
         run: |
+          set -euo pipefail
           flutter build ios --release --no-codesign --dart-define-from-file=pili_release.json --no-pub
-          ln -sf ./build/ios/iphoneos Payload
-          find Payload/Runner.app/Frameworks -type d -name "*.framework" -exec codesign --force --sign - --preserve-metadata=identifier,entitlements {} \;
-          zip -r9 "PiliBro_ios_${{ env.artifact_version }}.ipa" Payload/Runner.app
+          SEVENZIP=$(command -v 7zz || command -v 7z || true)
+          if [ -z "$SEVENZIP" ]; then
+            brew install sevenzip
+            SEVENZIP=$(command -v 7zz || command -v 7z)
+          fi
+          rm -rf ipa_stage
+          mkdir -p ipa_stage/Payload
+          cp -a build/ios/iphoneos/Runner.app ipa_stage/Payload/
+          find ipa_stage/Payload/Runner.app/Frameworks -type d -name "*.framework" -exec codesign --force --sign - --preserve-metadata=identifier,entitlements {} \;
+          (cd ipa_stage && "$SEVENZIP" a -tzip -mx=9 -mfb=258 -mpass=15 -mmt=on "../PiliBro_ios_${{ env.artifact_version }}.ipa" Payload/Runner.app)
 
       - name: Upload iOS
         uses: actions/upload-artifact@v7
@@ -343,9 +434,13 @@ jobs:
       - name: Prepare DMG
         shell: bash
         run: |
+          set -euo pipefail
           npm install --global create-dmg
           create-dmg build/macos/Build/Products/Release/PiliBro.app || true
-          mv PiliBro*.dmg "PiliBro_macos_${{ env.artifact_version }}.dmg"
+          raw_dmg=$(ls PiliBro*.dmg | head -n 1)
+          mv "$raw_dmg" raw_macos.dmg
+          hdiutil convert raw_macos.dmg -format ULMO -o "PiliBro_macos_${{ env.artifact_version }}.dmg"
+          rm -f raw_macos.dmg
 
       - name: Upload macOS
         uses: actions/upload-artifact@v7
@@ -407,9 +502,9 @@ jobs:
         shell: bash
         run: flutter build linux --release --dart-define-from-file=pili_release.json --no-pub
 
-      - name: Package tar.gz
+      - name: Package tar.xz
         shell: bash
-        run: tar -zcvf "PiliBro_linux_${{ env.artifact_version }}_amd64.tar.gz" -C build/linux/x64/release/bundle .
+        run: tar -cf - -C build/linux/x64/release/bundle . | xz --x86 --lzma2=preset=9e,dict=128MiB -T0 > "PiliBro_linux_${{ env.artifact_version }}_amd64.tar.xz"
 
       - name: Package deb
         shell: bash
@@ -432,7 +527,7 @@ jobs:
           chmod 0644 DEBIAN/control DEBIAN/md5sums
           chmod 0755 DEBIAN/postinst DEBIAN/postrm DEBIAN/prerm
           popd
-          dpkg-deb --build --verbose --root-owner-group "PiliBro_linux_${{ env.artifact_version }}_amd64"
+          dpkg-deb -Zxz -z9 -Sextreme --build --verbose --root-owner-group "PiliBro_linux_${{ env.artifact_version }}_amd64"
 
       - name: Package rpm
         shell: bash
@@ -494,7 +589,7 @@ jobs:
           - Initial RPM release
           SPEC_EOF
           sed -i "s/DATE/${DATE}/g" "$RPM_BUILD_ROOT/SPECS/pilibro.spec"
-          rpmbuild --define "_topdir $RPM_BUILD_ROOT" -bb "$RPM_BUILD_ROOT/SPECS/pilibro.spec"
+          rpmbuild --define "_topdir $RPM_BUILD_ROOT" --define "_binary_payload w9.xzdio" -bb "$RPM_BUILD_ROOT/SPECS/pilibro.spec"
           find "$RPM_BUILD_ROOT/RPMS" -name "*.rpm" -exec mv {} "PiliBro_linux_${{ env.artifact_version }}_amd64.rpm" \;
 
       - name: Package AppImage
@@ -519,14 +614,14 @@ jobs:
           exec "${HERE}/usr/bin/pilibro" "$@"
           APPRUN_EOF
           chmod +x "$APPDIR/AppRun"
-          ARCH=x86_64 ./appimagetool-x86_64.AppImage "$APPDIR" "PiliBro_linux_${{ env.artifact_version }}_amd64.AppImage"
+          ARCH=x86_64 ./appimagetool-x86_64.AppImage --comp zstd --mksquashfs-opt -Xcompression-level --mksquashfs-opt 22 "$APPDIR" "PiliBro_linux_${{ env.artifact_version }}_amd64.AppImage"
 
       - name: Upload Linux
         uses: actions/upload-artifact@v7
         with:
           name: release-linux
           path: |
-            PiliBro_linux_*.tar.gz
+            PiliBro_linux_*.tar.xz
             PiliBro_linux_*.deb
             PiliBro_linux_*.rpm
             PiliBro_linux_*.AppImage
@@ -979,7 +1074,7 @@ jobs:
               "windows_arm64": maybe_one("PiliBro_WoA_*_aarch64.exe"),
               "ios": maybe_one("PiliBro_ios_*.ipa"),
               "mac": maybe_one("PiliBro_macos_*.dmg"),
-              "linux_targz": maybe_one("PiliBro_linux_*_amd64.tar.gz"),
+              "linux_tarxz": maybe_one("PiliBro_linux_*_amd64.tar.xz"),
               "linux_appimage": maybe_one("PiliBro_linux_*_amd64.AppImage"),
               "linux_deb": maybe_one("PiliBro_linux_*_amd64.deb"),
               "linux_rpm": maybe_one("PiliBro_linux_*_amd64.rpm"),
@@ -1074,7 +1169,7 @@ jobs:
 
           [![WoA aarch64](https://img.shields.io/badge/WoA-aarch64原生-0091BD?style=for-the-badge&logo=arm&logoColor=white)]({win_arm64}) [![Qualcomm Snapdragon](https://img.shields.io/badge/Snapdragon-3253DC?style=for-the-badge&logo=qualcomm&logoColor=white)]({win_arm64})''')
 
-          if files["mac"] or files["ios"] or files["linux_targz"]:
+          if files["mac"] or files["ios"] or files["linux_tarxz"]:
               parts.append("---")
 
           if files["mac"]:
@@ -1089,12 +1184,12 @@ jobs:
 
           [![Apple](https://img.shields.io/badge/Apple-000000?style=for-the-badge&logo=apple&logoColor=white)]({ios}) [![iPadOS](https://img.shields.io/badge/iPadOS-5E5CE6?style=for-the-badge&logo=apple&logoColor=white)]({ios})''')
 
-          if files["linux_targz"]:
-              targz = asset_url("linux_targz")
+          if files["linux_tarxz"]:
+              tarxz = asset_url("linux_tarxz")
               appimage = asset_url("linux_appimage")
               deb = asset_url("linux_deb")
               rpm = asset_url("linux_rpm")
-              parts.append(f'''Linux [下载]({targz})
+              parts.append(f'''Linux [下载]({tarxz})
 
           [![Linux](https://img.shields.io/badge/Linux-333333?style=for-the-badge&logo=linux&logoColor=white)]({appimage}) [![AppImage](https://img.shields.io/badge/AppImage-通用版-00A98F?style=for-the-badge&logoColor=white)]({appimage})
 
