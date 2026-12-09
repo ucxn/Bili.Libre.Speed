@@ -314,10 +314,12 @@ void main() async {
         ..isVisibleInTaskbar = true
         ..title = Constants.appName;
       if (useContentUnderTitleBar) window.setContentUnderTitleBar(true);
-      window
-        ..show()
-        ..focus();
-      if (Pref.isWindowMaximized) window.maximize();
+      if (!windowsStartsMinimized()) {
+        if (Pref.isWindowMaximized) window.maximize();
+        window
+          ..show()
+          ..focus();
+      }
     }
   }
 }

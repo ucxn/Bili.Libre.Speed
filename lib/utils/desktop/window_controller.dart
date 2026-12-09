@@ -28,6 +28,7 @@ class WindowController {
 
   final _setting = GStorage.setting;
   bool _isMaximized = false;
+  bool _isMinimized = false;
   set windowMaximizedPref(bool value) {
     _setting.put(SettingBoxKey.isWindowMaximized, value);
   }
@@ -59,6 +60,7 @@ class WindowController {
       case WindowBlurredEvent():
         break;
       case WindowMinimizedEvent():
+        _isMinimized = true;
         if (pauseOnMinimize) {
           if (PlPlayerController.instance case final player?) {
             if (_minimizedPlaying = player.playerStatus.isPlaying) {
@@ -70,9 +72,11 @@ class WindowController {
         }
         break;
       case WindowMaximizedEvent():
+        _isMinimized = false;
         windowMaximizedPref = _isMaximized = true;
         break;
       case WindowRestoredEvent():
+        _isMinimized = false;
         if (_isMaximized) {
           windowMaximizedPref = _isMaximized = false;
         }
@@ -110,7 +114,7 @@ class WindowController {
 
   void onWindowMoved() {
     final window = _window;
-    if (window == null) return;
+    if (window == null || window.isMaximized || _isMinimized) return;
     if (PlPlayerController.instance?.updatePipBounds(window) ?? false) {
       return;
     }
@@ -120,7 +124,7 @@ class WindowController {
 
   void onWindowResized() {
     final window = _window;
-    if (window == null) return;
+    if (window == null || window.isMaximized || _isMinimized) return;
     if (PlPlayerController.instance?.updatePipBounds(window) ?? false) {
       return;
     }

@@ -1,5 +1,9 @@
+import 'dart:ffi' hide Size;
+import 'dart:io' show Platform;
+
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:collection/collection.dart';
+import 'package:ffi/ffi.dart' show calloc;
 import 'package:flutter/rendering.dart' show Offset, Size;
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
 import 'package:screen_retriever/screen_retriever.dart';
@@ -56,4 +60,55 @@ Offset calcWindowPosition(Size windowSize) {
     visibleStartX + (visibleWidth / 2) - (windowSize.width / 2),
     visibleStartY + ((visibleHeight / 2) - (windowSize.height / 2)),
   );
+}
+
+final class _StartupInfoW extends Struct {
+  @Uint32()
+  external int cb;
+  external Pointer<Void> lpReserved;
+  external Pointer<Void> lpDesktop;
+  external Pointer<Void> lpTitle;
+  @Uint32()
+  external int dwX;
+  @Uint32()
+  external int dwY;
+  @Uint32()
+  external int dwXSize;
+  @Uint32()
+  external int dwYSize;
+  @Uint32()
+  external int dwXCountChars;
+  @Uint32()
+  external int dwYCountChars;
+  @Uint32()
+  external int dwFillAttribute;
+  @Uint32()
+  external int dwFlags;
+  @Uint16()
+  external int wShowWindow;
+  @Uint16()
+  external int cbReserved2;
+  external Pointer<Void> lpReserved2;
+  external Pointer<Void> hStdInput;
+  external Pointer<Void> hStdOutput;
+  external Pointer<Void> hStdError;
+}
+
+/// 检查 Windows 快捷方式是否要求以最小化启动
+bool windowsStartsMinimized() {
+  if (!Platform.isWindows) return false;
+  final si = calloc<_StartupInfoW>()..ref.cb = sizeOf<_StartupInfoW>();
+  try {
+    DynamicLibrary.open('kernel32.dll')
+        .lookupFunction<
+          Void Function(Pointer<_StartupInfoW>),
+          void Function(Pointer<_StartupInfoW>)
+        >('GetStartupInfoW')(si);
+    return si.ref.dwFlags & 1 != 0 &&
+        (si.ref.wShowWindow == 2 ||
+            si.ref.wShowWindow == 6 ||
+            si.ref.wShowWindow == 7);
+  } finally {
+    calloc.free(si);
+  }
 }
