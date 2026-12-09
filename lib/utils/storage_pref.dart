@@ -1320,6 +1320,14 @@ abstract final class Pref {
     defaultValue: TimeDisplayMode.readable.index,
   );
 
+  /// 首页/竖向卡片时间显示方式（默认相对时间）
+  static TimeDisplayMode get cardTimeDisplay => TimeDisplayMode.values[
+    _setting.get(
+      SettingBoxKey.cardTimeDisplayMode,
+      defaultValue: TimeDisplayMode.relative.index,
+    )
+  ];
+
   static bool get enableSearchWord =>
       _setting.get(SettingBoxKey.enableSearchWord, defaultValue: true);
 

@@ -261,6 +261,7 @@ class VideoCardV extends StatelessWidget {
                 videoItem.pubdate,
                 short: shortFormat,
                 long: longFormat,
+                mode: DateFormatUtils.cardTimeMode,
               ),
             ),
           ),

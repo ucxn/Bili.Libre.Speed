@@ -127,6 +127,7 @@ class MemberCoinLikeItem extends StatelessWidget {
                           item.ctime,
                           short: VideoCardV.shortFormat,
                           long: VideoCardV.longFormat,
+                          mode: DateFormatUtils.cardTimeMode,
                         ),
                         style: TextStyle(
                           fontSize: 11,

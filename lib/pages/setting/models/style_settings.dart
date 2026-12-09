@@ -178,6 +178,24 @@ List<SettingsModel> get styleSettings => [
           .whenComplete(setState);
     },
   ),
+  PopupModel(
+    title: '竖卡时间显示',
+    leading: const Icon(Icons.access_time),
+    value: () => DateFormatUtils.cardTimeMode,
+    items: const [
+      TimeDisplayMode.relative,
+      TimeDisplayMode.readable,
+      TimeDisplayMode.absolute,
+    ],
+    onSelected: (value, setState) {
+      GStorage.setting
+          .put(
+            SettingBoxKey.cardTimeDisplayMode,
+            (DateFormatUtils.cardTimeMode = value).index,
+          )
+          .whenComplete(setState);
+    },
+  ),
   NormalModel(
     onTap: _showMineButtonsDialog,
     title: '我的页快捷按钮',

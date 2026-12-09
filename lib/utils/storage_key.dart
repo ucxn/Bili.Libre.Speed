@@ -446,6 +446,7 @@ abstract final class SettingBoxKey {
       hideBottomBar = 'hideBottomBar',
       barHideType = 'barHideType',
       timeDisplayMode = 'timeDisplayMode',
+      cardTimeDisplayMode = 'cardTimeDisplayMode',
       tabBarSort = 'tabBarSort',
       dynamicBadgeMode = 'dynamicBadgeMode',
       msgBadgeMode = 'msgBadgeMode',

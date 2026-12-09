@@ -13,6 +13,7 @@ abstract final class DateFormatUtils {
 
   /// 见 [Pref.timeDisplay]
   static int display = Pref.timeDisplay;
+  static TimeDisplayMode cardTimeMode = Pref.cardTimeDisplay;
   static TimeDisplayMode get timeMode => TimeDisplayMode.values[display & 3];
   static bool get hankow => display & 4 != 0;
   static const _weekdays = ['一', '二', '三', '四', '五', '六', '日'];
@@ -21,13 +22,14 @@ abstract final class DateFormatUtils {
     int? time, {
     DateFormat? short,
     DateFormat? long,
+    TimeDisplayMode? mode,
   }) {
     if (time == null || time == 0) {
       return '';
     }
 
     final date = _date(time);
-    final timeMode = DateFormatUtils.timeMode;
+    final timeMode = mode ?? DateFormatUtils.timeMode;
     if (timeMode == TimeDisplayMode.absolute) return longFormatDs.format(date);
     final now = _now;
     if (timeMode == TimeDisplayMode.readable) {
