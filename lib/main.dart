@@ -315,10 +315,10 @@ void main() async {
         ..title = Constants.appName;
       if (useContentUnderTitleBar) window.setContentUnderTitleBar(true);
       if (!windowsStartsMinimized()) {
+        if (Pref.isWindowMaximized) window.maximize();
         window
           ..show()
           ..focus();
-        if (Pref.isWindowMaximized) window.maximize();
       }
     }
   }
