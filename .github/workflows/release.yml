@@ -142,7 +142,7 @@ jobs:
         with:
           distribution: "zulu"
           java-version: "17"
-          cache: ${{ inputs.tag == '' && 'gradle' || '' }}
+          cache: "gradle"
           cache-dependency-path: |
             android/*.gradle*
             android/**/gradle-wrapper.properties
@@ -215,89 +215,6 @@ jobs:
             mv "$file" "PiliBro_android_${{ env.artifact_version }}_${abi}.apk"
           done
 
-      - name: Recompress and resign APK (7-Zip ultra Deflate)
-        if: ${{ needs.validate.outputs.is_release == 'true' }}
-        shell: bash
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          if ! command -v 7z >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y p7zip-full
-          fi
-          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
-          ZIPALIGN="$BUILD_TOOLS/zipalign"
-          APKSIGNER="$BUILD_TOOLS/apksigner"
-
-          for apk in PiliBro_android_*.apk; do
-            before=$(stat -c%s "$apk")
-            workdir=$(mktemp -d)
-            python3 - "$apk" "$workdir" <<'PY'
-          import os
-          import sys
-          import zipfile
-
-          apk_path, workdir = sys.argv[1], sys.argv[2]
-          extract_dir = os.path.join(workdir, "files")
-          os.makedirs(extract_dir, exist_ok=True)
-          deflated, stored = [], []
-
-          with zipfile.ZipFile(apk_path, "r") as zf:
-              for info in zf.infolist():
-                  name = info.filename
-                  if info.is_dir():
-                      continue
-                  upper = name.upper()
-                  if upper.startswith("META-INF/") and "/" not in name[9:] and (
-                      upper == "META-INF/MANIFEST.MF"
-                      or upper.endswith((".SF", ".RSA", ".DSA", ".EC"))
-                  ):
-                      continue
-                  target = os.path.join(extract_dir, name)
-                  os.makedirs(os.path.dirname(target), exist_ok=True)
-                  with zf.open(info, "r") as src, open(target, "wb") as dst:
-                      dst.write(src.read())
-                  if info.compress_type == zipfile.ZIP_STORED:
-                      stored.append(name)
-                  else:
-                      deflated.append(name)
-
-          with open(os.path.join(workdir, "deflated.lst"), "w", encoding="utf-8") as f:
-              f.write("\n".join(deflated) + ("\n" if deflated else ""))
-          with open(os.path.join(workdir, "stored.lst"), "w", encoding="utf-8") as f:
-              f.write("\n".join(stored) + ("\n" if stored else ""))
-          PY
-            repacked="$workdir/repacked.apk"
-            aligned="$workdir/aligned.apk"
-            (
-              cd "$workdir/files"
-              if [ -s "$workdir/deflated.lst" ]; then
-                7z a -tzip -mx=9 -mfb=258 -mpass=15 -mmt=on -scsUTF-8 "$repacked" "@$workdir/deflated.lst" >/dev/null
-              fi
-              if [ -s "$workdir/stored.lst" ]; then
-                7z a -tzip -mx=0 -scsUTF-8 "$repacked" "@$workdir/stored.lst" >/dev/null
-              fi
-            )
-            "$ZIPALIGN" -p -f 4 "$repacked" "$aligned"
-            "$APKSIGNER" sign \
-              --ks android/app/key.jks \
-              --ks-key-alias "$KEY_ALIAS" \
-              --ks-pass env:KEYSTORE_PASSWORD \
-              --key-pass env:KEY_PASSWORD \
-              --v1-signing-enabled true \
-              --v2-signing-enabled true \
-              --v4-signing-enabled false \
-              --out "$apk" \
-              "$aligned"
-            "$APKSIGNER" verify --verbose "$apk" >/dev/null
-            after=$(stat -c%s "$apk")
-            echo "$apk: $((before / 1024)) KiB -> $((after / 1024)) KiB (saved $(((before - after) / 1024)) KiB)"
-            rm -rf "$workdir"
-          done
-
       - name: Upload Android
         if: ${{ needs.validate.outputs.is_release == 'true' }}
         uses: actions/upload-artifact@v7
@@ -367,7 +284,7 @@ jobs:
           flutter build ios --release --no-codesign --dart-define-from-file=pili_release.json --no-pub
           SEVENZIP=$(command -v 7zz || command -v 7z || true)
           if [ -z "$SEVENZIP" ]; then
-            brew install sevenzip
+            HOMEBREW_NO_AUTO_UPDATE=1 brew install sevenzip
             SEVENZIP=$(command -v 7zz || command -v 7z)
           fi
           rm -rf ipa_stage
@@ -470,7 +387,7 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libayatana-appindicator3-dev webkit2gtk-4.1 libasound2-dev libmpv-dev
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev libayatana-appindicator3-dev webkit2gtk-4.1 libasound2-dev libmpv-dev
 
       - name: Read Flutter version
         id: flutter_ver
@@ -540,7 +457,7 @@ jobs:
           cp -r build/linux/x64/release/bundle/* "$SRC_DIR/bundle/"
           cp assets/linux/org.BroTech.gege.pilibro.desktop "$SRC_DIR/assets/org.BroTech.gege.pilibro.desktop"
           cp assets/linux/pilibro.png "$SRC_DIR/assets/pilibro.png"
-          tar -zcvf "$RPM_BUILD_ROOT/SOURCES/pilibro-${{ env.version }}.tar.gz" -C "$PWD" "pilibro-${{ env.version }}"
+          tar -cf "$RPM_BUILD_ROOT/SOURCES/pilibro-${{ env.version }}.tar" -C "$PWD" "pilibro-${{ env.version }}"
           cat > "$RPM_BUILD_ROOT/SPECS/pilibro.spec" <<SPEC_EOF
           %global debug_package %{nil}
           Name:           pilibro
@@ -548,7 +465,7 @@ jobs:
           Release:        1%{?dist}
           Summary:        PiliBro Linux Version
           License:        GPL-3.0
-          Source0:        pilibro-${{ env.version }}.tar.gz
+          Source0:        pilibro-${{ env.version }}.tar
           Requires:       desktop-file-utils, hicolor-icon-theme
 
           %description

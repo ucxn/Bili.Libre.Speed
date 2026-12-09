@@ -121,7 +121,11 @@ abstract final class GStorage {
       defaultValue: 0,
     );
     final now = DateTime.now();
-    final next = _nextPlaybackMaintenanceAt(now).millisecondsSinceEpoch;
+    var nextAt = _nextPlaybackMaintenanceAt(now);
+    if (due == 0) {
+      nextAt = DateTime(nextAt.year, nextAt.month + 1, nextAt.day);
+    }
+    final next = nextAt.millisecondsSinceEpoch;
     await localCache.put(
       _nextPlaybackStatsCompactAtMs,
       Platform.isAndroid && due == 0 ? -next : next,
