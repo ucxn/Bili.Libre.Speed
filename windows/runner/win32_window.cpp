@@ -149,8 +149,15 @@ bool Win32Window::Create(const std::wstring& title,
   return OnCreate();
 }
 
+void Win32Window::SetShowCommand(int show_command) {
+  show_command_ = show_command;
+}
+
 bool Win32Window::Show() {
-  return ShowWindow(window_handle_, SW_SHOWNORMAL);
+  if (IsWindowVisible(window_handle_)) {
+    return true;
+  }
+  return ShowWindow(window_handle_, show_command_);
 }
 
 // static
