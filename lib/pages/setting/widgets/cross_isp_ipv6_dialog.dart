@@ -5,7 +5,7 @@ import 'package:PiliBro/utils/storage_key.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
-const String kGreenPAsset = 'assets/images/logo/launcher_p_green.png';
+const String kGreenPAsset = 'assets/images/logo/p_green.png';
 
 Future<(int, int)?> _pickSharedTimeRange(
   BuildContext context,

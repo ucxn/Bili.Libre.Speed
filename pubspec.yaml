@@ -282,6 +282,8 @@ flutter:
   assets:
     - path: assets/images/
     - path: assets/images/logo/
+    - path: assets/images/logo/launcher/
+      platforms: [android]
     - path: assets/images/logo/ico/
       platforms: [windows]
     - path: assets/images/logo/desktop/

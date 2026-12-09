@@ -8,7 +8,7 @@ import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
-const _launcherAssetPrefix = 'assets/images/logo/launcher_';
+const _launcherAssetPrefix = 'assets/images/logo/launcher/launcher_';
 const _launcherExtensions = {'png', 'jpg', 'jpeg', 'webp'};
 
 const _desktopIconNames = <String, String>{
@@ -116,7 +116,7 @@ class _DesktopIconPageState extends State<DesktopIconPage> {
 
   String? _assetPath(String fileName) {
     if (_icons == null || !_icons!.contains(fileName)) return null;
-    return 'assets/images/logo/$fileName';
+    return 'assets/images/logo/launcher/$fileName';
   }
 
   Widget _iconPreview(String? fileName) {

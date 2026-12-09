@@ -127,7 +127,7 @@ val desktopIconResourcesTask = tasks.register<GenerateDesktopIconResources>(
     "generateDesktopIconResources",
 ) {
     iconSourceDirectory.set(
-        rootProject.projectDir.parentFile.resolve("assets/images/logo"),
+        rootProject.projectDir.parentFile.resolve("assets/images/logo/launcher"),
     )
     resourceDirectory.set(
         layout.buildDirectory.dir("generated/desktopIcon/res"),
