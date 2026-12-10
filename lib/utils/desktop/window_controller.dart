@@ -28,7 +28,6 @@ class WindowController {
   double? _opacity;
 
   final _setting = GStorage.setting;
-  bool _isMaximized = false;
   bool _isMinimized = false;
   set windowMaximizedPref(bool value) {
     _setting.put(SettingBoxKey.isWindowMaximized, value);
@@ -49,7 +48,6 @@ class WindowController {
     if (window == null) return;
     _window = window;
     _windowId = window.addListener(_windowListener);
-    _isMaximized = window.isMaximized;
   }
 
   void _windowListener(WindowEvent event) {
@@ -90,16 +88,17 @@ class WindowController {
         break;
       case WindowMaximizedEvent():
         _isMinimized = false;
-        windowMaximizedPref = _isMaximized = true;
+        windowMaximizedPref = true;
         break;
       case WindowRestoredEvent():
-        _isMinimized = false;
-        if (_isMaximized) {
-          windowMaximizedPref = _isMaximized = false;
-        }
-        if (pauseOnMinimize && _minimizedPlaying) {
-          _minimizedPlaying = false;
-          PlPlayerController.instance?.play();
+        if (_isMinimized) {
+          _isMinimized = false;
+          if (pauseOnMinimize && _minimizedPlaying) {
+            _minimizedPlaying = false;
+            PlPlayerController.instance?.play();
+          }
+        } else {
+          windowMaximizedPref = false;
         }
         break;
       case WindowMovedEvent():

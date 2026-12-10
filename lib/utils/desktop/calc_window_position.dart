@@ -94,9 +94,11 @@ final class _StartupInfoW extends Struct {
   external Pointer<Void> hStdError;
 }
 
-/// 检查 Windows 快捷方式是否要求以最小化启动
-bool windowsStartsMinimized() {
-  if (!Platform.isWindows) return false;
+enum WindowsStartupShow { normal, minimized, maximized }
+
+/// 读取 Windows 快捷方式传入的初始窗口显示方式
+WindowsStartupShow windowsStartupShow() {
+  if (!Platform.isWindows) return .normal;
   final si = calloc<_StartupInfoW>()..ref.cb = sizeOf<_StartupInfoW>();
   try {
     DynamicLibrary.open('kernel32.dll')
@@ -104,10 +106,12 @@ bool windowsStartsMinimized() {
           Void Function(Pointer<_StartupInfoW>),
           void Function(Pointer<_StartupInfoW>)
         >('GetStartupInfoW')(si);
-    return si.ref.dwFlags & 1 != 0 &&
-        (si.ref.wShowWindow == 2 ||
-            si.ref.wShowWindow == 6 ||
-            si.ref.wShowWindow == 7);
+    if (si.ref.dwFlags & 1 == 0) return .normal;
+    return switch (si.ref.wShowWindow) {
+      2 || 6 || 7 => .minimized,
+      3 => .maximized,
+      _ => .normal,
+    };
   } finally {
     calloc.free(si);
   }
