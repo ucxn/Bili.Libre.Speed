@@ -70,7 +70,7 @@ permissions:
 jobs:
   validate:
     name: 检查发布条件
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.use_local_7940hx && 'self-hosted' || 'ubuntu-latest' }}
     outputs:
       mac_ts: ${{ steps.check.outputs.mac_ts }}
       ios_ts: ${{ steps.check.outputs.ios_ts }}
@@ -83,7 +83,7 @@ jobs:
 
       - name: Validate
         id: check
-        shell: bash
+        shell: pwsh
         env:
           TAG: ${{ inputs.tag }}
           BUILD_NUMBER: ${{ inputs.build_number }}
@@ -92,34 +92,61 @@ jobs:
           BUILD_WIN_X64_PORTABLE: ${{ inputs.build_win_x64_portable }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ ! "${BUILD_NUMBER}" =~ ^(0|[1-9][0-9]*)$ ]]; then
-            echo "Build number 必须是 0 或正整数。"
+          $ErrorActionPreference = 'Stop'
+
+          if ($env:BUILD_NUMBER -notmatch '^(0|[1-9][0-9]*)$') {
+            Write-Host 'Build number 必须是 0 或正整数。'
             exit 1
-          fi
+          }
 
-          if [[ -n "${TAG}" ]]; then
-            if gh release view "${TAG}" >/dev/null 2>&1; then
-              echo "Release ${TAG} 已存在。"
+          if (-not [string]::IsNullOrEmpty($env:TAG)) {
+            $escapedTag = [Uri]::EscapeDataString($env:TAG)
+            $uri = "https://api.github.com/repos/$($env:GITHUB_REPOSITORY)/releases/tags/$escapedTag"
+            $headers = @{
+              Authorization = "Bearer $($env:GH_TOKEN)"
+              Accept        = 'application/vnd.github+json'
+              'User-Agent'  = 'PiliBro-CI'
+            }
+            $releaseExists = $false
+            try {
+              $resp = Invoke-WebRequest -Uri $uri -Headers $headers -Method Get
+              if ($resp.StatusCode -eq 200) { $releaseExists = $true }
+            } catch {
+              $code = $_.Exception.Response.StatusCode.value__
+              if ($code -ne 404) {
+                throw "检查 Release $($env:TAG) 失败（HTTP $code）：$($_.Exception.Message)"
+              }
+            }
+            if ($releaseExists) {
+              Write-Host "Release $($env:TAG) 已存在。"
               exit 1
-            fi
+            }
 
-            if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
-              echo "Tag ${TAG} 已存在。"
+            & git rev-parse -q --verify "refs/tags/$($env:TAG)" *> $null
+            if ($LASTEXITCODE -eq 0) {
+              Write-Host "Tag $($env:TAG) 已存在。"
               exit 1
-            fi
+            }
+            $global:LASTEXITCODE = 0
 
-            if [[ ! -f ".vscode/laptop.svg" ]]; then
-              echo ".vscode/laptop.svg 不存在，无法生成稳定的 Release 图标链接。"
+            if (-not (Test-Path -LiteralPath '.vscode/laptop.svg' -PathType Leaf)) {
+              Write-Host '.vscode/laptop.svg 不存在，无法生成稳定的 Release 图标链接。'
               exit 1
-            fi
-          fi
-          if [[ -n "${TAG}" && "${BUILD_ANDROID}" == "true" && "${BUILD_WIN_X64}" == "true" && "${BUILD_WIN_X64_PORTABLE}" == "true" ]]; then
-            echo "is_release=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "is_release=false" >> "$GITHUB_OUTPUT"
-          fi
-          echo "mac_ts=$(TZ=Asia/Shanghai date +%y%j%H%M)" >> "$GITHUB_OUTPUT"
-          echo "ios_ts=$(TZ=Asia/Shanghai date +%y%m%d-%H%M%S)" >> "$GITHUB_OUTPUT"
+            }
+          }
+
+          $isRelease = (-not [string]::IsNullOrEmpty($env:TAG)) -and
+            ($env:BUILD_ANDROID -eq 'true') -and
+            ($env:BUILD_WIN_X64 -eq 'true') -and
+            ($env:BUILD_WIN_X64_PORTABLE -eq 'true')
+          "is_release=$($isRelease.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+
+          $cst = [DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8))
+          $macTs = '{0}{1:D3}{2}' -f $cst.ToString('yy'), $cst.DayOfYear, $cst.ToString('HHmm')
+          $iosTs = $cst.ToString('yyMMdd-HHmmss')
+          "mac_ts=$macTs" >> $env:GITHUB_OUTPUT
+          "ios_ts=$iosTs" >> $env:GITHUB_OUTPUT
+          exit 0
 
   android:
     name: Android
@@ -935,7 +962,7 @@ jobs:
         (needs.linux_x64.result == 'success' || needs.linux_x64.result == 'skipped') &&
         (needs.win_arm64.result == 'success' || needs.win_arm64.result == 'skipped')
       }}
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     permissions:
       contents: write
     steps:
@@ -951,14 +978,16 @@ jobs:
           merge-multiple: true
 
       - name: 生成 Release 正文
-        shell: bash
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
           RELEASE_NOTES: ${{ inputs.release_notes }}
           EXTRA_TAGS: ${{ inputs.extra_tags }}
+          PYTHONUTF8: "1"
         run: |
-          python3 - <<'PY'
+          $ErrorActionPreference = 'Stop'
+          @'
           from pathlib import Path
           from urllib.parse import quote
           import os
@@ -1018,6 +1047,7 @@ jobs:
                       ["gh", "release", "view", etag, "--repo", repo, "--json", "body", "-q", ".body"],
                       capture_output=True,
                       text=True,
+                      encoding="utf-8",
                   )
                   if res.returncode != 0:
                       print(f"Warning: failed to fetch release {etag}: {res.stderr.strip()}")
@@ -1116,28 +1146,33 @@ jobs:
 
           body = "\n\n".join(part.strip() for part in parts if part.strip()) + "\n"
           Path("release_body.md").write_text(body, encoding="utf-8")
-          PY
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: 创建并发布 Release
-        shell: bash
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
         run: |
-          mapfile -d '' ASSETS < <(find release-assets -type f -print0)
-          if [[ ${#ASSETS[@]} -lt 5 ]]; then
-            echo "Expected at least Android + Windows release assets, found ${#ASSETS[@]}"
-            printf '%s\n' "${ASSETS[@]}"
+          $ErrorActionPreference = 'Stop'
+          $assets = @(Get-ChildItem -Path 'release-assets' -File -Recurse | ForEach-Object { $_.FullName })
+          if ($assets.Count -lt 5) {
+            Write-Host "Expected at least Android + Windows release assets, found $($assets.Count)"
+            $assets | ForEach-Object { Write-Host $_ }
             exit 1
-          fi
+          }
 
-          gh release create "${TAG}" \
-            --repo "ucxn/Bili.Libre.Speed" \
-            --target "${GITHUB_SHA}" \
-            --title "${TAG}" \
-            --notes-file release_body.md \
-            --draft \
-            "${ASSETS[@]}"
-          gh release edit "${TAG}" \
-            --repo "ucxn/Bili.Libre.Speed" \
+          & gh release create $env:TAG `
+            --repo 'ucxn/Bili.Libre.Speed' `
+            --target $env:GITHUB_SHA `
+            --title $env:TAG `
+            --notes-file 'release_body.md' `
+            --draft `
+            @assets
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          & gh release edit $env:TAG `
+            --repo 'ucxn/Bili.Libre.Speed' `
             --draft=false
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
