@@ -63,9 +63,12 @@ abstract final class DevicePresets {
             OrientationPolicyMode.brotherTech.index,
         SettingBoxKey.autoPlayEnable: true,
         SettingBoxKey.audioOutput: AudioOutput.defaultValue,
-      } else
+      } else ...{
         SettingBoxKey.orientationPolicyMode:
             OrientationPolicyMode.advanced.index,
+        SettingBoxKey.advancedAppInitialOrientation:
+            AppInitialOrientation.portraitUp.index,
+      },
       SettingBoxKey.horizontalScreen: false,
       SettingBoxKey.keyboardControl: true,
       SettingBoxKey.autoFullscreenMode: AutoFullscreenMode.off.index,

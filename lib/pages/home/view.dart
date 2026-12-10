@@ -10,6 +10,7 @@ import 'package:PiliBro/utils/audio_first_mode.dart';
 import 'package:PiliBro/utils/extension/get_ext.dart';
 import 'package:PiliBro/utils/extension/size_ext.dart';
 import 'package:PiliBro/utils/feed_back.dart';
+import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +27,7 @@ class _HomePageState extends CommonPageState<HomePage>
   late ColorScheme _colorScheme;
   final _homeController = Get.putOrFind(HomeController.new);
   final _mainController = Get.find<MainController>();
+  final _showRefreshBtn = Pref.showHomeRefreshBtn;
 
   @override
   bool get needsCorrection => _homeController.hideTopBar;
@@ -76,20 +78,42 @@ class _HomePageState extends CommonPageState<HomePage>
     } else {
       tabBar = const SizedBox(height: 6);
     }
+    Widget body = onBuild(
+      tabBarView(
+        controller: _homeController.tabController,
+        children: _homeController.tabs.map((e) => e.page).toList(),
+      ),
+    );
+    if (_showRefreshBtn) {
+      body = Stack(
+        children: [
+          body,
+          Positioned(
+            right: 16,
+            bottom: 16,
+            child: FloatingActionButton.small(
+              heroTag: null,
+              shape: const CircleBorder(),
+              tooltip: '刷新',
+              onPressed: () {
+                feedBack();
+                _homeController
+                  ..animateToTop()
+                  ..onRefresh();
+              },
+              child: const Icon(Icons.refresh_rounded),
+            ),
+          ),
+        ],
+      );
+    }
     return Column(
       children: [
         if (!_mainController.useSideBar &&
             MediaQuery.sizeOf(context).isPortrait)
           customAppBar(),
         tabBar,
-        Expanded(
-          child: onBuild(
-            tabBarView(
-              controller: _homeController.tabController,
-              children: _homeController.tabs.map((e) => e.page).toList(),
-            ),
-          ),
-        ),
+        Expanded(child: body),
       ],
     );
   }

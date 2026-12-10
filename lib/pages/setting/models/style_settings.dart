@@ -126,6 +126,14 @@ List<SettingsModel> get styleSettings => [
     leading: const Icon(Icons.zoom_in_outlined),
     onTap: _showUiScaleDialog,
   ),
+  SwitchModel(
+    title: '首页悬浮刷新按钮',
+    subtitle: '在首页右下角显示快捷刷新按钮',
+    leading: const Icon(Icons.refresh_rounded),
+    setKey: SettingBoxKey.showHomeRefreshBtn,
+    defaultVal: PlatformUtils.isDesktop,
+    needReboot: true,
+  ),
   const SwitchModel(
     title: '首页切换页面动画',
     leading: Icon(Icons.home_outlined),

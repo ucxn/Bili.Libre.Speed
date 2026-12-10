@@ -1168,6 +1168,11 @@ abstract final class Pref {
     defaultValue: PlatformUtils.isDesktop,
   );
 
+  static bool get showHomeRefreshBtn => _setting.get(
+    SettingBoxKey.showHomeRefreshBtn,
+    defaultValue: PlatformUtils.isDesktop,
+  );
+
   // 四个象限都是进度，分界线在一半
   static int get slideHorizontal =>
       _setting.get(SettingBoxKey.slideHorizontal, defaultValue: 0x155);

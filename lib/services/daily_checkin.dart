@@ -19,6 +19,18 @@ abstract final class DailyCheckin {
     headers: headers,
     extra: {'account': Accounts.main},);
 
+  static Future<void> _playUrl(String bvid, int cid) async {
+    try {
+      await VideoHttp.videoUrl(
+        bvid: bvid,
+        cid: cid,
+        qn: 129,
+        tryLook: !Accounts.video.isLogin && Pref.p1080,
+        videoType: .ugc,
+      );
+    } catch (_) {}
+  }
+
   static const _comics = [
     (28616, 492793), (29665, 570343), (28455, 529969), (28509, 485290),
     (27652, 401045), (26985, 359465), (26405, 366704), (28390, 481060),];
@@ -49,6 +61,7 @@ abstract final class DailyCheckin {
     try {
       if (await VideoHttp.videoIntro(bvid: 'BV1LZ6yBXESq')
           case Success(:final response) when response.cid != null) {
+        await _playUrl('BV1LZ6yBXESq', response.cid!);
         await VideoHttp.clickAndroid2(
           aid: response.aid,
           bvid: 'BV1LZ6yBXESq',
@@ -81,6 +94,7 @@ abstract final class DailyCheckin {
             bvid: 'BV19ZpB64E6D',
           ).timeout(const Duration(seconds: 3));
         } catch (_) {}
+        await _playUrl('BV19ZpB64E6D', 42718203610);
         await VideoHttp.clickAndroid2(
           aid: 117434824589788,
           bvid: 'BV19ZpB64E6D',
@@ -99,6 +113,7 @@ abstract final class DailyCheckin {
         );
         return true;
       }
+      await _playUrl('BV1SeEb67Ep1', 38931663468);
       await VideoHttp.clickAndroid2(
         aid: 116708236922363,
         bvid: 'BV1SeEb67Ep1',
