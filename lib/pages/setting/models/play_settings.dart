@@ -562,9 +562,6 @@ Future<void> showMaxVolumeDialog(
     value: Pref.maxVolume * 100,
     onChanged: (rawValue) {
       final maxVolume = (rawValue * 0.01).toPrecision(2);
-      if (Pref.desktopVolume > maxVolume) {
-        GStorage.setting.put(SettingBoxKey.desktopVolume, maxVolume);
-      }
       GStorage.setting
           .put(SettingBoxKey.maxVolume, maxVolume)
           .whenComplete(setState);

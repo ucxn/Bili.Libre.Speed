@@ -11,6 +11,7 @@ import 'package:PiliBro/models/common/nav_bar_config.dart';
 import 'package:PiliBro/pages/home/view.dart';
 import 'package:PiliBro/pages/audio/mini_player.dart';
 import 'package:PiliBro/pages/main/controller.dart';
+import 'package:PiliBro/services/pip_overlay_service.dart';
 import 'package:PiliBro/services/playback_stats_service.dart';
 import 'package:PiliBro/services/playback_archive_service.dart';
 import 'package:PiliBro/services/traffic_stats_service.dart';
@@ -128,6 +129,7 @@ class _MainAppState extends PopScopeState<MainApp>
   }
 
   Future<void> _flushTelemetryAndCloseStorage() async {
+    PipOverlayService.flush();
     await PlaybackStatsService.flush();
     await PlaybackArchiveService.waitForMaintenance();
     await TrafficStatsService.instance.dispose();

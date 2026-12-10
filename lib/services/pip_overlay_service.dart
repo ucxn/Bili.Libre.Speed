@@ -16,8 +16,42 @@ import 'package:media_kit_video/media_kit_video.dart';
 /// 交给浮在根 Overlay 上的小窗；点回去时页面复用同一个控制器，播放不中断。
 /// 没有小窗时这里只有一个静态字段，不占任何资源。
 abstract final class PipOverlayService {
+  static const _kLeft = 'pipLeft', _kTop = 'pipTop', _kScale = 'pipScale';
   static VideoDetailController? _ctr;
   static OverlayEntry? _entry;
+  static bool _loaded = false;
+  static bool _dirty = false;
+  static double? _savedLeft;
+  static double? _savedTop;
+  static double _savedScale = 1.0;
+
+  static void _ensureLoaded() {
+    if (_loaded) return;
+    _loaded = true;
+    final left = GStorage.localCache.get(_kLeft);
+    final top = GStorage.localCache.get(_kTop);
+    final scale = GStorage.localCache.get(_kScale);
+    if (left is num) _savedLeft = left.toDouble();
+    if (top is num) _savedTop = top.toDouble();
+    if (scale is num) _savedScale = scale.toDouble();
+  }
+
+  static void _remember(double? left, double? top, double scale) {
+    _savedLeft = left;
+    _savedTop = top;
+    _savedScale = scale;
+    _dirty = true;
+  }
+
+  static void flush() {
+    if (!_dirty) return;
+    _dirty = false;
+    GStorage.localCache.putAll({
+      _kLeft: _savedLeft,
+      _kTop: _savedTop,
+      _kScale: _savedScale,
+    });
+  }
 
   static bool get active => _ctr != null;
 
@@ -77,7 +111,6 @@ class _PipWindow extends StatefulWidget {
 class _PipWindowState extends State<_PipWindow> {
   static const _scales = [1.0, 1.5, 2.0];
   static const _ratio = 0.5625;
-  static const _kLeft = 'pipLeft', _kTop = 'pipTop', _kScale = 'pipScale';
 
   final VideoDetailController _ctr = PipOverlayService._ctr!;
   late final _player = _ctr.plPlayerController;
@@ -86,15 +119,10 @@ class _PipWindowState extends State<_PipWindow> {
   late PlayerStatus _status = _player.playerStatus;
   double? _left;
   double? _top;
-  double _scale = _readDouble(_kScale) ?? 1.0;
+  double _scale = 1.0;
   double _scaleStart = 1.0;
   bool _showControls = true;
   Timer? _hideTimer;
-
-  static double? _readDouble(String key) {
-    final v = GStorage.localCache.get(key);
-    return v is num ? v.toDouble() : null;
-  }
 
   double get _width => (_vertical ? _ratio : 1) * _baseLong * _scale;
   double get _height => (_vertical ? 1 : _ratio) * _baseLong * _scale;
@@ -103,8 +131,10 @@ class _PipWindowState extends State<_PipWindow> {
   @override
   void initState() {
     super.initState();
-    _left = _readDouble(_kLeft);
-    _top = _readDouble(_kTop);
+    PipOverlayService._ensureLoaded();
+    _left = PipOverlayService._savedLeft;
+    _top = PipOverlayService._savedTop;
+    _scale = PipOverlayService._savedScale;
     _player.addStatusLister(_onStatus);
     _restartHideTimer();
   }
@@ -151,12 +181,7 @@ class _PipWindowState extends State<_PipWindow> {
     _save();
   }
 
-  void _save() {
-    GStorage.localCache
-      ..put(_kLeft, _left)
-      ..put(_kTop, _top)
-      ..put(_kScale, _scale);
-  }
+  void _save() => PipOverlayService._remember(_left, _top, _scale);
 
   void _zoom(double next) => _scale = next.clamp(0.6, 3.0);
 

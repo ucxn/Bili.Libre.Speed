@@ -1168,11 +1168,6 @@ abstract final class Pref {
     defaultValue: PlatformUtils.isDesktop,
   );
 
-  static bool get showHomeRefreshBtn => _setting.get(
-    SettingBoxKey.showHomeRefreshBtn,
-    defaultValue: PlatformUtils.isDesktop,
-  );
-
   // 四个象限都是进度，分界线在一半
   static int get slideHorizontal =>
       _setting.get(SettingBoxKey.slideHorizontal, defaultValue: 0x155);
@@ -1851,8 +1846,6 @@ abstract final class Pref {
   static bool get showWindowTitleBar =>
       _setting.get(SettingBoxKey.showWindowTitleBar, defaultValue: true);
 
-  static double get desktopVolume =>
-      _setting.get(SettingBoxKey.desktopVolume, defaultValue: 1.0);
 
   /// 一键三连方案：0 默认(Web) / 1 改进(App) / 2 回退(Web失败自动切App)
   static int get tripleMode =>

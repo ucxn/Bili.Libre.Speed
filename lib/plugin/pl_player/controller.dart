@@ -124,9 +124,7 @@ class PlPlayerController
   final RxDouble _playbackSpeed = Pref.playSpeedDefault.obs;
   late final RxDouble _longPressSpeed = Pref.longPressSpeedDefault.obs;
 
-  final RxDouble volume = RxDouble(
-    PlatformUtils.isDesktop ? Pref.desktopVolume : 1.0,
-  );
+  final RxDouble volume = RxDouble(1.0);
   final setSystemBrightness = Pref.setSystemBrightness;
 
   final RxDouble brightness = (-1.0).obs;
@@ -162,11 +160,6 @@ class PlPlayerController
   int _heartDuration = 0;
   int? _clickedCid;
   int _lastPositionEventSecond = -1;
-  int _posSecStartUs = 0;
-  int _posSecEndUs = 0;
-  int _lastBufSecond = -1;
-  int _bufSecStartUs = 0;
-  int _bufSecEndUs = 0;
   final Stopwatch _positionClock = Stopwatch()..start();
   late final int _statsSampleTicks = _positionClock.frequency >> 1;
   int _nextStatsSampleTick = 0;
@@ -2009,18 +2002,12 @@ class PlPlayerController
         _rawPositionListener?.call(position);
 
         final positionUs = position.inMicroseconds;
-        if (positionUs < _posSecStartUs || positionUs >= _posSecEndUs) {
-          final int posInSeconds;
-          if (positionUs >= _posSecEndUs &&
-              positionUs < _posSecEndUs + 1000000) {
-            posInSeconds = _lastPositionEventSecond + 1;
-            _posSecStartUs = _posSecEndUs;
-            _posSecEndUs += 1000000;
-          } else {
-            posInSeconds = positionUs ~/ 1000000;
-            _posSecStartUs = posInSeconds * 1000000;
-            _posSecEndUs = _posSecStartUs + 1000000;
-          }
+        final lastSecond = _lastPositionEventSecond;
+        final secondStartUs = lastSecond * Duration.microsecondsPerSecond;
+        if (lastSecond < 0 ||
+            positionUs < secondStartUs ||
+            positionUs >= secondStartUs + Duration.microsecondsPerSecond) {
+          final posInSeconds = positionUs ~/ Duration.microsecondsPerSecond;
           _lastPositionEventSecond = posInSeconds;
           if (_hwdecWatchWords.isNotEmpty && ticks >= _nextHwdecWatchTick) {
             _nextHwdecWatchTick = ticks + _hwdecWatchTicks;
@@ -2061,21 +2048,7 @@ class PlPlayerController
         _updateIOSPip();
       }),
       stream.buffer.listen((Duration buffer) {
-        final bufUs = buffer.inMicroseconds;
-        if (bufUs < _bufSecStartUs || bufUs >= _bufSecEndUs) {
-          final int bufSec;
-          if (bufUs >= _bufSecEndUs && bufUs < _bufSecEndUs + 1000000) {
-            bufSec = _lastBufSecond + 1;
-            _bufSecStartUs = _bufSecEndUs;
-            _bufSecEndUs += 1000000;
-          } else {
-            bufSec = bufUs ~/ 1000000;
-            _bufSecStartUs = bufSec * 1000000;
-            _bufSecEndUs = _bufSecStartUs + 1000000;
-          }
-          _lastBufSecond = bufSec;
-          buffered.value = bufSec;
-        }
+        buffered.value = buffer.inSeconds;
       }),
       stream.buffering.listen((bool buffering) {
         PlaybackStatsService.updateBuffering(
@@ -2409,9 +2382,6 @@ class PlPlayerController
     volumeTimer = Timer(const Duration(milliseconds: 200), () {
       volumeIndicator.value = false;
       volumeInterceptEventStream = false;
-      if (PlatformUtils.isDesktop) {
-        setting.put(SettingBoxKey.desktopVolume, volume.toPrecision(3));
-      }
     });
   }
 

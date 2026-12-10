@@ -59,14 +59,13 @@ abstract final class WatchLogService {
 
   static Future<void> _line(String json) {
     if (_ac != null) {
-      return _hot.writeAsString('$json\n', mode: FileMode.append, flush: true);
+      return _hot.writeAsString('$json\n', mode: FileMode.append);
     }
     _ac = Accounts.main.mid;
     _from = DateTime.now().millisecondsSinceEpoch;
     return _hot.writeAsString(
       '{"from":$_from,"ac":$_ac}\n$json\n',
       mode: FileMode.append,
-      flush: true,
     );
   }
 
@@ -91,10 +90,8 @@ abstract final class WatchLogService {
         final t1 = rec.remove('t1');
         final body = _encode(rec, viewer);
         if (body != _lastCheckpoint) {
-          final tmp = File('${_open.path}.tmp');
           rec['t1'] = t1!;
-          await tmp.writeAsString(jsonEncode(rec), flush: true);
-          await tmp.rename(_open.path);
+          await _open.writeAsString(jsonEncode(rec));
           _lastCheckpoint = body;
         } else {
           rec['t1'] = t1!;
