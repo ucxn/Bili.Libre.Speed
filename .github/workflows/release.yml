@@ -67,6 +67,10 @@ on:
 permissions:
   contents: read
 
+env:
+  version: ""
+  artifact_version: ""
+
 jobs:
   validate:
     name: 检查发布条件

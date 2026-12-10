@@ -73,8 +73,7 @@ abstract final class Pref {
   );
 
   static Set<int> get blackMids => Set<int>.from(
-    _localCache.get(LocalCacheKey.blackMids, defaultValue: const <int>{})
-        as Iterable,
+    (_localCache.get(LocalCacheKey.blackMids) as Iterable?) ?? const <int>{},
   );
 
   static set blackMids(Set<int> blackMidsSet) =>
@@ -1160,6 +1159,11 @@ abstract final class Pref {
 
   static bool get showBottomVolume => _setting.get(
     SettingBoxKey.showBottomVolume,
+    defaultValue: PlatformUtils.isDesktop,
+  );
+
+  static bool get showHomeRefreshBtn => _setting.get(
+    SettingBoxKey.showHomeRefreshBtn,
     defaultValue: PlatformUtils.isDesktop,
   );
 

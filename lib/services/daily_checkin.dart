@@ -63,9 +63,9 @@ abstract final class DailyCheckin {
           case Success(:final response) when response.cid != null) {
         await _playUrl('BV1LZ6yBXESq', response.cid!);
         await VideoHttp.clickAndroid2(
-          aid: response.aid,
+          aid: 115989618360675,
           bvid: 'BV1LZ6yBXESq',
-          cid: response.cid!,
+          cid: 35732918037,
         );
       }
     } catch (_) {}

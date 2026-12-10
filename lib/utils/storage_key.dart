@@ -273,6 +273,7 @@ abstract final class SettingBoxKey {
       slideHorizontal = 'slideHorizontal',
       enableScrollVolume = 'enableScrollVolume',
       showBottomVolume = 'showBottomVolume',
+      showHomeRefreshBtn = 'showHomeRefreshBtn',
       retryCount = 'retryCount',
       retryDelay = 'retryDelay',
       liveQuality = 'liveQuality',
