@@ -14,7 +14,11 @@ import 'package:material_ui/material_ui.dart';
 class BlackListController
     extends CommonListController<BlackListData, BlackListItem> {
   int? _total;
-  late final Set<int> blackMids = Pref.blackMids;
+  Set<int>? _blackMids;
+  Set<int>? _initialBlackMids;
+
+  Set<int> get blackMids =>
+      _blackMids ??= Set<int>.of(_initialBlackMids = Pref.blackMids);
 
   @override
   void onInit() {
@@ -65,6 +69,12 @@ class BlackListController
   @override
   void onClose() {
     super.onClose();
-    Pref.blackMids = blackMids;
+    final loaded = _blackMids;
+    final initial = _initialBlackMids;
+    if (loaded != null &&
+        initial != null &&
+        (loaded.length != initial.length || !loaded.containsAll(initial))) {
+      Pref.blackMids = loaded;
+    }
   }
 }

@@ -3,6 +3,17 @@ import 'package:PiliBro/http/video.dart';
 import 'package:PiliBro/models/common/video/video_type.dart';
 import 'package:PiliBro/models/video/play/url.dart';
 
+typedef _LastVideo = ({
+  String bvid,
+  int cid,
+  int quality,
+  String preferredCodec,
+  VideoType videoType,
+  bool tryLook,
+  int? epId,
+  int? seasonId,
+});
+
 class CdnLastVideoSnapshot {
   const CdnLastVideoSnapshot({
     required this.playUrl,
@@ -27,7 +38,7 @@ class CdnLastVideoSnapshot {
 }
 
 abstract final class CdnLastVideoService {
-  static Map<String, dynamic>? _latest;
+  static _LastVideo? _latest;
 
   static Future<void> remember({
     required String bvid,
@@ -38,54 +49,38 @@ abstract final class CdnLastVideoService {
     required bool tryLook,
     int? epId,
     int? seasonId,
-  }) async {
-    _latest = <String, dynamic>{
-      'bvid': bvid,
-      'cid': cid,
-      'quality': quality,
-      'preferredCodec': preferredCodec,
-      'videoType': videoType.name,
-      'tryLook': tryLook,
-      'epId': epId,
-      'seasonId': seasonId,
-    };
+  }) {
+    _latest = (
+      bvid: bvid,
+      cid: cid,
+      quality: quality,
+      preferredCodec: preferredCodec,
+      videoType: videoType,
+      tryLook: tryLook,
+      epId: epId,
+      seasonId: seasonId,
+    );
+    return Future<void>.value();
   }
 
   static Future<CdnLastVideoSnapshot?> load() async {
     final raw = _latest;
-    if (raw is! Map) return null;
-
-    final bvid = raw['bvid']?.toString();
-    final cid = (raw['cid'] as num?)?.toInt();
-    final quality = (raw['quality'] as num?)?.toInt();
-    final typeName = raw['videoType']?.toString();
-    if (bvid == null || cid == null || quality == null || typeName == null) {
-      return null;
-    }
-
-    VideoType? type;
-    for (final item in VideoType.values) {
-      if (item.name == typeName) {
-        type = item;
-        break;
-      }
-    }
-    if (type == null) return null;
+    if (raw == null) return null;
 
     final result = await VideoHttp.videoUrl(
-      bvid: bvid,
-      cid: cid,
-      qn: quality,
-      epid: raw['epId'],
-      seasonId: raw['seasonId'],
-      tryLook: raw['tryLook'] == true,
-      videoType: type,
+      bvid: raw.bvid,
+      cid: raw.cid,
+      qn: raw.quality,
+      epid: raw.epId,
+      seasonId: raw.seasonId,
+      tryLook: raw.tryLook,
+      videoType: raw.videoType,
     );
     if (result case Success(:final response)) {
       final snapshot = CdnLastVideoSnapshot(
         playUrl: response,
-        quality: quality,
-        preferredCodec: raw['preferredCodec']?.toString(),
+        quality: raw.quality,
+        preferredCodec: raw.preferredCodec,
       );
       return snapshot.videos.isEmpty ? null : snapshot;
     }
