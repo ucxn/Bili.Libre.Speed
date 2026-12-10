@@ -7,7 +7,6 @@ import 'package:PiliBro/models_new/blacklist/list.dart';
 import 'package:PiliBro/pages/common/common_list_controller.dart';
 import 'package:PiliBro/utils/accounts.dart';
 import 'package:PiliBro/utils/extension/num_ext.dart';
-import 'package:PiliBro/utils/global_data.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,7 +14,7 @@ import 'package:material_ui/material_ui.dart';
 class BlackListController
     extends CommonListController<BlackListData, BlackListItem> {
   int? _total;
-  final blackMids = GlobalData().blackMids;
+  late final Set<int> blackMids = Pref.blackMids;
 
   @override
   void onInit() {
@@ -66,9 +65,6 @@ class BlackListController
   @override
   void onClose() {
     super.onClose();
-    if (loadingState.value case Success(:final response?)) {
-      blackMids.addAll(response.map((e) => e.mid!));
-    }
     Pref.blackMids = blackMids;
   }
 }

@@ -68,7 +68,6 @@ abstract final class AudioLogService {
     await _hot.writeAsString(
       '${_encode(item)}\n',
       mode: FileMode.append,
-      flush: true,
     );
   });
 

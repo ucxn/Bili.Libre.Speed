@@ -32,7 +32,6 @@ import 'package:PiliBro/utils/app_sign.dart';
 import 'package:PiliBro/utils/bili_device.dart';
 import 'package:PiliBro/utils/bili_session.dart';
 import 'package:PiliBro/utils/extension/string_ext.dart';
-import 'package:PiliBro/utils/global_data.dart';
 import 'package:PiliBro/utils/id_utils.dart';
 import 'package:PiliBro/utils/login_utils.dart';
 import 'package:PiliBro/utils/recommend_filter.dart';
@@ -107,12 +106,7 @@ abstract final class VideoHttp {
   }
 
   static bool _filterWebRcmd(dynamic i) {
-    if (i['goto'] != 'av') return true;
-    if (i['owner'] != null &&
-        GlobalData().blackMids.contains(i['owner']['mid'])) {
-      return true;
-    }
-    return false;
+    return i['goto'] != 'av';
   }
 
   static bool _filterAppRcmd(dynamic i) {
@@ -121,10 +115,6 @@ abstract final class VideoHttp {
         i['card_goto'] == 'ad_web_s' ||
         i['ad_info'] != null ||
         i['can_play'] != 1) {
-      return true;
-    }
-    if (i['args'] != null &&
-        GlobalData().blackMids.contains(i['args']['up_id'])) {
       return true;
     }
     if (enableFilter &&
@@ -286,7 +276,6 @@ abstract final class VideoHttp {
   }
 
   static bool _filterHotAndRank(dynamic i) {
-    if (GlobalData().blackMids.contains(i['owner']['mid'])) return false;
     if (RecommendFilter.filterHot(
       i['title'],
       i['stat']['like'],
@@ -496,10 +485,8 @@ abstract final class VideoHttp {
       if (data == null) return const Success(null);
       // 相关视频没有已关注标签，无从豁免
       final filter = RecommendFilter.scope & 2 != 0;
-      final blackMids = GlobalData().blackMids;
       final list = <HotVideoItemModel>[];
       for (final raw in data) {
-        if (blackMids.contains(raw['owner']?['mid'])) continue;
         final item = HotVideoItemModel.fromJson(raw);
         if (!filter || !RecommendFilter.filterAll(item)) list.add(item);
       }

@@ -11,7 +11,7 @@ class GlobalData {
     }
   }
 
-  Set<int> blackMids = Pref.blackMids;
+  final Set<int> blackMids = const <int>{};
 
   bool dynamicsWaterfallFlow = Pref.dynamicsWaterfallFlow;
 
@@ -29,5 +29,5 @@ class GlobalData {
 
 extension IterableExt<E> on Iterable<E> {
   Iterable<E> whereNotBlocked(Object? /* mid */ Function(E element) test) =>
-      where((e) => !GlobalData().blackMids.contains(test(e)));
+      this;
 }

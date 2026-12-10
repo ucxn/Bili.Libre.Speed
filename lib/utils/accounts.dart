@@ -30,12 +30,7 @@ abstract final class Accounts {
   // static set main(Account account) => set(AccountType.main, account);
 
   static Future<void> init() async {
-    account = await Hive.openBox(
-      'account',
-      compactionStrategy: (int entries, int deletedEntries) {
-        return deletedEntries > 2;
-      },
-    );
+    account = await Hive.openBox('account');
   }
 
   static Future<void> refresh() {

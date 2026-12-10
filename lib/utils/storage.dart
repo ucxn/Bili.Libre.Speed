@@ -231,13 +231,9 @@ abstract final class GStorage {
       return;
     }
     await cdnDiagnosticsFile.parent.create(recursive: true);
-    final temp = File('${cdnDiagnosticsFile.path}.tmp');
-    await temp.writeAsString(
+    await cdnDiagnosticsFile.writeAsString(
       jsonEncode({'databaseVersion': databaseVersion, 'records': records}),
-      flush: true,
     );
-    if (await cdnDiagnosticsFile.exists()) await cdnDiagnosticsFile.delete();
-    await temp.rename(cdnDiagnosticsFile.path);
   }
 
   // The hot stats box rewrites whole shards every flush; the default policy
@@ -273,17 +269,13 @@ abstract final class GStorage {
     await cdnDiagnosticsHistoryFile.writeAsString(
       '${jsonEncode({'databaseVersion': databaseVersion, 'records': records})}\n',
       mode: FileMode.append,
-      flush: true,
     );
     // One line per speed-test run; keep only the newest runs.
     final lines = await cdnDiagnosticsHistoryFile.readAsLines();
     if (lines.length > _cdnHistoryRuns) {
-      final temp = File('${cdnDiagnosticsHistoryFile.path}.tmp');
-      await temp.writeAsString(
+      await cdnDiagnosticsHistoryFile.writeAsString(
         '${lines.sublist(lines.length - _cdnHistoryRuns).join('\n')}\n',
-        flush: true,
       );
-      await temp.rename(cdnDiagnosticsHistoryFile.path);
     }
   }
 
@@ -306,8 +298,7 @@ abstract final class GStorage {
 
     final runs = grouped.keys.toList()..sort();
     await cdnDiagnosticsHistoryFile.parent.create(recursive: true);
-    final temp = File('${cdnDiagnosticsHistoryFile.path}.tmp');
-    final sink = temp.openWrite();
+    final sink = cdnDiagnosticsHistoryFile.openWrite();
     try {
       for (final run in runs) {
         sink.writeln(
@@ -318,13 +309,8 @@ abstract final class GStorage {
         );
       }
     } finally {
-      await sink.flush();
       await sink.close();
     }
-    if (await cdnDiagnosticsHistoryFile.exists()) {
-      await cdnDiagnosticsHistoryFile.delete();
-    }
-    await temp.rename(cdnDiagnosticsHistoryFile.path);
   }
 
   static Future<num?> init() async {
@@ -333,28 +319,13 @@ abstract final class GStorage {
 
     await Future.wait([
       // 登录用户信息
-      Hive.openBox<UserInfoData>(
-        'userInfo',
-        compactionStrategy: (int entries, int deletedEntries) {
-          return deletedEntries > 2;
-        },
-      ).then((res) => userInfo = res),
+      Hive.openBox<UserInfoData>('userInfo').then((res) => userInfo = res),
       // 本地缓存
-      Hive.openBox(
-        'localCache',
-        compactionStrategy: (int entries, int deletedEntries) {
-          return deletedEntries > 4;
-        },
-      ).then((res) => localCache = res),
+      Hive.openBox('localCache').then((res) => localCache = res),
       // 设置
       Hive.openBox('setting').then((res) => setting = res),
       // 搜索历史
-      Hive.openBox(
-        'historyWord',
-        compactionStrategy: (int entries, int deletedEntries) {
-          return deletedEntries > 10;
-        },
-      ).then((res) => historyWord = res),
+      Hive.openBox('historyWord').then((res) => historyWord = res),
       // 视频设置
       Hive.openBox('video').then((res) => video = res),
       Hive.openBox('commentHelper').then((res) => commentHelper = res),
@@ -369,7 +340,6 @@ abstract final class GStorage {
       : (_watchProgressInitFuture ??= Hive.openBox<int>(
           'watchProgress',
           keyComparator: _intStrDescKeyComparator,
-          compactionStrategy: (entries, deletedEntries) => deletedEntries > 4,
         ).then((res) => _watchProgress = res));
 
   static Future<Box<Uint8List>?> ensureReply() {
@@ -378,7 +348,6 @@ abstract final class GStorage {
     return _replyInitFuture ??= Hive.openBox<Uint8List>(
       'reply',
       keyComparator: _intStrDescKeyComparator,
-      compactionStrategy: (entries, deletedEntries) => deletedEntries > 10,
     ).then((res) => reply = res);
   }
 
@@ -510,9 +479,6 @@ abstract final class GStorage {
       final restored = await Hive.openBox<Uint8List>(
         'reply',
         keyComparator: _intStrDescKeyComparator,
-        compactionStrategy: (entries, deletedEntries) {
-          return deletedEntries > 10;
-        },
       );
       if (wasOpen && Pref.saveReply) {
         reply = restored;
@@ -525,9 +491,6 @@ abstract final class GStorage {
         reply = await Hive.openBox<Uint8List>(
           'reply',
           keyComparator: _intStrDescKeyComparator,
-          compactionStrategy: (entries, deletedEntries) {
-            return deletedEntries > 10;
-          },
         );
       }
       rethrow;

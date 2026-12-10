@@ -75,7 +75,7 @@ class LiveRoomController extends GetxController {
   void startLiveTimer() {
     if (liveTime.value != null) {
       liveTimeTimer ??= Timer.periodic(
-        const Duration(minutes: 5),
+        const Duration(milliseconds: 114514),
         (_) => liveTime.refresh(),
       );
     }

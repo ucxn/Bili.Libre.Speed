@@ -2,7 +2,6 @@ import 'package:PiliBro/http/loading_state.dart';
 import 'package:PiliBro/http/video.dart';
 import 'package:PiliBro/models/common/video/video_type.dart';
 import 'package:PiliBro/models/video/play/url.dart';
-import 'package:PiliBro/utils/storage.dart';
 
 class CdnLastVideoSnapshot {
   const CdnLastVideoSnapshot({
@@ -28,7 +27,7 @@ class CdnLastVideoSnapshot {
 }
 
 abstract final class CdnLastVideoService {
-  static const _key = 'cdn:lastPlayedVideo';
+  static Map<String, dynamic>? _latest;
 
   static Future<void> remember({
     required String bvid,
@@ -40,7 +39,7 @@ abstract final class CdnLastVideoService {
     int? epId,
     int? seasonId,
   }) async {
-    await GStorage.video.put(_key, <String, dynamic>{
+    _latest = <String, dynamic>{
       'bvid': bvid,
       'cid': cid,
       'quality': quality,
@@ -49,11 +48,11 @@ abstract final class CdnLastVideoService {
       'tryLook': tryLook,
       'epId': epId,
       'seasonId': seasonId,
-    });
+    };
   }
 
   static Future<CdnLastVideoSnapshot?> load() async {
-    final raw = GStorage.video.get(_key);
+    final raw = _latest;
     if (raw is! Map) return null;
 
     final bvid = raw['bvid']?.toString();
