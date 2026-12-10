@@ -318,11 +318,10 @@ abstract final class BackupService {
         jsonDecode(await files.single.readAsString());
     switch (part) {
       case BackupPart.settings:
-        // 备份里没有的盒子保持原样，不清空
+        // 按存在键增量覆盖，不清空原盒，支持局部 JSON 导入且不误伤未包含项
         final Map boxes = await decoded();
         for (final box in [GStorage.setting, GStorage.video]) {
           if (boxes[box.name] case final Map values) {
-            await box.clear();
             await box.putAll(values);
           }
         }
@@ -348,13 +347,16 @@ abstract final class BackupService {
         final history = {...?cache.get(LocalCacheKey.launchYears) as Map?};
         final stamp =
             cache.get(LocalCacheKey.launchDay, defaultValue: 0) as int;
+        final now = DateTime.now().subtract(const Duration(hours: 4));
+        final curYear = stamp != 0 ? stamp ~/ 10000000 : now.year;
+        final curBase = stamp != 0
+            ? stamp - stamp % 1000
+            : (now.year * 10000 + now.month * 100 + now.day) * 1000;
+        final curDays = stamp != 0 ? stamp % 1000 : 0;
         for (final MapEntry(:key, :value) in years.entries) {
-          if (key == '${stamp ~/ 10000000}') {
-            if (value > stamp % 1000) {
-              await cache.put(
-                LocalCacheKey.launchDay,
-                stamp - stamp % 1000 + value,
-              );
+          if (key == '$curYear') {
+            if (value > curDays) {
+              await cache.put(LocalCacheKey.launchDay, curBase + (value as int));
             }
           } else if (value > (history[key] ?? 0)) {
             history[key] = value;
@@ -459,9 +461,16 @@ abstract final class BackupService {
       try {
         return await restore(
           await receive(manifest, chosen, dir, (name, target) async {
+            final entry = archive.find(name);
+            if (entry == null) {
+              throw FormatException('备份缺少 $name');
+            }
             final output = OutputFileStream(target.path);
-            archive.find(name)!.writeContent(output);
-            await output.close();
+            try {
+              entry.writeContent(output);
+            } finally {
+              await output.close();
+            }
           }),
           password: password,
         );

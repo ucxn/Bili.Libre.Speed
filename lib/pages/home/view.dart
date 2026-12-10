@@ -89,19 +89,22 @@ class _HomePageState extends CommonPageState<HomePage>
         children: [
           body,
           Positioned(
-            right: 16,
-            bottom: 16,
-            child: FloatingActionButton.small(
-              heroTag: null,
-              shape: const CircleBorder(),
-              tooltip: '刷新',
-              onPressed: () {
-                feedBack();
-                _homeController
-                  ..animateToTop()
-                  ..onRefresh();
-              },
-              child: const Icon(Icons.refresh_rounded),
+            right: 24,
+            bottom: 56,
+            child: SizedBox.square(
+              dimension: 48,
+              child: FloatingActionButton(
+                heroTag: null,
+                elevation: 4,
+                shape: const CircleBorder(),
+                tooltip: '刷新',
+                onPressed: () {
+                  feedBack();
+                  _homeController
+                    ..animateToTop()
+                    ..onRefresh();
+                },
+                child: const Icon(Icons.refresh_rounded, size: 24),),
             ),
           ),
         ],
