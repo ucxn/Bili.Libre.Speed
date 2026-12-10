@@ -4,6 +4,7 @@
 
 import 'dart:collection';
 import 'dart:io' show File;
+import 'dart:typed_data';
 
 class DanmakuPinyinEncoder {
   // The dictionary is parsed eagerly so encode() can stay synchronous inside
@@ -20,11 +21,13 @@ class DanmakuPinyinEncoder {
 
   static const String _assetPath = 'assets/danmaku_merge/pinyin_dict.txt';
   static const int _tokenBase = 0xE000;
+  static const int _tableMin = 0x4E00;
+  static const int _tableSize = 0x9FA0 - 0x4E00 + 1;
 
   static String get assetPath => _assetPath;
 
   final Map<String, List<int>> _cache = HashMap<String, List<int>>();
-  final Map<int, List<int>> _dict = HashMap<int, List<int>>();
+  final Uint16List _table = Uint16List(_tableSize);
 
   List<int> encode(String text) {
     return _cache.putIfAbsent(text, () {
@@ -32,16 +35,19 @@ class DanmakuPinyinEncoder {
       // private-use tokens and lowercase ASCII for mixed-language matching.
       final tokens = <int>[];
       for (final rune in text.runes) {
-        final mapped = _dict[rune];
-        if (mapped != null) {
-          tokens.addAll(mapped);
-        } else {
-          if (rune >= 0x41 && rune <= 0x5A) {
-            tokens.add(rune + 32);
-          } else {
-            tokens.add(rune);
+        final idx = rune - _tableMin;
+        if (idx >= 0 && idx < _tableSize) {
+          final packed = _table[idx];
+          if (packed != 0) {
+            tokens.add(_tokenBase + (packed & 0xFF));
+            final secondary = packed >> 8;
+            if (secondary != 0) {
+              tokens.add(_tokenBase + secondary);
+            }
+            continue;
           }
         }
+        tokens.add((rune >= 0x41 && rune <= 0x5A) ? (rune | 32) : rune);
       }
       return tokens;
     });
@@ -58,14 +64,12 @@ class DanmakuPinyinEncoder {
       if (match == null) {
         continue;
       }
-      final codePoint = int.parse(match.group(1)!, radix: 16);
-      final primary = int.parse(match.group(2)!);
-      final secondary = int.parse(match.group(3)!);
-      final tokens = <int>[_tokenBase + primary];
-      if (secondary != 0) {
-        tokens.add(_tokenBase + secondary);
+      final idx = int.parse(match.group(1)!, radix: 16) - _tableMin;
+      if (idx >= 0 && idx < _tableSize) {
+        final primary = int.parse(match.group(2)!);
+        final secondary = int.parse(match.group(3)!);
+        _table[idx] = primary | (secondary << 8);
       }
-      _dict[codePoint] = List<int>.unmodifiable(tokens);
     }
   }
 }

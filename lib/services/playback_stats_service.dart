@@ -1908,13 +1908,11 @@ abstract final class PlaybackStatsService {
       final speed = _rateKey;
       final nominalMediaUs = wallUs * _nominalRate;
       final rateMediaUs = wallUs * _rate;
-      final doubledRateUs = rateMediaUs * 2;
-      final toleranceUs = doubledRateUs > 2000000
-          ? doubledRateUs.round()
-          : 2000000;
+      final maxDeltaUs = rateMediaUs > 1000000.0
+          ? rateMediaUs * 3.0
+          : rateMediaUs + 2000000.0;
       final discontinuity =
-          mediaDeltaUs < -_seekThresholdUs ||
-          mediaDeltaUs > rateMediaUs + toleranceUs;
+          mediaDeltaUs < -_seekThresholdUs || mediaDeltaUs > maxDeltaUs;
       int mediaAdvanceUs;
       var rewindPlaybackUs = 0;
       var rewindMediaAdvanceUs = 0;

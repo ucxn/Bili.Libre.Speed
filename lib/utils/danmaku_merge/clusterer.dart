@@ -244,9 +244,13 @@ class DanmakuClusterer {
   }
 
   DanmakuMergeCandidate _pickRepresentativePeer(DanmakuMergeCluster cluster) {
-    final index = ((cluster.peers.length * config.representativePercent) / 100)
-        .floor()
-        .clamp(0, cluster.peers.length - 1);
+    final len = cluster.peers.length;
+    var index = (len * config.representativePercent) ~/ 100;
+    if (index < 0) {
+      index = 0;
+    } else if (index >= len) {
+      index = len - 1;
+    }
     return cluster.peers[index];
   }
 
@@ -270,6 +274,6 @@ class DanmakuClusterer {
     }
 
     bestTexts.sort((a, b) => a.length.compareTo(b.length));
-    return bestTexts[bestTexts.length ~/ 2];
+    return bestTexts[bestTexts.length >> 1];
   }
 }
