@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:PiliBro/pages/main/controller.dart';
 import 'package:PiliBro/utils/storage.dart';
 import 'package:flutter/foundation.dart';
@@ -6,7 +8,9 @@ import 'package:get/get.dart';
 abstract final class CommentHelperService {
   static const uid = 0;
   static const name = '哥哥科技小助手';
-  static const avatarAsset = 'assets/images/brotech_comment_helper.jpg';
+  static final avatarAsset = Platform.isAndroid
+      ? 'assets/images/logo/launcher/launcher_realoriginalpic.jpg'
+      : 'assets/images/logo/desktop/logo_2.jpg';
 
   static final ValueNotifier<int> revision = ValueNotifier(0);
 

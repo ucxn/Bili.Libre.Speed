@@ -257,12 +257,12 @@ flutter_launcher_icons:
   android: true
   ios: true
   remove_alpha_ios: true
-  image_path: assets/images/logo/logo_2.png
-  image_path_android: assets/images/logo/logo_2.png
+  image_path: assets/images/logo/desktop/logo_2.jpg
+  image_path_android: assets/images/logo/desktop/logo_2.jpg
   image_path_ios: assets/images/logo/logo.png
   adaptive_icon_background: "#ffffff"
-  adaptive_icon_foreground: assets/images/logo/logo_2.png
-  adaptive_icon_monochrome: assets/images/logo/logo_2.png
+  adaptive_icon_foreground: assets/images/logo/desktop/logo_2.jpg
+  adaptive_icon_monochrome: assets/images/logo/desktop/logo_2.jpg
   macos:
     generate: true
     image_path: assets/images/logo/logo.png
@@ -273,8 +273,8 @@ flutter_native_splash:
     color_dark: "#212121"
   color: "#ffffff"
   color_dark: "#212121"
-  image: assets/images/logo/logo_2.png
-  image_dark: assets/images/logo/logo_2.png
+  image: assets/images/logo/desktop/logo_2.jpg
+  image_dark: assets/images/logo/desktop/logo_2.jpg
 
 flutter:
   uses-material-design: true
@@ -288,6 +288,8 @@ flutter:
       platforms: [windows]
     - path: assets/images/logo/desktop/
       platforms: [linux, macos]
+    - path: assets/images/logo/desktop/logo_2.jpg
+      platforms: [windows, ios]
     - path: assets/images/live/
     - path: assets/images/paycoins/
     - path: assets/shaders/

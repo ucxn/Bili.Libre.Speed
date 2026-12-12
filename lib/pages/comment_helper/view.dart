@@ -35,7 +35,7 @@ class CommentHelperPage extends StatelessWidget {
                           children: [
                             Row(
                               children: [
-                                const CircleAvatar(
+                                CircleAvatar(
                                   radius: 18,
                                   backgroundImage: AssetImage(
                                     CommentHelperService.avatarAsset,

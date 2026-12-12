@@ -121,7 +121,7 @@ class _DesktopIconPageState extends State<DesktopIconPage> {
 
   Widget _iconPreview(String? fileName) {
     final asset = fileName == null
-        ? 'assets/images/logo/logo_2.png'
+        ? 'assets/images/logo/launcher/launcher_realoriginalpic.jpg'
         : _assetPath(fileName);
     if (asset == null) {
       return const SizedBox(

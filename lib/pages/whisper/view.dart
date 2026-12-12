@@ -114,7 +114,7 @@ class _WhisperPageState extends State<WhisperPage> {
                       16 + padding.right,
                       4,
                     ),
-                    leading: const CircleAvatar(
+                    leading: CircleAvatar(
                       backgroundImage: AssetImage(
                         CommentHelperService.avatarAsset,
                       ),
