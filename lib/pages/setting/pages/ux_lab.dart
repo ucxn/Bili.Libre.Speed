@@ -83,7 +83,7 @@ class _UxLabPageState extends State<UxLabPage> {
             resumeAction: BrotherDirectionAction.keepCurrent,
             runtimeMode: isAuto
                 ? BrotherRuntimeMode.user
-                : BrotherRuntimeMode.locked,
+                : BrotherRuntimeMode.followSystemAllowed,
           )
           .toStorage(),
       SettingBoxKey.brotherWindowedResumeOverrideMask: isAuto
@@ -100,6 +100,13 @@ class _UxLabPageState extends State<UxLabPage> {
           BrotherDirectionAction.video.index,
       SettingBoxKey.brotherFullscreenOrientationEnter:
           BrotherDirectionAction.triggerDirection.index,
+      SettingBoxKey.brotherEnterTriggerContent:
+          (dir == BrotherDirectionAction.portrait ||
+                      dir == BrotherDirectionAction.portraitUp ||
+                      dir == BrotherDirectionAction.portraitDown
+                  ? OrientationTriggerContent.landscapeVideo
+                  : OrientationTriggerContent.all)
+              .index,
       SettingBoxKey.brotherLandscapeEnter: false,
       SettingBoxKey.brotherPortraitExit: false,
     });
@@ -130,7 +137,7 @@ class _UxLabPageState extends State<UxLabPage> {
           FullscreenEntryCauseMask.all,
       SettingBoxKey.brotherFullscreenOrientationEnter:
           BrotherDirectionAction.triggerDirection.index,
-      SettingBoxKey.brotherPortraitExit: false,
+      SettingBoxKey.brotherPortraitExit: idx == 1,
       SettingBoxKey.brotherLandscapeEnter: idx != 0,
       if (idx == 1) ...{
         SettingBoxKey.brotherEnterSignalMask:
@@ -230,6 +237,19 @@ class _UxLabPageState extends State<UxLabPage> {
               onTap: _pickAutoFullscreen,
             ),
           ],
+          if (isAndroid)
+            ListTile(
+              leading: const Icon(Icons.speaker_outlined),
+              title: const Text('将音频输出设置为更稳健的模式'),
+              subtitle: const Text('采用经典方案，或许可以缓解部分播放卡顿或音画不同步'),
+              onTap: () async {
+                await GStorage.setting.put(
+                  SettingBoxKey.audioOutput,
+                  'opensles,aaudio,audiotrack',
+                );
+                SmartDialog.showToast('已设置为经典音频输出方案，新开播放后生效');
+              },
+            ),
           ListTile(
             leading: const Icon(Icons.headphones_outlined),
             title: const Text('后台播放与下方音乐横幅'),

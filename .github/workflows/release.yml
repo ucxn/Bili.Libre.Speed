@@ -272,13 +272,154 @@ jobs:
         shell: bash
         run: flutter build apk --release --target-platform android-arm64 --split-per-abi --dart-define-from-file=pili_release.json --no-pub
 
-      - name: Rename
+      - name: Repack and sign Android APKs
         shell: bash
+        env:
+          ARTIFACT_VERSION: ${{ env.artifact_version }}
+          IS_RELEASE: ${{ needs.validate.outputs.is_release }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          for file in build/app/outputs/flutter-apk/app-*-release.apk; do
-            abi=$(echo "$file" | sed -E 's|.*app-(.*)-release\.apk|\1|')
-            mv "$file" "PiliBro_android_${{ env.artifact_version }}_${abi}.apk"
+          set -euo pipefail
+          shopt -s nullglob
+          command -v 7z >/dev/null || { echo "Missing 7z" >&2; exit 1; }
+          build_tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          zipalign="$build_tools/zipalign"
+          apksigner="$build_tools/apksigner"
+          apks=(build/app/outputs/flutter-apk/app-*-release.apk)
+          [ ${#apks[@]} -gt 0 ] || { echo "No built APKs found" >&2; exit 1; }
+          raw64_src="build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
+          raw64="PiliBro_android_${ARTIFACT_VERSION}_arm64-full.apk"
+          test -f "$raw64_src" || { echo "Missing $raw64_src" >&2; exit 1; }
+          cp "$raw64_src" "$raw64"
+          "$zipalign" -c -P 16 4 "$raw64"
+          "$apksigner" verify "$raw64" >/dev/null
+
+          tmp_dir=$(mktemp -d)
+          trap 'rm -rf "$tmp_dir"' EXIT
+          [ "$IS_RELEASE" = "true" ] && threads=2 || threads=on
+
+          repack_apk() {
+            local abi="$1" src="$2" dst="$3" wd="$tmp_dir/$1" t0
+            t0=$(date +%s)
+            mkdir -p "$wd/files"
+            python3 - "$src" "$wd" <<'PY'
+          import os, struct, sys, zipfile
+
+          def patch_manifest(raw: bytes) -> bytes:
+              b = bytearray(raw)
+              t, h, s = struct.unpack_from("<HHI", b, 0)
+              assert t == 3 and h == 8 and s == len(b), "invalid AXML header"
+              off, attr_idx, strs, hits = h, -1, [], 0
+              while off < s:
+                  ct, ch, cs = struct.unpack_from("<HHI", b, off)
+                  assert cs >= ch >= 8 and off + cs <= s, "corrupt AXML chunk"
+                  if ct == 0x0001 and not strs:
+                      cnt, _, flg, sstart = struct.unpack_from("<4I", b, off + 8)
+                      utf8 = flg & 0x100
+                      for i in range(cnt):
+                          p = off + sstart + struct.unpack_from("<I", b, off + ch + i * 4)[0]
+                          if utf8:
+                              for _ in range(2):
+                                  n = b[p]
+                                  p += 1
+                                  if n & 0x80:
+                                      n = ((n & 0x7F) << 8) | b[p]
+                                      p += 1
+                              strs.append(bytes(b[p:p + n]).decode("utf-8", "replace"))
+                          else:
+                              n = struct.unpack_from("<H", b, p)[0]
+                              p += 2
+                              if n & 0x8000:
+                                  n = ((n & 0x7FFF) << 16) | struct.unpack_from("<H", b, p)[0]
+                                  p += 2
+                              strs.append(bytes(b[p:p + n * 2]).decode("utf-16le", "replace"))
+                  elif ct == 0x0180:
+                      ids = struct.unpack_from(f"<{(cs - ch) // 4}I", b, off + ch)
+                      if 0x010104EA in ids:
+                          attr_idx = ids.index(0x010104EA)
+                  elif ct == 0x0102:
+                      name, astart, asize, acnt = struct.unpack_from("<iHHH", b, off + ch + 4)
+                      if 0 <= name < len(strs) and strs[name] == "application" and attr_idx >= 0:
+                          base = off + ch + astart
+                          for i in range(acnt):
+                              ao = base + i * asize
+                              aname, _, _, _, atype, adata = struct.unpack_from("<iiHBBI", b, ao + 4)
+                              if aname == attr_idx:
+                                  assert atype == 0x12 and adata == 0, f"unexpected extractNativeLibs: type={atype:#x} data={adata:#x}"
+                                  struct.pack_into("<I", b, ao + 16, 0xFFFFFFFF)
+                                  hits += 1
+                  off += cs
+              assert hits == 1, f"expected 1 extractNativeLibs attribute on <application>, found {hits}"
+              return bytes(b)
+
+          src, wd = sys.argv[1], sys.argv[2]
+          out = os.path.join(wd, "files")
+          deflated, stored = [], []
+          with zipfile.ZipFile(src, "r") as zf:
+              for i in zf.infolist():
+                  if i.is_dir():
+                      continue
+                  n = i.filename
+                  u = n.upper()
+                  if u.startswith("META-INF/") and "/" not in n[9:] and (
+                      u == "META-INF/MANIFEST.MF" or u.endswith((".SF", ".RSA", ".DSA", ".EC"))
+                  ):
+                      continue
+                  t = os.path.join(out, n)
+                  os.makedirs(os.path.dirname(t), exist_ok=True)
+                  data = zf.read(i)
+                  if n == "AndroidManifest.xml":
+                      data = patch_manifest(data)
+                  with open(t, "wb") as d:
+                      d.write(data)
+                  if (n.startswith("lib/") and n.endswith(".so")) or (
+                      i.compress_type != zipfile.ZIP_STORED and n != "resources.arsc"
+                  ):
+                      deflated.append(n)
+                  else:
+                      stored.append(n)
+          open(os.path.join(wd, "deflated.lst"), "w", encoding="utf-8").write("\n".join(deflated) + "\n")
+          if stored:
+              open(os.path.join(wd, "stored.lst"), "w", encoding="utf-8").write("\n".join(stored) + "\n")
+          PY
+            (
+              cd "$wd/files"
+              7z a -tzip -mm=Deflate -mx=9 -mfb=258 -mpass=15 "-mmt=$threads" -scsUTF-8 "$wd/repacked.apk" "@$wd/deflated.lst" >/dev/null
+              if [ -s "$wd/stored.lst" ]; then
+                7z a -tzip -mx=0 -scsUTF-8 "$wd/repacked.apk" "@$wd/stored.lst" >/dev/null
+              fi
+            )
+            "$zipalign" -f 4 "$wd/repacked.apk" "$wd/aligned.apk"
+            "$zipalign" -c 4 "$wd/aligned.apk"
+            "$apksigner" sign \
+              --ks android/app/key.jks \
+              --ks-key-alias "$KEY_ALIAS" \
+              --ks-pass env:KEYSTORE_PASSWORD \
+              --key-pass env:KEY_PASSWORD \
+              --v1-signing-enabled true \
+              --v2-signing-enabled true \
+              --v3-signing-enabled true \
+              --v4-signing-enabled false \
+              --out "$dst" \
+              "$wd/aligned.apk"
+            "$apksigner" verify "$dst" >/dev/null
+            printf '[%s] %ss | %s -> %s bytes\n' "$abi" "$(($(date +%s) - t0))" "$(stat -c%s "$src")" "$(stat -c%s "$dst")"
+          }
+
+          pids=()
+          for src in "${apks[@]}"; do
+            abi="${src##*app-}"
+            abi="${abi%-release.apk}"
+            repack_apk "$abi" "$src" "PiliBro_android_${ARTIFACT_VERSION}_${abi}.apk" &
+            pids+=($!)
           done
+          rc=0
+          for pid in "${pids[@]}"; do
+            wait "$pid" || rc=1
+          done
+          exit "$rc"
 
       - name: Upload Android
         if: ${{ needs.validate.outputs.is_release == 'true' }}
@@ -295,6 +436,16 @@ jobs:
         with:
           name: PiliBro_android_${{ env.artifact_version }}_arm64-v8a.apk
           path: PiliBro_android_*_arm64-v8a.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload Android (APK, full)
+        if: ${{ needs.validate.outputs.is_release != 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: PiliBro_android_${{ env.artifact_version }}_arm64-full.apk
+          path: PiliBro_android_*_arm64-full.apk
           archive: false
           if-no-files-found: error
           retention-days: 7
@@ -1052,6 +1203,7 @@ jobs:
 
           files = {
               "android_arm64": one("PiliBro_android_*_arm64-v8a.apk"),
+              "android_arm64_full": one("PiliBro_android_*_arm64-full.apk"),
               "android_armv7": one("PiliBro_android_*_armeabi-v7a.apk"),
               "android_x86": one("PiliBro_android_*_x86_64.apk"),
               "windows_setup": one("PiliBro_windows_*_x64_AMD64.exe"),
@@ -1115,11 +1267,12 @@ jobs:
           </div>''')
 
           a64 = asset_url("android_arm64")
+          a64_full = asset_url("android_arm64_full")
           a7 = asset_url("android_armv7")
           ax86 = asset_url("android_x86")
           parts.append(f'''[安卓版下载]({a64})【推荐】（适用于 Arm V8 的绝大多数安卓手机）
 
-          [![Android](https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)]({a64}) [![立即下载](https://img.shields.io/badge/立即下载-推荐版本-FF4D4F?style=for-the-badge&logoColor=white)]({a64})
+          [![Android](https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)]({a64_full}) [![立即下载](https://img.shields.io/badge/立即下载-推荐版本-FF4D4F?style=for-the-badge&logoColor=white)]({a64})
 
           Arm V7 老安卓[手机版下载]({a7})（少见，只有远古手机才用）
 

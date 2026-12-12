@@ -155,7 +155,8 @@ android {
         versionName = flutter.versionName
     }
 
-    packagingOptions.jniLibs.useLegacyPackaging = true
+    packagingOptions.jniLibs.useLegacyPackaging = false
+    packagingOptions.jniLibs.excludes += "**/libcnativeapi.so"
 
     val keyProperties = Properties().also {
         val properties = rootProject.file("key.properties")
@@ -171,6 +172,7 @@ android {
             keyPassword = keyProperties.getProperty("keyPassword")
             enableV1Signing = true
             enableV2Signing = true
+            enableV3Signing = true
         }
     }
 

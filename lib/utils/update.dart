@@ -388,6 +388,9 @@ abstract final class Update {
           if (!(score > 15 * f)) return;
           isMajor = score > 50 * f;
         }
+        final androidAbi = Platform.isAndroid
+            ? (await DeviceInfoPlugin().androidInfo).supportedAbis.first
+            : null;
         final initialVpn = _readAndroidVpn();
         // 系统开着 VPN/代理但本软件自身不走代理时，默认勾选「浏览器更新」直连 GitHub
         var browserUpdate = Platform.isAndroid
@@ -409,16 +412,18 @@ abstract final class Update {
             final colorScheme = ColorScheme.of(context);
             return StatefulBuilder(
               builder: (context, setDialogState) {
-                Widget downloadBtn(String text, {String? ext}) => TextButton(
-                  autofocus: ext == null,
-                  onPressed: () => onDownload(
-                    data,
-                    ext: ext,
-                    mirrorPrefix: mirrorPrefix,
-                    inApp: !browserUpdate,
-                  ),
-                  child: Text(text),
-                );
+                Widget downloadBtn(String text, {String? ext, String? targetAbi}) =>
+                    TextButton(
+                      autofocus: ext == null && targetAbi == null,
+                      onPressed: () => onDownload(
+                        data,
+                        ext: ext,
+                        targetAbi: targetAbi ?? androidAbi,
+                        mirrorPrefix: mirrorPrefix,
+                        inApp: !browserUpdate,
+                      ),
+                      child: Text(text),
+                    );
                 final body = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -573,6 +578,9 @@ abstract final class Update {
                       downloadBtn('rpm', ext: 'rpm'),
                       downloadBtn('deb', ext: 'deb'),
                       downloadBtn('tar.xz', ext: 'tar.xz'),
+                    ] else if (androidAbi == 'arm64-v8a') ...[
+                      downloadBtn('完整包', targetAbi: 'arm64-full'),
+                      downloadBtn('固实包'),
                     ] else
                       downloadBtn('更新'),
                 ];
@@ -619,12 +627,13 @@ abstract final class Update {
   static Future<({String url, String name, String? sha256})> _resolveAsset(
     Map data, {
     String? ext,
+    String? targetAbi,
   }) async {
     final String plat;
     final String? arch;
     if (Platform.isAndroid) {
-      final androidInfo = await DeviceInfoPlugin().androidInfo;
-      plat = androidInfo.supportedAbis.first;
+      plat =
+          targetAbi ?? (await DeviceInfoPlugin().androidInfo).supportedAbis.first;
       arch = null;
     } else {
       final abi = Platform.isWindows ? _windowsAbi() : Abi.current();
@@ -664,12 +673,13 @@ abstract final class Update {
   static Future<void> onDownload(
     Map data, {
     String? ext,
+    String? targetAbi,
     String mirrorPrefix = '',
     bool inApp = false,
   }) async {
     SmartDialog.dismiss();
     try {
-      final asset = await _resolveAsset(data, ext: ext);
+      final asset = await _resolveAsset(data, ext: ext, targetAbi: targetAbi);
       final targetUrl =
           mirrorPrefix.isEmpty ? asset.url : '$mirrorPrefix${asset.url}';
       if (!inApp) {
