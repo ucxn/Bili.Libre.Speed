@@ -3159,40 +3159,73 @@ class PlPlayerController
       return null;
     }
 
-    Future<void> send() {
-      return VideoHttp.heartBeat(
-        aid: aid ?? _aid,
-        bvid: bvid ?? _bvid,
-        cid: cid ?? this.cid,
-        progress: progress,
-        epid: epid ?? _epid,
-        seasonId: seasonId ?? _seasonId,
-        subType: pgcType ?? _pgcType,
-        videoType: videoType ?? _videoType,
-      );
-    }
-
     switch (type) {
       case .playing:
         if (progress > _heartDuration &&
             (progress & ~7) != (_heartDuration & ~7)) {
           _heartDuration = progress;
-          return send();
+          return _sendHeartBeat(
+            progress,
+            aid,
+            bvid,
+            cid,
+            epid,
+            seasonId,
+            pgcType,
+            videoType,
+          );
         }
       case .status:
         if (progress - _heartDuration > 1) {
           _heartDuration = progress;
-          return send();
+          return _sendHeartBeat(
+            progress,
+            aid,
+            bvid,
+            cid,
+            epid,
+            seasonId,
+            pgcType,
+            videoType,
+          );
         }
       case .completed:
-        if (playerStatus.isCompleted &&
-            (durationInMilliseconds - positionInMilliseconds) < 1000) {
-          progress = -1;
-        }
-        return send();
+        return _sendHeartBeat(
+          playerStatus.isCompleted &&
+                  (durationInMilliseconds - positionInMilliseconds) < 1000
+              ? -1
+              : progress,
+          aid,
+          bvid,
+          cid,
+          epid,
+          seasonId,
+          pgcType,
+          videoType,
+        );
     }
     return null;
   }
+
+  Future<void> _sendHeartBeat(
+    int progress,
+    dynamic aid,
+    dynamic bvid,
+    dynamic cid,
+    dynamic epid,
+    dynamic seasonId,
+    dynamic pgcType,
+    VideoType? videoType,
+  ) => VideoHttp.heartBeat(
+    aid: aid ?? _aid,
+    bvid: bvid ?? _bvid,
+    cid: cid ?? this.cid,
+    progress: progress,
+    epid: epid ?? _epid,
+    seasonId: seasonId ?? _seasonId,
+    subType: pgcType ?? _pgcType,
+    videoType: videoType ?? _videoType,
+  );
 
   void setPlayRepeat(PlayRepeat type) {
     playRepeat = type;

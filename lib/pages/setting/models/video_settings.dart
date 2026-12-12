@@ -402,6 +402,7 @@ Future<void> _showCDNDialog(
       cellular ? SettingBoxKey.CDNServicesCellular : SettingBoxKey.CDNServices,
       res.map((item) => item.name).toList(),
     );
+    Pref.setCDNServices(cellular, res);
     setState();
   }
 }

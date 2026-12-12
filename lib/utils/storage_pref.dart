@@ -766,11 +766,25 @@ abstract final class Pref {
     return CDNService.backupUrl;
   }
 
+  static List<CDNService>? _cdnServices;
+  static List<CDNService>? _cdnServicesCellular;
+
   static List<CDNService> get defaultCDNServices =>
-      _readCDNServices(SettingBoxKey.CDNServices);
+      _cdnServices ??= _readCDNServices(SettingBoxKey.CDNServices);
 
   static List<CDNService> get defaultCDNServicesCellular =>
-      _readCDNServices(SettingBoxKey.CDNServicesCellular);
+      _cdnServicesCellular ??= _readCDNServices(
+        SettingBoxKey.CDNServicesCellular,
+      );
+
+  static void setCDNServices(bool cellular, List<CDNService> services) {
+    final frozen = List<CDNService>.unmodifiable(services);
+    if (cellular) {
+      _cdnServicesCellular = frozen;
+    } else {
+      _cdnServices = frozen;
+    }
+  }
 
   static List<CDNService> _readCDNServices(String key) {
     if (_setting.get(key) case final List stored) {
@@ -783,10 +797,10 @@ abstract final class Pref {
           }
         }
       }
-      if (result.isNotEmpty) return result;
+      if (result.isNotEmpty) return List<CDNService>.unmodifiable(result);
     }
     final legacy = defaultCDNService;
-    return [
+    return List<CDNService>.unmodifiable([
       legacy,
       for (final cdn in const [
         CDNService.backupUrl,
@@ -796,7 +810,7 @@ abstract final class Pref {
         CDNService.hw,
       ])
         if (cdn != legacy) cdn,
-    ];
+    ]);
   }
 
   static String get banWordForRecommend =>

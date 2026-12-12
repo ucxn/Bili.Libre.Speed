@@ -1,6 +1,8 @@
 #include "flutter_window.h"
 
 #include <optional>
+#include <variant>
+#include <vector>
 
 #include "flutter/generated_plugin_registrant.h"
 #include "flutter/standard_method_codec.h"
@@ -42,59 +44,25 @@ bool FlutterWindow::OnCreate() {
         }
         if (call.method_name() == "trafficCounters") {
           InstallMediaWinsockMeter();
+          const bool refresh =
+              call.arguments() != nullptr &&
+              std::holds_alternative<bool>(*call.arguments()) &&
+              std::get<bool>(*call.arguments());
           const NetworkByteCounters media = GetMediaWinsockCounters();
-          const NetworkByteCounters network = GetActiveInterfaceCounters();
-          result->Success(flutter::EncodableValue(flutter::EncodableMap{
-              {flutter::EncodableValue("media"),
-               flutter::EncodableValue(flutter::EncodableMap{
-                   {flutter::EncodableValue("received"),
-                    flutter::EncodableValue(
-                        static_cast<int64_t>(media.received))},
-                   {flutter::EncodableValue("sent"),
-                    flutter::EncodableValue(static_cast<int64_t>(media.sent))},
-                   {flutter::EncodableValue("available"),
-                    flutter::EncodableValue(media.available)},
-                   {flutter::EncodableValue("sourceId"),
-                    flutter::EncodableValue(
-                        static_cast<int64_t>(media.source_id))},
-               })},
-              {flutter::EncodableValue("interface"),
-               flutter::EncodableValue(flutter::EncodableMap{
-                   {flutter::EncodableValue("received"),
-                    flutter::EncodableValue(
-                        static_cast<int64_t>(network.received))},
-                   {flutter::EncodableValue("sent"),
-                    flutter::EncodableValue(
-                        static_cast<int64_t>(network.sent))},
-                   {flutter::EncodableValue("available"),
-                    flutter::EncodableValue(network.available)},
-                   {flutter::EncodableValue("sourceId"),
-                    flutter::EncodableValue(
-                        static_cast<int64_t>(network.source_id))},
-               })},
+          const NetworkByteCounters network =
+              GetActiveInterfaceCounters(refresh);
+          result->Success(flutter::EncodableValue(std::vector<int64_t>{
+              static_cast<int64_t>(media.received),
+              static_cast<int64_t>(media.sent),
+              static_cast<int64_t>(network.received),
+              static_cast<int64_t>(network.sent),
+              static_cast<int64_t>(network.source_id),
+              static_cast<int64_t>((media.available ? 1 : 0) |
+                                   (network.available ? 2 : 0)),
           }));
           return;
         }
-        NetworkByteCounters counters{};
-        if (call.method_name() == "mediaCounters") {
-          InstallMediaWinsockMeter();
-          counters = GetMediaWinsockCounters();
-        } else if (call.method_name() == "interfaceCounters") {
-          counters = GetActiveInterfaceCounters();
-        } else {
-          result->NotImplemented();
-          return;
-        }
-        result->Success(flutter::EncodableValue(flutter::EncodableMap{
-            {flutter::EncodableValue("received"),
-             flutter::EncodableValue(static_cast<int64_t>(counters.received))},
-            {flutter::EncodableValue("sent"),
-             flutter::EncodableValue(static_cast<int64_t>(counters.sent))},
-            {flutter::EncodableValue("available"),
-             flutter::EncodableValue(counters.available)},
-            {flutter::EncodableValue("sourceId"),
-             flutter::EncodableValue(static_cast<int64_t>(counters.source_id))},
-        }));
+        result->NotImplemented();
       });
 
   SetChildContent(flutter_controller_->view()->GetNativeWindow());

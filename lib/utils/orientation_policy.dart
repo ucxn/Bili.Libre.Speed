@@ -734,13 +734,13 @@ abstract final class OrientationPolicy {
     DeviceOrientation? physicalOrientation,
     int? currentDirectionBit,
   }) async {
-    final current =
-        currentDirectionBit ??
-        await OrientationPlatform.currentOrientationBit() ??
-        _currentWindowAxisBit();
+    var current = currentDirectionBit;
     final requested = switch (action) {
       BrotherDirectionAction.keepCurrent => 0,
-      BrotherDirectionAction.systemCurrent => current,
+      BrotherDirectionAction.systemCurrent =>
+        current ??=
+            await OrientationPlatform.currentOrientationBit() ??
+            _currentWindowAxisBit(),
       BrotherDirectionAction.startupDirection => _startupDirectionBit,
       BrotherDirectionAction.video => videoVertical == null
           ? 0
@@ -763,10 +763,18 @@ abstract final class OrientationPolicy {
           ? 0
           : orientationBit(triggerOrientation),
     };
-    if (requested == 0) return current;
+    if (requested == 0) {
+      return current ??
+          await OrientationPlatform.currentOrientationBit() ??
+          _currentWindowAxisBit();
+    }
 
     final filtered = requested & effectiveFinalMask;
-    if (filtered == 0) return current;
+    if (filtered == 0) {
+      return current ??
+          await OrientationPlatform.currentOrientationBit() ??
+          _currentWindowAxisBit();
+    }
 
     final int target;
     if (requested == OrientationMask.portrait ||
@@ -774,11 +782,14 @@ abstract final class OrientationPolicy {
       final physical = physicalOrientation == null
           ? 0
           : orientationBit(physicalOrientation);
-      target = physical & filtered != 0
-          ? physical
-          : current & filtered != 0
-          ? current
-          : filtered & -filtered;
+      if (physical & filtered != 0) {
+        target = physical;
+      } else {
+        current ??=
+            await OrientationPlatform.currentOrientationBit() ??
+            _currentWindowAxisBit();
+        target = current & filtered != 0 ? current : filtered & -filtered;
+      }
     } else {
       target = filtered & -filtered;
     }
@@ -790,15 +801,9 @@ abstract final class OrientationPolicy {
     BrotherPhaseConfig phase,
     int allowedMask,
   ) {
-    if (allowedMask == 0 || allowedMask == OrientationMask.all) return false;
+    if (allowedMask <= 0 || allowedMask == OrientationMask.all) return false;
     final nativeMask =
-        allowedMask == OrientationMask.portraitUp ||
-        allowedMask == OrientationMask.portraitDown ||
-        allowedMask == OrientationMask.landscapeLeft ||
-        allowedMask == OrientationMask.landscapeRight ||
-        allowedMask == OrientationMask.portrait ||
-        allowedMask == OrientationMask.landscape ||
-        allowedMask == 13;
+        allowedMask < 16 && (_kNativeOrientationMaskBits & (1 << allowedMask)) != 0;
     return switch (phase.runtimeMode) {
       BrotherRuntimeMode.appGravity ||
       BrotherRuntimeMode.proposedSystem ||
@@ -1285,6 +1290,99 @@ final class _BrotherAppProposedRuntime with WidgetsBindingObserver {
   }
 }
 
+const int _kNativeOrientationMaskBits =
+    (1 << OrientationMask.portraitUp) |
+    (1 << OrientationMask.portraitDown) |
+    (1 << OrientationMask.landscapeLeft) |
+    (1 << OrientationMask.landscapeRight) |
+    (1 << OrientationMask.portrait) |
+    (1 << OrientationMask.landscape) |
+    (1 << 13);
+
+const int _kFinalNativeOrientationMaskBits =
+    _kNativeOrientationMaskBits | (1 << OrientationMask.all);
+
+const List<int> _kFirstOrientationBit = <int>[
+  0, 1, 2, 1, 4, 1, 4, 1, 8, 1, 8, 1, 4, 1, 4, 1,
+];
+
+int _pickGuardTarget(int mask, int current) {
+  final sameAxis =
+      mask &
+      (current & OrientationMask.portrait != 0
+          ? OrientationMask.portrait
+          : OrientationMask.landscape);
+  return _kFirstOrientationBit[(sameAxis != 0 ? sameAxis : mask) & 15];
+}
+
+final class _MetricsInsetsFilter {
+  double _w = -1;
+  double _h = -1;
+  double _il = 0;
+  double _it = 0;
+  double _ir = 0;
+  double _ib = 0;
+  double _pl = 0;
+  double _pt = 0;
+  double _pr = 0;
+  double _pb = 0;
+
+  void snapshot() {
+    final views = WidgetsBinding.instance.platformDispatcher.views;
+    if (views.isEmpty) {
+      _w = -1;
+      return;
+    }
+    final v = views.first;
+    final s = v.physicalSize;
+    final ins = v.viewInsets;
+    final pad = v.viewPadding;
+    _w = s.width;
+    _h = s.height;
+    _il = ins.left;
+    _it = ins.top;
+    _ir = ins.right;
+    _ib = ins.bottom;
+    _pl = pad.left;
+    _pt = pad.top;
+    _pr = pad.right;
+    _pb = pad.bottom;
+  }
+
+  void reset() => _w = -1;
+
+  bool isInsetsOnlyChange() {
+    final views = WidgetsBinding.instance.platformDispatcher.views;
+    if (views.isEmpty) return false;
+    final v = views.first;
+    final s = v.physicalSize;
+    final ins = v.viewInsets;
+    final pad = v.viewPadding;
+    final skip =
+        _w == s.width &&
+        _h == s.height &&
+        _pl == pad.left &&
+        _pt == pad.top &&
+        _pr == pad.right &&
+        _pb == pad.bottom &&
+        (_il != ins.left ||
+            _it != ins.top ||
+            _ir != ins.right ||
+            _ib != ins.bottom);
+    _w = s.width;
+    _h = s.height;
+    _il = ins.left;
+    _it = ins.top;
+    _ir = ins.right;
+    _ib = ins.bottom;
+    _pl = pad.left;
+    _pt = pad.top;
+    _pr = pad.right;
+    _pb = pad.bottom;
+    return skip;
+  }
+}
+
 final class _BrotherAppRuntimeLatch with WidgetsBindingObserver {
   BrotherPhaseConfig? _targetPhase;
   int _targetMask = 0;
@@ -1294,6 +1392,7 @@ final class _BrotherAppRuntimeLatch with WidgetsBindingObserver {
   bool _active = false;
   bool _checking = false;
   int _generation = 0;
+  final _MetricsInsetsFilter _metrics = _MetricsInsetsFilter();
 
   void arm(
     BrotherPhaseConfig phase, {
@@ -1312,6 +1411,7 @@ final class _BrotherAppRuntimeLatch with WidgetsBindingObserver {
     _edgeTriggered = interpreted.edgeTriggered;
     _targetMatched = initialDirectionBit & _targetMask != 0;
     _active = true;
+    _metrics.snapshot();
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -1324,12 +1424,13 @@ final class _BrotherAppRuntimeLatch with WidgetsBindingObserver {
     _targetMatched = false;
     if (!_active) return;
     _active = false;
+    _metrics.reset();
     WidgetsBinding.instance.removeObserver(this);
   }
 
   @override
   void didChangeMetrics() {
-    if (!_active || _checking) return;
+    if (!_active || _checking || _metrics.isInsetsOnlyChange()) return;
     _check();
   }
 
@@ -1377,25 +1478,26 @@ final class _BrotherOrientationGuard with WidgetsBindingObserver {
   int _mask = OrientationMask.all;
   bool _active = false;
   bool _checking = false;
+  final _MetricsInsetsFilter _metrics = _MetricsInsetsFilter();
 
   void update(int mask) {
     _mask = mask;
     final active =
-        Platform.isAndroid &&
-        mask != 0 &&
-        mask != OrientationMask.all;
+        Platform.isAndroid && mask != 0 && mask != OrientationMask.all;
     if (active == _active) return;
     _active = active;
     if (active) {
+      _metrics.snapshot();
       WidgetsBinding.instance.addObserver(this);
     } else {
+      _metrics.reset();
       WidgetsBinding.instance.removeObserver(this);
     }
   }
 
   @override
   void didChangeMetrics() {
-    if (!_active || _checking) return;
+    if (!_active || _checking || _metrics.isInsetsOnlyChange()) return;
     _check();
   }
 
@@ -1404,69 +1506,42 @@ final class _BrotherOrientationGuard with WidgetsBindingObserver {
     try {
       final current = await OrientationPlatform.currentOrientationBit();
       if (current == null || _mask & current != 0) return;
-      final axis = current & OrientationMask.portrait != 0
-          ? OrientationMask.portrait
-          : OrientationMask.landscape;
-      final sameAxis = _mask & axis;
-      final target = _firstBit(sameAxis != 0 ? sameAxis : _mask);
+      final target = _pickGuardTarget(_mask, current);
       if (target != 0) await OrientationPolicy._applyDirectionBit(target);
     } finally {
       _checking = false;
     }
-  }
-
-  int _firstBit(int mask) {
-    if (mask & OrientationMask.portraitUp != 0) {
-      return OrientationMask.portraitUp;
-    }
-    if (mask & OrientationMask.landscapeLeft != 0) {
-      return OrientationMask.landscapeLeft;
-    }
-    if (mask & OrientationMask.landscapeRight != 0) {
-      return OrientationMask.landscapeRight;
-    }
-    if (mask & OrientationMask.portraitDown != 0) {
-      return OrientationMask.portraitDown;
-    }
-    return 0;
   }
 }
 
 final class _FinalOrientationGuard with WidgetsBindingObserver {
   bool _active = false;
   bool _checking = false;
+  final _MetricsInsetsFilter _metrics = _MetricsInsetsFilter();
 
   void update() {
     final mask = OrientationPolicy.finalDirectionMask;
-    if (OrientationPolicy.isBrotherTech) {
-      if (_active) {
-        _active = false;
-        WidgetsBinding.instance.removeObserver(this);
-      }
-      return;
-    }
-    final nativeMask =
-        mask == OrientationMask.portraitUp ||
-        mask == OrientationMask.portraitDown ||
-        mask == OrientationMask.landscapeLeft ||
-        mask == OrientationMask.landscapeRight ||
-        mask == OrientationMask.portrait ||
-        mask == OrientationMask.landscape ||
-        mask == 13 ||
-        mask == OrientationMask.all;
-    final active = Platform.isAndroid && mask != 0 && !nativeMask;
+    final active =
+        !OrientationPolicy.isBrotherTech &&
+        Platform.isAndroid &&
+        mask != 0 &&
+        !(mask > 0 &&
+            mask < 16 &&
+            (_kFinalNativeOrientationMaskBits & (1 << mask)) != 0);
     if (active == _active) return;
     _active = active;
     if (active) {
+      _metrics.snapshot();
       WidgetsBinding.instance.addObserver(this);
     } else {
+      _metrics.reset();
       WidgetsBinding.instance.removeObserver(this);
     }
   }
 
   @override
   void didChangeMetrics() {
-    if (!_active || _checking) return;
+    if (!_active || _checking || _metrics.isInsetsOnlyChange()) return;
     _check();
   }
 
@@ -1476,39 +1551,13 @@ final class _FinalOrientationGuard with WidgetsBindingObserver {
       final current = await OrientationPlatform.currentOrientationBit();
       if (current == null) return;
       final mask = OrientationPolicy.finalDirectionMask;
-      if (mask == 0 ||
-          mask == OrientationMask.all ||
-          mask & current != 0) {
+      if (mask == 0 || mask == OrientationMask.all || mask & current != 0) {
         return;
       }
-      final axis = current & OrientationMask.portrait != 0
-          ? OrientationMask.portrait
-          : OrientationMask.landscape;
-      final sameAxis = mask & axis;
-      final target = sameAxis != 0
-          ? _firstBit(sameAxis)
-          : _firstBit(mask);
-      if (target != 0) {
-        await OrientationPolicy._applyDirectionBit(target);
-      }
+      final target = _pickGuardTarget(mask, current);
+      if (target != 0) await OrientationPolicy._applyDirectionBit(target);
     } finally {
       _checking = false;
     }
-  }
-
-  int _firstBit(int mask) {
-    if (mask & OrientationMask.portraitUp != 0) {
-      return OrientationMask.portraitUp;
-    }
-    if (mask & OrientationMask.landscapeLeft != 0) {
-      return OrientationMask.landscapeLeft;
-    }
-    if (mask & OrientationMask.landscapeRight != 0) {
-      return OrientationMask.landscapeRight;
-    }
-    if (mask & OrientationMask.portraitDown != 0) {
-      return OrientationMask.portraitDown;
-    }
-    return 0;
   }
 }

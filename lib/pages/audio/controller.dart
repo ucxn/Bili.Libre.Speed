@@ -111,7 +111,7 @@ class AudioController extends GetxController
 
   List<StreamSubscription>? _subscriptions;
   StreamSubscription<Duration>? _blockPositionSubscription;
-  StreamSubscription<NetworkPolicyChange>? _networkPolicySubscription;
+  StreamSubscription<NetworkProfile>? _networkPolicySubscription;
   bool _queryingPlayUrl = false;
   bool _pendingNetworkReload = false;
 
@@ -666,9 +666,9 @@ class AudioController extends GetxController
     _start = null;
   }
 
-  Future<void> _onNetworkPolicyChanged(NetworkPolicyChange change) async {
-    if (change.reason != NetworkPolicyReason.network || isClosed) return;
-    cacheAudioQa = change.profile.useCellularPreferences
+  Future<void> _onNetworkPolicyChanged(NetworkProfile profile) async {
+    if (isClosed) return;
+    cacheAudioQa = profile.useCellularPreferences
         ? Pref.defaultAudioQaCellular
         : Pref.defaultAudioQa;
     if (_queryingPlayUrl) {

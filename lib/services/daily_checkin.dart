@@ -51,7 +51,7 @@ abstract final class DailyCheckin {
         _manga,
         () => _mangaRead(_comics[day & 7]),
       ],
-      _share,
+      () => _share(day),
       if (vip) _vipPoints,
       if (Pref.silver2coin) _silver2coin,
     ])) {
@@ -166,7 +166,7 @@ abstract final class DailyCheckin {
       return msg.contains(_done) ? null : '$name失败：${data['code']} $msg';
     }
     final status = res.statusCode ?? 0;
-    return status >= 200 && status < 300 ? null : '$name失败：$status';
+    return status > 199 && status < 300 ? null : '$name失败：$status';
   }
 
   static Future<String?> _manga() async => _mangaCheck(
@@ -217,19 +217,27 @@ abstract final class DailyCheckin {
     );
   }
 
-  static Future<String?> _share() async {
-    var bvid = 'BV1dp4y1f7HL';
+  static Future<String?> _share(int day) async {
+    var bvid = day < 3 ? 'BV1gf4y1p7c8' : 'BV1SeEb67Ep1';
     try {
-      if (Accounts.main.isLogin && Accounts.main.mid > 0) {
-        bvid = ['BV1PtR7B8ECC','BV13K4y1p7tN','BV14t4y1X7Lv','BV1XRWdzxEsn','BV1zZCmYDExc',
-          'BV1LZ6yBXESq','BV12woQBwEh7','BV1eZ3wzrEcn','BV1kX4N6xEHT','BV19ZpB64E6D',][Accounts.main.mid % 10];
-      }} catch (_) {}
+      if (Accounts.main.isLogin) {
+        if (Accounts.main.mid > 0) {
+          bvid = ['BV1PtR7B8ECC','BV13K4y1p7tN','BV14t4y1X7Lv','BV1XRWdzxEsn','BV1zZCmYDExc',
+            'BV1LZ6yBXESq','BV12woQBwEh7','BV1eZ3wzrEcn','BV1kX4N6xEHT','BV19ZpB64E6D',][Accounts.main.mid % 10];
+        } else {
+          bvid = 'BV1Pe411g7Ti';
+        }
+      }
+    } catch (_) {
+      bvid = 'BV1vZwvz7EzE';
+    }
     return _check('分享视频',
       await Request().post(
         '/x/web-interface/share/add',
         data: {'bvid': bvid, 'csrf': Accounts.main.csrf, 'source': 'web_normal'},
         options: _form(),),
-    );}
+    );
+  }
 
   // 与「我的」页手动领取同一个请求；69198：今天已领过
   static Future<String?> _vipExp() async => _check(

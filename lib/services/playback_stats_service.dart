@@ -1923,28 +1923,32 @@ abstract final class PlaybackStatsService {
           final rateUs = rateMediaUs.round();
           mediaAdvanceUs = mediaDeltaUs < rateUs ? mediaDeltaUs : rateUs;
         }
-        final rewindPart = _advanceRewind(
-          _lastPositionUs,
-          _lastPositionUs + mediaAdvanceUs,
-          wallUs,
-          now,
-        );
-        rewindPlaybackUs = rewindPart.playbackUs;
-        rewindMediaAdvanceUs = rewindPart.mediaAdvanceUs;
+        if (_rewind != null) {
+          final rewindPart = _advanceRewind(
+            _lastPositionUs,
+            _lastPositionUs + mediaAdvanceUs,
+            wallUs,
+            now,
+          );
+          rewindPlaybackUs = rewindPart.playbackUs;
+          rewindMediaAdvanceUs = rewindPart.mediaAdvanceUs;
+        }
         if (now >= _suppressDiscontinuityUntilUs) {
           _add('detectedDiscontinuityCount', 1);
           _recordSeek(_lastPositionUs, positionUs, now);
         }
       } else {
         mediaAdvanceUs = mediaDeltaUs > 0 ? mediaDeltaUs : 0;
-        final rewindPart = _advanceRewind(
-          _lastPositionUs,
-          positionUs,
-          wallUs,
-          now,
-        );
-        rewindPlaybackUs = rewindPart.playbackUs;
-        rewindMediaAdvanceUs = rewindPart.mediaAdvanceUs;
+        if (_rewind != null) {
+          final rewindPart = _advanceRewind(
+            _lastPositionUs,
+            positionUs,
+            wallUs,
+            now,
+          );
+          rewindPlaybackUs = rewindPart.playbackUs;
+          rewindMediaAdvanceUs = rewindPart.mediaAdvanceUs;
+        }
       }
       _sessionActiveUs += wallUs;
       _sessionMediaAdvanceUs += mediaAdvanceUs;
@@ -1987,20 +1991,14 @@ abstract final class PlaybackStatsService {
         _addWithUp('normalPausedUs', pausedUs);
         _addBucketWithUp('normalSpeedPausedUs', speed, pausedUs);
         _trailingNormalPauseUs += pausedUs;
-        _trailingNormalPauseBySpeed.update(
-          speed,
-          (value) => value + pausedUs,
-          ifAbsent: () => pausedUs,
-        );
+        _trailingNormalPauseBySpeed[speed] =
+            (_trailingNormalPauseBySpeed[speed] ?? 0) + pausedUs;
       } else {
         _addWithUp('rewindPausedUs', pausedUs);
         _addBucketWithUp('rewindSpeedPausedUs', speed, pausedUs);
         _trailingRewindPauseUs += pausedUs;
-        _trailingRewindPauseBySpeed.update(
-          speed,
-          (value) => value + pausedUs,
-          ifAbsent: () => pausedUs,
-        );
+        _trailingRewindPauseBySpeed[speed] =
+            (_trailingRewindPauseBySpeed[speed] ?? 0) + pausedUs;
         rewind.pausedUs += pausedUs;
       }
     }

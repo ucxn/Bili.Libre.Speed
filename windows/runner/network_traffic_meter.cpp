@@ -18,6 +18,8 @@ std::atomic<uint64_t> g_sent{0};
 RecvFn g_real_recv = nullptr;
 SendFn g_real_send = nullptr;
 bool g_installed = false;
+constexpr IPAddr kProbeIpv4 = 0x08080808u;
+DWORD g_interface_index = 0;
 
 int WSAAPI MeteredRecv(SOCKET socket, char* buffer, int length, int flags) {
   const int result = g_real_recv(socket, buffer, length, flags);
@@ -111,17 +113,18 @@ NetworkByteCounters GetMediaWinsockCounters() {
           g_sent.load(std::memory_order_relaxed), g_installed, 0};
 }
 
-NetworkByteCounters GetActiveInterfaceCounters() {
-  IN_ADDR destination{};
-  if (InetPtonW(AF_INET, L"8.8.8.8", &destination) != 1) {
-    return {0, 0, false, 0};
-  }
-  DWORD interface_index = 0;
-  if (GetBestInterface(destination.S_un.S_addr, &interface_index) != NO_ERROR) {
-    return {0, 0, false, 0};
+NetworkByteCounters GetActiveInterfaceCounters(bool refresh_interface) {
+  if (refresh_interface || g_interface_index == 0) {
+    if (GetBestInterface(kProbeIpv4, &g_interface_index) != NO_ERROR) {
+      g_interface_index = 0;
+      return {0, 0, false, 0};
+    }
   }
   MIB_IF_ROW2 row{};
-  row.InterfaceIndex = interface_index;
-  if (GetIfEntry2(&row) != NO_ERROR) return {0, 0, false, 0};
-  return {row.InOctets, row.OutOctets, true, interface_index};
+  row.InterfaceIndex = g_interface_index;
+  if (GetIfEntry2(&row) != NO_ERROR) {
+    g_interface_index = 0;
+    return {0, 0, false, 0};
+  }
+  return {row.InOctets, row.OutOctets, true, g_interface_index};
 }

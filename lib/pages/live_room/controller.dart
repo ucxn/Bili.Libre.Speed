@@ -33,6 +33,7 @@ import 'package:PiliBro/services/service_locator.dart';
 import 'package:PiliBro/tcp/live.dart';
 import 'package:PiliBro/utils/accounts.dart';
 import 'package:PiliBro/utils/android/bindings.g.dart';
+import 'package:PiliBro/utils/connectivity_utils.dart';
 import 'package:PiliBro/utils/danmaku_utils.dart';
 import 'package:PiliBro/utils/duration_utils.dart';
 import 'package:PiliBro/utils/extension/iterable_ext.dart';
@@ -188,8 +189,8 @@ class LiveRoomController extends GetxController {
   NetworkProfile? _networkProfile;
   bool _queryingLiveUrl = false;
   bool _pendingNetworkReload = false;
-  late final Future<void> Function(NetworkPolicyChange)?
-  _previousNetworkPolicyCallback;
+  StreamSubscription<NetworkProfile>? _networkPolicySubscription;
+  bool _resolvingNetworkProfile = false;
 
   void _onSizeChanged((int, int) value) {
     final isVertical = value.$2 > value.$1;
@@ -217,8 +218,9 @@ class LiveRoomController extends GetxController {
     final account = Accounts.main;
     isLogin = account.isLogin;
     mid = account.mid;
-    _previousNetworkPolicyCallback = plPlayerController.onNetworkPolicyChanged;
-    plPlayerController.onNetworkPolicyChanged = _onNetworkPolicyChanged;
+    _networkPolicySubscription = ConnectivityUtils.changes.listen(
+      _onNetworkPolicyChanged,
+    );
     queryLiveUrl(autoFullScreenFlag: true);
     queryLiveInfoH5();
     if (Accounts.heartbeat.isLogin && !Pref.historyPause) {
@@ -256,7 +258,13 @@ class LiveRoomController extends GetxController {
     if (_queryingLiveUrl) return;
     _queryingLiveUrl = true;
     try {
-      final profile = await plPlayerController.resolveNetworkProfile();
+      _resolvingNetworkProfile = true;
+      final NetworkProfile profile;
+      try {
+        profile = await ConnectivityUtils.resolveForPlayback();
+      } finally {
+        _resolvingNetworkProfile = false;
+      }
       final previous = _networkProfile;
       _networkProfile = profile;
       plPlayerController.applyNetworkProfile(
@@ -320,17 +328,15 @@ class LiveRoomController extends GetxController {
     }
   }
 
-  Future<void> _onNetworkPolicyChanged(NetworkPolicyChange change) async {
-    if (plPlayerController.isResolvingNetworkProfile) return;
+  Future<void> _onNetworkPolicyChanged(NetworkProfile profile) async {
+    if (_resolvingNetworkProfile) return;
     plPlayerController.applyNetworkProfile(
-      change.profile,
-      resetSessionPreferences: change.reason == NetworkPolicyReason.network,
-      refreshPeakPreferences: change.reason == NetworkPolicyReason.peak,
+      profile,
+      resetSessionPreferences: true,
     );
-    _networkProfile = change.profile;
-    if (change.reason != NetworkPolicyReason.network) return;
+    _networkProfile = profile;
     currentQn.value = .fromCode(
-      change.profile.useCellularPreferences
+      profile.useCellularPreferences
           ? Pref.liveQualityCellular
           : Pref.liveQuality,
     );
@@ -586,7 +592,8 @@ class LiveRoomController extends GetxController {
           plPlayerController.videoPlayerController?.state.position ??
           Duration.zero,
     );
-    plPlayerController.onNetworkPolicyChanged = _previousNetworkPolicyCallback;
+    _networkPolicySubscription?.cancel();
+    _networkPolicySubscription = null;
     _stopSizeSub();
     closeLiveMsg();
     cancelLikeTimer();

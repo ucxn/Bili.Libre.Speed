@@ -12,6 +12,6 @@ struct NetworkByteCounters {
 
 bool InstallMediaWinsockMeter();
 NetworkByteCounters GetMediaWinsockCounters();
-NetworkByteCounters GetActiveInterfaceCounters();
+NetworkByteCounters GetActiveInterfaceCounters(bool refresh_interface);
 
 #endif  // RUNNER_NETWORK_TRAFFIC_METER_H_

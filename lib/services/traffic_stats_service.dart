@@ -42,6 +42,10 @@ final class TrafficStatsService with WidgetsBindingObserver {
   bool _restoring = false;
   int _dartReceived = 0;
   int _dartSent = 0;
+  static const int _wfPaused = 1;
+  static const int _wfRefresh = 2;
+  static const int _wfSkipRate = 4;
+  int _windowsFlags = 0;
   Future<void>? _windowsSample;
   final ValueNotifier<WindowsTrafficLive?> windowsLive = ValueNotifier(null);
 
@@ -50,9 +54,35 @@ final class TrafficStatsService with WidgetsBindingObserver {
   );
 
   Future<void> initialize() {
-    if (_timer != null) return Future.value();
     if (!Platform.isAndroid && !Platform.isWindows) return Future.value();
     return _initializeFuture ??= _initialize();
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    _timer = Timer.periodic(
+      Platform.isWindows
+          ? const Duration(milliseconds: 250)
+          : const Duration(seconds: 90),
+      (_) => _sample(),
+    );
+  }
+
+  void pauseWindowsSampling() {
+    if (!Platform.isWindows || (_windowsFlags & _wfPaused) != 0) return;
+    _windowsFlags |= _wfPaused;
+    _timer?.cancel();
+    _timer = null;
+    if (_box != null) unawaited(_sample().then((_) => flush()));
+  }
+
+  void resumeWindowsSampling() {
+    if (!Platform.isWindows || (_windowsFlags & _wfPaused) == 0) return;
+    _windowsFlags = (_windowsFlags & ~_wfPaused) | _wfRefresh | _wfSkipRate;
+    if (_box != null) {
+      unawaited(_sample());
+      _startTimer();
+    }
   }
 
   Future<void> _initialize() async {
@@ -61,15 +91,16 @@ final class TrafficStatsService with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     if (Platform.isWindows) {
       await _windowsChannel.invokeMethod<bool>('installMediaHook');
+      _windowsFlags |= _wfRefresh;
     }
     await _sample();
-    _networkSubscription = ConnectivityUtils.changes.listen((_) => _sample());
-    _timer = Timer.periodic(
-      Platform.isWindows
-          ? const Duration(milliseconds: 250)
-          : const Duration(seconds: 90),
-      (_) => _sample(),
-    );
+    _networkSubscription = ConnectivityUtils.changes.listen((_) {
+      _windowsFlags |= _wfRefresh;
+      _sample();
+    });
+    if (!Platform.isWindows || (_windowsFlags & _wfPaused) == 0) {
+      _startTimer();
+    }
   }
 
   void recordApplicationBytes({int received = 0, int sent = 0}) {
@@ -151,44 +182,44 @@ final class TrafficStatsService with WidgetsBindingObserver {
 
   Future<void> _sampleWindowsNow() async {
     try {
-      final counters = await _windowsChannel
-          .invokeMapMethod<Object?, Object?>('trafficCounters');
-      final media = counters?['media'] as Map?;
-      final network = counters?['interface'] as Map?;
+      final wf = _windowsFlags;
+      _windowsFlags = wf & ~(_wfRefresh | _wfSkipRate);
+      final counters = await _windowsChannel.invokeMethod<List<int>>(
+        'trafficCounters',
+        (wf & _wfRefresh) != 0,
+      );
+      if (counters == null) return;
       final now = DateTime.now();
       final previousAt = _lastAt;
+      final publishRate = (wf & _wfSkipRate) == 0;
       final app = (
-        received:
-            ((media?['received'] as num?)?.toInt() ?? 0) + _dartReceived,
-        sent: ((media?['sent'] as num?)?.toInt() ?? 0) + _dartSent,
+        received: counters[0] + _dartReceived,
+        sent: counters[1] + _dartSent,
       );
-      final interface = (
-        received: (network?['received'] as num?)?.toInt() ?? 0,
-        sent: (network?['sent'] as num?)?.toInt() ?? 0,
-      );
+      final interface = (received: counters[2], sent: counters[3]);
       final elapsedUs = previousAt == null
           ? 0
           : now.difference(previousAt).inMicroseconds;
       final appDelta = _delta(app, _lastWindowsApp);
-      final interfaceAvailable = network?['available'] == true;
-      final interfaceId = (network?['sourceId'] as num?)?.toInt();
-      final sameInterface = interfaceAvailable &&
-          interfaceId != null &&
-          interfaceId == _lastWindowsInterfaceId;
+      final interfaceAvailable = (counters[5] & 2) != 0;
+      final interfaceId = counters[4];
+      final sameInterface =
+          interfaceAvailable && interfaceId == _lastWindowsInterfaceId;
       final interfaceDelta = interfaceAvailable
           ? _delta(interface, sameInterface ? _lastWindowsInterface : null)
           : (received: 0, sent: 0);
       _windowsInterfaceSessionReceived += interfaceDelta.received;
       _windowsInterfaceSessionSent += interfaceDelta.sent;
       if (previousAt != null && _lastCategory != null) {
-        _recordDelta('appObserved.${_lastCategory!}', appDelta, previousAt);
+        final bucketAt = publishRate ? previousAt : now;
+        _recordDelta('appObserved.${_lastCategory!}', appDelta, bucketAt);
         _recordDelta(
           'activeInterface.${_lastCategory!}',
           interfaceDelta,
-          previousAt,
+          bucketAt,
         );
       }
-      if (elapsedUs > 0) {
+      if (publishRate && elapsedUs > 0) {
         final invElapsedUs = 1000000 / elapsedUs;
         windowsLive.value = (
           appReceived: app.received,
@@ -440,6 +471,7 @@ final class TrafficStatsService with WidgetsBindingObserver {
     await _box?.close();
     _box = null;
     _initializeFuture = null;
+    _windowsFlags = 0;
   }
 
   File? get hiveFile {

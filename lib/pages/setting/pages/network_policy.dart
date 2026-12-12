@@ -45,7 +45,7 @@ class _NetworkPolicyPageState extends State<NetworkPolicyPage> {
   late int cellularMode = Pref.cellularQualityMode;
   late int cellularJudgeMode = Pref.cellularQualityJudgeMode;
   late String cellularMatch = Pref.cellularQualityMatch;
-  late int cellularDownstream = Pref.cellularDownstreamThresholdMbps;
+  late int cellularDownstreamKbps = Pref.cellularDownstreamThresholdKbps;
   late int cellularDbm = Pref.cellularDbmThreshold;
   late int cellularSignalLevel = Pref.cellularSignalLevelThreshold;
   bool? phonePermission;
@@ -584,18 +584,21 @@ class _NetworkPolicyPageState extends State<NetworkPolicyPage> {
               ListTile(
                 title: const Text('系统估计下行阈值'),
                 subtitle: Text(
-                  '当前 $cellularDownstream Mbps；默认按宽带时低于该值降级，默认按流量时高于该值升级',
+                  '当前 ${cellularDownstreamKbps ~/ 1000} Mbps；默认按宽带时低于该值降级，默认按流量时高于该值升级',
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () async {
                   final value = await _inputInt(
                     title: '蜂窝系统估计下行阈值',
-                    value: cellularDownstream,
+                    value: cellularDownstreamKbps ~/ 1000,
                     suffix: 'Mbps',
                   );
                   if (value != null) {
-                    cellularDownstream = value;
-                    await _put(SettingBoxKey.cellularDownstreamThresholdMbps, value);
+                    cellularDownstreamKbps = value * 1000;
+                    await _put(
+                      SettingBoxKey.cellularDownstreamThresholdKbps,
+                      cellularDownstreamKbps,
+                    );
                   }
                 },
               ),

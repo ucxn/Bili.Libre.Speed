@@ -185,12 +185,14 @@ class WindowController {
     // https://github.com/leanflutter/window_manager/issues/571
     _setOpacityOnWindows(0.0);
     _window?.hide();
+    TrafficStatsService.instance.pauseWindowsSampling();
   }
 
   void show() {
     _window
       ?..show()
       ..focus();
+    TrafficStatsService.instance.resumeWindowsSampling();
     if (_hiddenPlaying) {
       _hiddenPlaying = false;
       PlPlayerController.instance?.play();

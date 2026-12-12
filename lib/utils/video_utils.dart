@@ -60,8 +60,7 @@ abstract final class VideoUtils {
     for (final url in urls) {
       last = url;
       if (_mirrorRegex.hasMatch(url)) {
-        final uri = Uri.parse(url);
-        if (uri.queryParameters['os'] == 'mcdn') {
+        if (hasOsMcdn(url)) {
           // upos-sz-mirrorcoso1.bilivideo.com os=mcdn
           mcdnUpgcxcode = url;
         } else {
@@ -69,7 +68,8 @@ abstract final class VideoUtils {
               (isAudio && disableAudioCDN)) {
             return url;
           }
-          return uri.replace(host: defaultCDNService.host).toString();
+          final host = defaultCDNService.host;
+          return host == null ? url : _replaceHost(url, host);
         }
       }
 
@@ -100,9 +100,8 @@ abstract final class VideoUtils {
     }
 
     if (mcdnUpgcxcode case final url?) {
-      return Uri.parse(url)
-          .replace(host: defaultCDNService.host ?? CDNService.ali.host)
-          .toString();
+      final host = defaultCDNService.host ?? CDNService.ali.host;
+      return host == null ? url : _replaceHost(url, host);
     }
     return mcdnTf == null
         ? last
@@ -113,31 +112,41 @@ abstract final class VideoUtils {
           ).toString();
   }
 
-  static Iterable<String> iterCdnCandidateUrls(
-    Iterable<String> urls, {
-    CDNService? defaultCDNService,
-    bool isAudio = false,
-  }) sync* {
-    defaultCDNService ??= cdnService;
-    if (defaultCDNService == CDNService.backupUrl ||
-        (isAudio && disableAudioCDN)) {
-      var yielded = false;
-      String? first;
-      for (final url in urls) {
-        if (_mirrorRegex.hasMatch(url) && !url.contains('os=mcdn')) {
-          if (url == first) continue;
-          first ??= url;
-          yielded = true;
-          yield url;
-        }
+  static bool hasOsMcdn(String url) {
+    final q = url.indexOf('?');
+    if (q < 0) return false;
+    var i = url.indexOf('os=mcdn', q + 1);
+    while (i > q) {
+      final prev = url.codeUnitAt(i - 1);
+      if (prev == 63 || prev == 38) {
+        final end = i + 7;
+        if (end == url.length) return true;
+        final next = url.codeUnitAt(end);
+        if (next == 38 || next == 35) return true;
       }
-      if (yielded) return;
+      i = url.indexOf('os=mcdn', i + 7);
     }
-    yield getCdnUrl(
-      urls,
-      defaultCDNService: defaultCDNService,
-      isAudio: isAudio,
-    );
+    return false;
+  }
+
+  static bool isMirrorCandidate(String url) =>
+      _mirrorRegex.hasMatch(url) && !hasOsMcdn(url);
+
+  static String _replaceHost(String url, String host) {
+    final start = url.indexOf('://') + 3;
+    final slash = url.indexOf('/', start);
+    final end = slash < 0 ? url.length : slash;
+    final at = url.indexOf('@', start);
+    final hostStart = at >= start && at < end ? at + 1 : start;
+    final int hostEnd;
+    if (hostStart < end && url.codeUnitAt(hostStart) == 91) {
+      final close = url.indexOf(']', hostStart + 1);
+      hostEnd = close > hostStart && close < end ? close + 1 : end;
+    } else {
+      final colon = url.indexOf(':', hostStart);
+      hostEnd = colon > hostStart && colon < end ? colon : end;
+    }
+    return '${url.substring(0, hostStart)}$host${url.substring(hostEnd)}';
   }
 
   static String getLiveCdnUrl(CodecItem e, {int index = 0}) {
@@ -217,14 +226,18 @@ abstract final class VideoUtils {
       preferCodecs,
     );
 
-    final targetQaVideoList = videoList
-        .where((e) => e.id == targetQuality)
-        .toList();
-
-    final targetVideo = targetQaVideoList.firstWhere(
-      (e) => targetDecode.codes.any(e.codecs!.startsWith),
-      orElse: () => targetQaVideoList.first,
-    );
+    VideoItem? fallback;
+    VideoItem? matched;
+    final codes = targetDecode.codes;
+    for (final e in videoList) {
+      if (e.id != targetQuality) continue;
+      fallback ??= e;
+      if (codes.any(e.codecs!.startsWith)) {
+        matched = e;
+        break;
+      }
+    }
+    final targetVideo = matched ?? fallback!;
 
     return (targetVideo.id, targetFormat, targetDecode, targetVideo);
   }
