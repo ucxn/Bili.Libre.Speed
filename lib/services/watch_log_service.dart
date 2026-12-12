@@ -5,7 +5,6 @@ import 'dart:isolate' show Isolate;
 
 import 'package:PiliBro/utils/accounts.dart';
 import 'package:PiliBro/utils/path_utils.dart';
-import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:path/path.dart' as path;
 
 abstract final class WatchLogService {
@@ -20,15 +19,11 @@ abstract final class WatchLogService {
 
   static Future<void> _run(Future<void> Function() op) =>
       _chain = _chain.then((_) async {
-        try {
-          if (!_ready) {
-            _ready = true;
-            await _init();
-          }
-          await op();
-        } catch (e) {
-          if (kDebugMode) debugPrint('watch log: $e');
+        if (!_ready) {
+          _ready = true;
+          await _init();
         }
+        await op();
       });
 
   static Future<void> _init() async {

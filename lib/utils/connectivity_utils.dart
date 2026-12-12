@@ -7,11 +7,12 @@ import 'package:PiliBro/utils/cross_isp_ipv6.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:PiliBro/utils/windows/network_info.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/services.dart' show EventChannel;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:nm/nm.dart';
 
 abstract final class ConnectivityUtils {
-  static final _changes = StreamController<NetworkPolicyChange>.broadcast(
+  static final _changes = StreamController<NetworkProfile>.broadcast(
     sync: true,
   );
   static final _connectivity = Connectivity();
@@ -25,23 +26,21 @@ abstract final class ConnectivityUtils {
   static int _wifiMinLinkSpeed = 100;
   static int _cellularQualityMode = 0;
   static int _cellularQualityJudgeMode = 3;
-  static int _cellularDownstreamThresholdMbps = 100;
+  static int _cellularDownstreamThresholdKbps = 100000;
   static int _cellularDbmThreshold = -105;
   static int _cellularSignalLevelThreshold = 3;
   static Set<String> _cellularQualityMatches = const {};
   static List<Map<String, dynamic>> _networkPeakPeriods = const [];
   static List<VideoDecodeFormatType> _networkPeakCodecs = const [];
 
-  static Stream<NetworkPolicyChange> get changes => _changes.stream;
+  static Stream<NetworkProfile> get changes => _changes.stream;
 
   // App-lifetime observer; ConnectivityUtils lives for the whole process.
   // ignore: cancel_subscriptions
   static StreamSubscription<List<ConnectivityResult>>? _subscription;
-  static Timer? _peakTimer;
   static NetworkProfile? _current;
   static NetworkManagerClient? _linuxNm;
   static bool _bufferingWeak = false;
-  static bool _peakActive = false;
   static bool _cellularCarrierCacheValid = false;
   static String? _cachedCarrierName;
   static ({List<String> details, Set<String> matchValues})
@@ -58,8 +57,6 @@ abstract final class ConnectivityUtils {
     if (_subscription != null) return;
     _refreshPolicyCache();
     _current = await _sample();
-    _peakActive = isNetworkPeak(_current!);
-    _schedulePeakBoundary();
     _subscription = _connectivity.onConnectivityChanged.skip(1).listen((
       results,
     ) {
@@ -70,6 +67,14 @@ abstract final class ConnectivityUtils {
       _cellularCarrierCacheValid = false;
       _refresh();
     });
+    if (Platform.isAndroid) {
+      const EventChannel('pilibro/default_data_sub')
+          .receiveBroadcastStream()
+          .listen((_) {
+            _cellularCarrierCacheValid = false;
+            if (_current?.transport == NetworkTransport.cellular) _refresh();
+          });
+    }
   }
 
   static bool _needsDynamicCheck(NetworkProfile profile) => switch (profile.transport) {
@@ -101,24 +106,17 @@ abstract final class ConnectivityUtils {
       !(await resolveForPlayback()).useCellularPreferences;
 
   static Future<NetworkProfile> _refresh({
-    bool forcePeakRefresh = false,
     bool includeDiagnostics = false,
   }) async {
     final seq = ++_refreshSeq;
     final next = await _sample(includeDiagnostics: includeDiagnostics);
     if (seq != _refreshSeq) return _current ?? next;
     final previous = _current;
-    final peak = isNetworkPeak(next);
-    final peakChanged = peak != _peakActive;
     _current = next;
-    _peakActive = peak;
     if (previous != null && previous.identity != next.identity) {
       CrossIspIpv6.invalidateLocalPrefix();
-      _changes.add(NetworkPolicyChange(next, NetworkPolicyReason.network));
-    } else if (peakChanged || forcePeakRefresh && peak) {
-      _changes.add(NetworkPolicyChange(next, NetworkPolicyReason.peak));
+      _changes.add(next);
     }
-    _schedulePeakBoundary();
     return next;
   }
 
@@ -129,7 +127,7 @@ abstract final class ConnectivityUtils {
       await initialize();
       return;
     }
-    await _refresh(forcePeakRefresh: true);
+    await _refresh();
   }
 
   static void _refreshPolicyCache() {
@@ -142,7 +140,7 @@ abstract final class ConnectivityUtils {
     _wifiMinLinkSpeed = Pref.wifiMinLinkSpeed;
     _cellularQualityMode = Pref.cellularQualityMode;
     _cellularQualityJudgeMode = Pref.cellularQualityJudgeMode;
-    _cellularDownstreamThresholdMbps = Pref.cellularDownstreamThresholdMbps;
+    _cellularDownstreamThresholdKbps = Pref.cellularDownstreamThresholdKbps;
     _cellularDbmThreshold = Pref.cellularDbmThreshold;
     _cellularSignalLevelThreshold = Pref.cellularSignalLevelThreshold;
     _networkPeakPeriods = Pref.networkPeakPeriods;
@@ -160,24 +158,27 @@ abstract final class ConnectivityUtils {
     }
   }
 
-  static void markCurrentWifiWeak() {
+  static Future<NetworkProfile?> markCurrentWifiWeak() async {
     if (!Platform.isAndroid ||
         _current?.transport != NetworkTransport.wifi ||
         !_wifiNetworkPolicy ||
         _wifiRssiThreshold != 0 ||
         _bufferingWeak) {
-      return;
+      return null;
     }
     _bufferingWeak = true;
-    final wasCellular = _current?.useCellularPreferences ?? false;
-    _refresh().then((next) {
-      if (!wasCellular && next.useCellularPreferences) {
-        SmartDialog.showToast(
-          '播放连续卡顿 5 秒，当前 Wi-Fi 改按等效移网处理，直到网络切换',
-          displayTime: const Duration(seconds: 4),
-        );
-      }
-    });
+    final wasCellular = _current!.useCellularPreferences;
+    final next = await _refresh();
+    if (!wasCellular &&
+        next.transport == NetworkTransport.wifi &&
+        next.useCellularPreferences) {
+      SmartDialog.showToast(
+        '播放连续卡顿 5 秒，当前 Wi-Fi 改按等效移网处理，直到网络切换',
+        displayTime: const Duration(seconds: 4),
+      );
+      return next;
+    }
+    return null;
   }
 
   static bool get useAdaptiveCellularBuffer => _cellularQualityMode == 3;
@@ -208,259 +209,199 @@ abstract final class ConnectivityUtils {
     return false;
   }
 
-  static void _schedulePeakBoundary() {
-    _peakTimer?.cancel();
-    final now = DateTime.now();
-    DateTime? next;
-    for (final period in _networkPeakPeriods) {
-      if (period['enabled'] != true) continue;
-      for (final value in [period['start'], period['end']]) {
-        if (value is! int) continue;
-        final hour = value ~/ 60;
-        var candidate = DateTime(
-          now.year,
-          now.month,
-          now.day,
-          hour,
-          value - hour * 60,
-        );
-        if (!candidate.isAfter(now)) {
-          candidate = candidate.add(const Duration(days: 1));
-        }
-        if (next == null || candidate.isBefore(next)) next = candidate;
-      }
-    }
-    if (next != null) {
-      _peakTimer = Timer(
-        next.difference(now) + const Duration(milliseconds: 50),
-        () {
-          final profile = _current;
-          if (profile != null) {
-            final active = isNetworkPeak(profile);
-            if (active != _peakActive) {
-              _peakActive = active;
-              _changes.add(
-                NetworkPolicyChange(profile, NetworkPolicyReason.peak),
-              );
-            }
-          }
-          _schedulePeakBoundary();
-        },
-      );
-    }
-  }
-
   static Future<NetworkProfile> _sample({
     bool includeDiagnostics = false,
   }) async {
-    try {
-      final isWindows = Platform.isWindows;
-      final isAndroid = Platform.isAndroid;
-      final android = isAndroid ? PiliAndroidHelper.networkInfo() : null;
-      final bool hasWifi;
-      final bool hasEthernet;
-      final bool hasMobile;
-      if (android != null &&
-          (android.hasWifi || android.hasEthernet || android.hasCellular)) {
-        hasWifi = android.hasWifi;
-        hasEthernet = android.hasEthernet;
-        hasMobile = android.hasCellular;
-      } else {
-        final connectivity = await _connectivity.checkConnectivity();
-        if (connectivity.length == 1 &&
-            connectivity.single == ConnectivityResult.none) {
-          return _current ?? _fallback;
-        }
-        hasWifi = connectivity.contains(ConnectivityResult.wifi);
-        hasEthernet = connectivity.contains(ConnectivityResult.ethernet);
-        hasMobile = connectivity.contains(ConnectivityResult.mobile);
+    final isWindows = Platform.isWindows;
+    final isAndroid = Platform.isAndroid;
+    final android = isAndroid ? PiliAndroidHelper.networkInfo() : null;
+    final bool hasWifi;
+    final bool hasEthernet;
+    final bool hasMobile;
+    if (isAndroid) {
+      if (android == null) return _current ?? _fallback;
+      hasWifi = android.hasWifi;
+      hasEthernet = android.hasEthernet;
+      hasMobile = android.hasCellular;
+    } else {
+      final connectivity = await _connectivity.checkConnectivity();
+      if (connectivity.length == 1 &&
+          connectivity.single == ConnectivityResult.none) {
+        return _current ?? _fallback;
       }
-      final bool? androidSystemVpn = isAndroid && includeDiagnostics
-          ? PiliAndroidHelper.vpnFlags() & 2 != 0
-          : null;
-      // Linux 认不出热点、USB 共享这类走手机流量的连接，按 NetworkManager 的计费标记当移动网络
-      final linuxMetered = Platform.isLinux ? await _isLinuxMetered() : false;
-      final windows = isWindows
-          ? WindowsNetworkInfoReader.read(
-              needWifi: hasWifi,
-              needWired: hasEthernet,
-            )
-          : null;
-      var wiredActive = hasEthernet && !hasWifi;
-      if (isWindows && hasEthernet && hasWifi) {
-        final wired = windows?.wired;
-        final wifi = windows?.wifi;
-        wiredActive = wired != null &&
-            (wifi == null || wired.metric <= wifi.metric);
-      }
-
-      if (hasWifi && !wiredActive) {
-        final windowsLink = windows?.wifi;
-        final rssi = windows?.rssi ?? android?.rssi;
-        final linkSpeed = windowsLink?.minimumSpeedMbps ?? android?.linkSpeed;
-        final signalLevel = android?.signalLevel;
-        final metered = android?.metered ?? linuxMetered;
-        final weakHint = _bufferingWeak || (android?.weakHint ?? false);
-
-        final signalWeak = isAndroid && _wifiRssiThreshold == 0
-            ? (signalLevel != null && signalLevel < 3) || weakHint
-            : rssi != null && rssi < _wifiRssiThreshold;
-        final speedWeak =
-            linkSpeed != null && linkSpeed < _wifiMinLinkSpeed;
-        final wifiWeak =
-            _wifiNetworkPolicy &&
-            switch (_wifiNetworkPolicyMode) {
-              0 => signalWeak,
-              1 => speedWeak,
-              2 => signalWeak && speedWeak,
-              _ => signalWeak || speedWeak,
-            };
-        return NetworkProfile(
-          transport: NetworkTransport.wifi,
-          useCellularPreferences: metered || wifiWeak,
-          rssi: rssi,
-          linkSpeedMbps: linkSpeed,
-          signalLevel: signalLevel,
-          downstreamKbps: android?.downstreamKbps,
-          upstreamKbps: android?.upstreamKbps,
-          networkType: android?.networkType,
-          adapterName: windowsLink?.name,
-          adapterDescription: windowsLink?.description,
-          receiveLinkSpeedMbps: windowsLink?.receiveSpeedMbps,
-          transmitLinkSpeedMbps: windowsLink?.transmitSpeedMbps,
-          interfaceMetric: windowsLink?.metric,
-          mtu: windowsLink?.mtu,
-          metered: metered,
-          captivePortal: android?.captivePortal ?? false,
-          congested: android?.congested ?? false,
-          bandwidthConstrained: android?.bandwidthConstrained ?? false,
-          validated: android?.validated ?? false,
-          internet: android?.internet ?? false,
-          vpn: android?.vpn ?? false,
-          systemVpn: androidSystemVpn,
-          roaming: android?.roaming ?? false,
-          weakHint: weakHint,
-        );
-      }
-
-      if (hasEthernet) {
-        final windowsLink = windows?.wired;
-        final speed = windowsLink?.minimumSpeedMbps;
-        final isNonstandard = speed != null && !_isStandardWiredSpeed(speed);
-        final wiredWeak =
-            _wiredNetworkPolicy &&
-            speed != null &&
-            (speed < _wiredMinLinkSpeed ||
-                _wiredNonstandardLinkSpeed && isNonstandard);
-        return NetworkProfile(
-          transport: NetworkTransport.wired,
-          useCellularPreferences: wiredWeak || linuxMetered,
-          linkSpeedMbps: speed,
-          adapterName: windowsLink?.name,
-          adapterDescription: windowsLink?.description,
-          receiveLinkSpeedMbps: windowsLink?.receiveSpeedMbps,
-          transmitLinkSpeedMbps: windowsLink?.transmitSpeedMbps,
-          interfaceMetric: windowsLink?.metric,
-          mtu: windowsLink?.mtu,
-          metered: linuxMetered,
-        );
-      }
-
-      if (hasMobile) {
-        final godMode = _cellularQualityMode == 3;
-        final hasCellularFilter = _cellularQualityMatches.isNotEmpty;
-        final checkCellularQuality =
-            _cellularQualityMode != 0 && (hasCellularFilter || godMode);
-        final String? carrierName;
-        final ({List<String> details, Set<String> matchValues}) flattened;
-        if (checkCellularQuality && hasCellularFilter) {
-          if (!_cellularCarrierCacheValid) {
-            _cachedCarrierName = PiliAndroidHelper.networkOperator();
-            _cachedCellularFlattened = _flattenCellularDetails(
-              PiliAndroidHelper.subscriptionInfo(),
-            );
-            _cellularCarrierCacheValid = true;
-          }
-          carrierName = _cachedCarrierName;
-          flattened = _cachedCellularFlattened;
-        } else {
-          carrierName = null;
-          flattened = (details: const <String>[], matchValues: const <String>{});
-        }
-        final matched = checkCellularQuality &&
-            (!hasCellularFilter ||
-                _cellularQualityMatches.contains(carrierName?.trim()) ||
-                _cellularQualityMatches.any(flattened.matchValues.contains));
-        _cellularCarrierMatched = matched;
-
-        bool useCellularPreferences = true;
-        if (matched) {
-          final downstream = android?.downstreamKbps;
-          final dbm = android?.cellularDbm;
-          final level = android?.signalLevel;
-          final speedWeak = downstream == null
-              ? null
-              : downstream < _cellularDownstreamThresholdMbps * 1000;
-          final speedGood = downstream == null
-              ? null
-              : downstream > _cellularDownstreamThresholdMbps * 1000;
-          final signalWeak = dbm != null
-              ? dbm < _cellularDbmThreshold
-              : level == null
-              ? null
-              : level < _cellularSignalLevelThreshold;
-          final signalGood = dbm != null
-              ? dbm > _cellularDbmThreshold
-              : level == null
-              ? null
-              : level > _cellularSignalLevelThreshold;
-          if (_cellularQualityMode == 3) {
-            useCellularPreferences = _matchesCellularQuality(
-              signalWeak,
-              speedWeak,
-            );
-          } else if (_cellularQualityMode == 1) {
-            // 默认按宽带；满足“弱”条件才降为蜂窝策略。
-            useCellularPreferences = _matchesCellularQuality(
-              signalWeak,
-              speedWeak,
-            );
-          } else {
-            // 默认按蜂窝；满足“优”条件才升为宽带策略。
-            useCellularPreferences = !_matchesCellularQuality(
-              signalGood,
-              speedGood,
-            );
-          }
-        }
-
-        return NetworkProfile(
-          transport: NetworkTransport.cellular,
-          useCellularPreferences: useCellularPreferences,
-          signalLevel: android?.signalLevel,
-          downstreamKbps: android?.downstreamKbps,
-          upstreamKbps: android?.upstreamKbps,
-          networkType: android?.networkType,
-          carrierName: carrierName,
-          cellularDbm: android?.cellularDbm,
-          cellularDetails: flattened.details,
-          cellularMatchValues: flattened.matchValues.toList(growable: false),
-          metered: true,
-          captivePortal: android?.captivePortal ?? false,
-          congested: android?.congested ?? false,
-          bandwidthConstrained: android?.bandwidthConstrained ?? false,
-          validated: android?.validated ?? false,
-          internet: android?.internet ?? false,
-          vpn: android?.vpn ?? false,
-          systemVpn: androidSystemVpn,
-          roaming: android?.roaming ?? false,
-          weakHint: android?.weakHint ?? false,
-        );
-      }
-      return _current ?? _fallback;
-    } catch (_) {
-      return _current ?? _fallback;
+      hasWifi = connectivity.contains(ConnectivityResult.wifi);
+      hasEthernet = connectivity.contains(ConnectivityResult.ethernet);
+      hasMobile = connectivity.contains(ConnectivityResult.mobile);
     }
+    final bool? androidSystemVpn = isAndroid && includeDiagnostics
+        ? PiliAndroidHelper.vpnFlags() & 2 != 0
+        : null;
+    // Linux 认不出热点、USB 共享这类走手机流量的连接，按 NetworkManager 的计费标记当移动网络
+    final linuxMetered = Platform.isLinux ? await _isLinuxMetered() : false;
+    final windows = isWindows
+        ? WindowsNetworkInfoReader.read(
+            needWifi: hasWifi,
+            needWired: hasEthernet,
+          )
+        : null;
+    var wiredActive = hasEthernet && !hasWifi;
+    if (isWindows && hasEthernet && hasWifi) {
+      final wired = windows?.wired;
+      final wifi = windows?.wifi;
+      wiredActive = wired != null &&
+          (wifi == null || wired.metric <= wifi.metric);
+    }
+
+    if (hasWifi && !wiredActive) {
+      final windowsLink = windows?.wifi;
+      final rssi = windows?.rssi ?? android?.rssi;
+      final linkSpeed = windowsLink?.minimumSpeedMbps ?? android?.linkSpeed;
+      final signalLevel = android?.signalLevel;
+      final metered = android?.metered ?? linuxMetered;
+      final weakHint = _bufferingWeak || (android?.weakHint ?? false);
+
+      bool wifiSigWeak() => isAndroid && _wifiRssiThreshold == 0
+          ? (signalLevel != null && signalLevel < 3) || weakHint
+          : rssi != null && rssi < _wifiRssiThreshold;
+      final wifiWeak =
+          _wifiNetworkPolicy &&
+          switch (_wifiNetworkPolicyMode) {
+            0 => wifiSigWeak(),
+            1 => linkSpeed != null && linkSpeed < _wifiMinLinkSpeed,
+            2 =>
+              wifiSigWeak() &&
+                  linkSpeed != null &&
+                  linkSpeed < _wifiMinLinkSpeed,
+            _ =>
+              wifiSigWeak() ||
+                  linkSpeed != null && linkSpeed < _wifiMinLinkSpeed,
+          };
+      return NetworkProfile(
+        transport: NetworkTransport.wifi,
+        useCellularPreferences: metered || wifiWeak,
+        rssi: rssi,
+        linkSpeedMbps: linkSpeed,
+        signalLevel: signalLevel,
+        downstreamKbps: android?.downstreamKbps,
+        upstreamKbps: android?.upstreamKbps,
+        networkType: android?.networkType,
+        adapterName: windowsLink?.name,
+        adapterDescription: windowsLink?.description,
+        receiveLinkSpeedMbps: windowsLink?.receiveSpeedMbps,
+        transmitLinkSpeedMbps: windowsLink?.transmitSpeedMbps,
+        interfaceMetric: windowsLink?.metric,
+        mtu: windowsLink?.mtu,
+        metered: metered,
+        captivePortal: android?.captivePortal ?? false,
+        congested: android?.congested ?? false,
+        bandwidthConstrained: android?.bandwidthConstrained ?? false,
+        validated: android?.validated ?? false,
+        internet: android?.internet ?? false,
+        vpn: android?.vpn ?? false,
+        systemVpn: androidSystemVpn,
+        roaming: android?.roaming ?? false,
+        weakHint: weakHint,
+      );
+    }
+
+    if (hasEthernet) {
+      final windowsLink = windows?.wired;
+      final speed = windowsLink?.minimumSpeedMbps;
+      final isNonstandard = speed != null && !_isStandardWiredSpeed(speed);
+      final wiredWeak =
+          _wiredNetworkPolicy &&
+          speed != null &&
+          (speed < _wiredMinLinkSpeed ||
+              _wiredNonstandardLinkSpeed && isNonstandard);
+      return NetworkProfile(
+        transport: NetworkTransport.wired,
+        useCellularPreferences: wiredWeak || linuxMetered,
+        linkSpeedMbps: speed,
+        adapterName: windowsLink?.name,
+        adapterDescription: windowsLink?.description,
+        receiveLinkSpeedMbps: windowsLink?.receiveSpeedMbps,
+        transmitLinkSpeedMbps: windowsLink?.transmitSpeedMbps,
+        interfaceMetric: windowsLink?.metric,
+        mtu: windowsLink?.mtu,
+        metered: linuxMetered,
+      );
+    }
+
+    if (hasMobile) {
+      final godMode = _cellularQualityMode == 3;
+      final hasCellularFilter = _cellularQualityMatches.isNotEmpty;
+      final checkCellularQuality =
+          _cellularQualityMode != 0 && (hasCellularFilter || godMode);
+      final String? carrierName;
+      final ({List<String> details, Set<String> matchValues}) flattened;
+      if (checkCellularQuality && hasCellularFilter) {
+        if (!_cellularCarrierCacheValid) {
+          _cachedCarrierName = PiliAndroidHelper.networkOperator();
+          _cachedCellularFlattened = _flattenCellularDetails(
+            PiliAndroidHelper.subscriptionInfo(),
+          );
+          _cellularCarrierCacheValid = true;
+        }
+        carrierName = _cachedCarrierName;
+        flattened = _cachedCellularFlattened;
+      } else {
+        carrierName = null;
+        flattened = (details: const <String>[], matchValues: const <String>{});
+      }
+      final matched = checkCellularQuality &&
+          (!hasCellularFilter ||
+              _cellularQualityMatches.contains(carrierName?.trim()) ||
+              _cellularQualityMatches.any(flattened.matchValues.contains));
+      _cellularCarrierMatched = matched;
+
+      var useCellularPreferences = true;
+      if (matched) {
+        final preferCellular = _cellularQualityMode == 2;
+        bool sig() => android?.cellularDbm != null
+            ? (preferCellular
+                  ? android!.cellularDbm! > _cellularDbmThreshold
+                  : android!.cellularDbm! < _cellularDbmThreshold)
+            : android?.signalLevel != null &&
+                  (preferCellular
+                      ? android!.signalLevel! > _cellularSignalLevelThreshold
+                      : android!.signalLevel! < _cellularSignalLevelThreshold);
+        bool spd() =>
+            android?.downstreamKbps != null &&
+            (preferCellular
+                ? android!.downstreamKbps! > _cellularDownstreamThresholdKbps
+                : android!.downstreamKbps! < _cellularDownstreamThresholdKbps);
+        final hit = switch (_cellularQualityJudgeMode) {
+          0 => sig(),
+          1 => spd(),
+          2 => sig() && spd(),
+          _ => sig() || spd(),
+        };
+        useCellularPreferences = preferCellular ? !hit : hit;
+      }
+
+      return NetworkProfile(
+        transport: NetworkTransport.cellular,
+        useCellularPreferences: useCellularPreferences,
+        signalLevel: android?.signalLevel,
+        downstreamKbps: android?.downstreamKbps,
+        upstreamKbps: android?.upstreamKbps,
+        networkType: android?.networkType,
+        carrierName: carrierName,
+        cellularDbm: android?.cellularDbm,
+        cellularDetails: flattened.details,
+        metered: true,
+        captivePortal: android?.captivePortal ?? false,
+        congested: android?.congested ?? false,
+        bandwidthConstrained: android?.bandwidthConstrained ?? false,
+        validated: android?.validated ?? false,
+        internet: android?.internet ?? false,
+        vpn: android?.vpn ?? false,
+        systemVpn: androidSystemVpn,
+        roaming: android?.roaming ?? false,
+        weakHint: android?.weakHint ?? false,
+      );
+    }
+    return _current ?? _fallback;
   }
 
   static Future<bool> _isLinuxMetered() async {
@@ -484,14 +425,6 @@ abstract final class ConnectivityUtils {
       return false;
     }
   }
-
-  static bool _matchesCellularQuality(bool? signal, bool? speed) =>
-      switch (_cellularQualityJudgeMode) {
-        0 => signal == true,
-        1 => speed == true,
-        2 => signal == true && speed == true,
-        _ => signal == true || speed == true,
-      };
 
   static ({List<String> details, Set<String> matchValues})
   _flattenCellularDetails(Map<String, dynamic>? value) {

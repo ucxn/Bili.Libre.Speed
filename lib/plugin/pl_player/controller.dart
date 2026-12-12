@@ -172,8 +172,7 @@ class PlPlayerController
   Timer? _timer;
   Timer? _weakWifiBufferTimer;
   StreamSubscription? _subForSeek;
-  StreamSubscription<NetworkPolicyChange>? _networkPolicySubscription;
-  Future<void> Function(NetworkPolicyChange change)? onNetworkPolicyChanged;
+  Future<void> Function(NetworkProfile profile)? onWeakWifiReload;
   Future<bool> Function()? onCdnFallback;
 
   Box setting = GStorage.setting;
@@ -558,7 +557,6 @@ class PlPlayerController
   List<VideoDecodeFormatType>? cachePreferCodecs;
   List<VideoDecodeFormatType>? peakPreferCodecs;
   NetworkProfile? playbackNetworkProfile;
-  int _networkProfileResolutions = 0;
   bool enableHeart = true;
   late final bool enableHardwareRender = Pref.enableHA;
   late final String hwdec = Pref.hardwareDecoding;
@@ -1357,9 +1355,6 @@ class PlPlayerController
 
   // 添加一个私有构造函数
   PlPlayerController._() {
-    _networkPolicySubscription = ConnectivityUtils.changes.listen((change) {
-      onNetworkPolicyChanged?.call(change);
-    });
     _updateOrientationInputs();
 
     if (!Accounts.heartbeat.isLogin || Pref.historyPause) {
@@ -1382,7 +1377,6 @@ class PlPlayerController
   void applyNetworkProfile(
     NetworkProfile profile, {
     required bool resetSessionPreferences,
-    bool refreshPeakPreferences = false,
   }) {
     playbackNetworkProfile = profile;
     if (resetSessionPreferences) {
@@ -1397,9 +1391,7 @@ class PlPlayerController
           : Pref.preferCodecs;
     }
     final peakActive = ConnectivityUtils.isNetworkPeak(profile);
-    if (resetSessionPreferences ||
-        refreshPeakPreferences ||
-        peakActive != (peakPreferCodecs != null)) {
+    if (resetSessionPreferences || peakActive != (peakPreferCodecs != null)) {
       cachePreferCodecs ??= profile.useCellularPreferences
           ? Pref.preferCodecsCellular
           : Pref.preferCodecs;
@@ -1408,17 +1400,6 @@ class PlPlayerController
           : null;
     }
   }
-
-  Future<NetworkProfile> resolveNetworkProfile() async {
-    _networkProfileResolutions++;
-    try {
-      return await ConnectivityUtils.resolveForPlayback();
-    } finally {
-      _networkProfileResolutions--;
-    }
-  }
-
-  bool get isResolvingNetworkProfile => _networkProfileResolutions != 0;
 
   List<VideoDecodeFormatType> get effectivePreferCodecs =>
       peakPreferCodecs ??
@@ -2059,7 +2040,11 @@ class PlPlayerController
           _weakWifiBufferTimer ??= Timer(const Duration(seconds: 5), () {
             _weakWifiBufferTimer = null;
             if (isBuffering.value && playerStatus.isPlaying) {
-              ConnectivityUtils.markCurrentWifiWeak();
+              unawaited(
+                ConnectivityUtils.markCurrentWifiWeak().then<void>(
+                  (p) => p == null ? null : onWeakWifiReload?.call(p),
+                ),
+              );
             }
           });
         } else {
@@ -3298,9 +3283,7 @@ class PlPlayerController
     _timer?.cancel();
     _weakWifiBufferTimer?.cancel();
     _weakWifiBufferTimer = null;
-    _networkPolicySubscription?.cancel();
-    _networkPolicySubscription = null;
-    onNetworkPolicyChanged = null;
+    onWeakWifiReload = null;
     onCdnFallback = null;
     // _position.close();
     // _playerEventSubs?.cancel();

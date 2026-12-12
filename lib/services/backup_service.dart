@@ -64,7 +64,14 @@ abstract final class BackupService {
 
   static Object? _json(BackupPart part) => switch (part) {
     BackupPart.settings => {
-      GStorage.setting.name: GStorage.setting.toMap(),
+      GStorage.setting.name: {
+        ...GStorage.setting.toMap(),
+        if (GStorage.setting.get(SettingBoxKey.bedPresetSlots)
+            case final Map slots)
+          SettingBoxKey.bedPresetSlots: {
+            for (final MapEntry(:key, :value) in slots.entries) '$key': value,
+          },
+      },
       GStorage.video.name: GStorage.video.toMap(),
     },
     BackupPart.searchHistory =>
@@ -322,7 +329,20 @@ abstract final class BackupService {
         final Map boxes = await decoded();
         for (final box in [GStorage.setting, GStorage.video]) {
           if (boxes[box.name] case final Map values) {
-            await box.putAll(values);
+            await box.putAll(
+              identical(box, GStorage.setting) &&
+                      values[SettingBoxKey.bedPresetSlots] is Map
+                  ? {
+                      ...values,
+                      SettingBoxKey.bedPresetSlots: {
+                        for (final MapEntry(:key, :value)
+                            in (values[SettingBoxKey.bedPresetSlots] as Map)
+                                .entries)
+                          int.parse('$key'): value,
+                      },
+                    }
+                  : values,
+            );
           }
         }
       case BackupPart.searchHistory:

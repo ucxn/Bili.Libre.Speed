@@ -76,14 +76,10 @@ abstract final class PiliAndroidHelper {
     final raw = AndroidHelper.subscriptionInfoJson()
         ?.toDartString(releaseOriginal: true);
     if (raw == null || raw.isEmpty) return null;
-    try {
-      final value = jsonDecode(raw);
-      return value is Map
-          ? value.map((key, value) => MapEntry(key.toString(), value))
-          : null;
-    } catch (_) {
-      return null;
-    }
+    final value = jsonDecode(raw);
+    return value is Map
+        ? value.map((key, value) => MapEntry(key.toString(), value))
+        : null;
   }
 
   static ({int received, int sent})? trafficStats() {

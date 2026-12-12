@@ -348,7 +348,7 @@ abstract final class SettingBoxKey {
       cellularQualityMode = 'cellularQualityMode',
       cellularQualityMatch = 'cellularQualityMatch',
       cellularQualityJudgeMode = 'cellularQualityJudgeMode',
-      cellularDownstreamThresholdMbps = 'cellularDownstreamThresholdMbps',
+      cellularDownstreamThresholdKbps = 'cellularDownstreamThresholdKbps',
       cellularDbmThreshold = 'cellularDbmThreshold',
       cellularSignalLevelThreshold = 'cellularSignalLevelThreshold',
       backupParts = 'backupParts',

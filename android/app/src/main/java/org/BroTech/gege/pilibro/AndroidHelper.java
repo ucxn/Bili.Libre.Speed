@@ -290,16 +290,14 @@ public final class AndroidHelper {
     public static String networkOperator() {
         try {
             TelephonyManager telephonyManager = getContext().getSystemService(TelephonyManager.class);
-            int defaultDataSubId = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
-                    ? SubscriptionManager.getDefaultDataSubscriptionId()
-                    : SubscriptionManager.INVALID_SUBSCRIPTION_ID;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
-                    && telephonyManager != null
-                    && SubscriptionManager.isValidSubscriptionId(defaultDataSubId)) {
-                telephonyManager = telephonyManager.createForSubscriptionId(defaultDataSubId);
-            }
             if (telephonyManager == null) {
                 return null;
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                int defaultDataSubId = SubscriptionManager.getDefaultDataSubscriptionId();
+                if (SubscriptionManager.isValidSubscriptionId(defaultDataSubId)) {
+                    telephonyManager = telephonyManager.createForSubscriptionId(defaultDataSubId);
+                }
             }
             String name = telephonyManager.getNetworkOperatorName();
             return name == null || name.isEmpty() ? null : name;
@@ -312,18 +310,17 @@ public final class AndroidHelper {
         Context context = getContext();
         JSONObject root = new JSONObject();
         try {
-            int defaultDataSubId = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
-                    ? SubscriptionManager.getDefaultDataSubscriptionId()
-                    : SubscriptionManager.INVALID_SUBSCRIPTION_ID;
-            root.put("defaultDataSubscriptionId", defaultDataSubId);
-
+            int defaultDataSubId = SubscriptionManager.INVALID_SUBSCRIPTION_ID;
             TelephonyManager baseTelephony = context.getSystemService(TelephonyManager.class);
             TelephonyManager dataTelephony = baseTelephony;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
-                    && baseTelephony != null
-                    && SubscriptionManager.isValidSubscriptionId(defaultDataSubId)) {
-                dataTelephony = baseTelephony.createForSubscriptionId(defaultDataSubId);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                defaultDataSubId = SubscriptionManager.getDefaultDataSubscriptionId();
+                if (baseTelephony != null
+                        && SubscriptionManager.isValidSubscriptionId(defaultDataSubId)) {
+                    dataTelephony = baseTelephony.createForSubscriptionId(defaultDataSubId);
+                }
             }
+            root.put("defaultDataSubscriptionId", defaultDataSubId);
             if (dataTelephony != null) {
                 root.put("networkOperatorName", dataTelephony.getNetworkOperatorName());
                 root.put("networkOperator", dataTelephony.getNetworkOperator());

@@ -8,7 +8,6 @@ enum NetworkTransport {
   final String label;
 }
 
-enum NetworkPolicyReason { network, peak }
 
 final class NetworkProfile {
   const NetworkProfile({
@@ -23,7 +22,6 @@ final class NetworkProfile {
     this.carrierName,
     this.cellularDbm,
     this.cellularDetails = const [],
-    this.cellularMatchValues = const [],
     this.adapterName,
     this.adapterDescription,
     this.receiveLinkSpeedMbps,
@@ -53,7 +51,6 @@ final class NetworkProfile {
   final String? carrierName;
   final int? cellularDbm;
   final List<String> cellularDetails;
-  final List<String> cellularMatchValues;
   final String? adapterName;
   final String? adapterDescription;
   final int? receiveLinkSpeedMbps;
@@ -74,11 +71,4 @@ final class NetworkProfile {
   String get preferenceLabel => useCellularPreferences ? '等效移网' : '等效宽带';
 
   Object get identity => (transport, useCellularPreferences);
-}
-
-final class NetworkPolicyChange {
-  const NetworkPolicyChange(this.profile, this.reason);
-
-  final NetworkProfile profile;
-  final NetworkPolicyReason reason;
 }

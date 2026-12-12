@@ -5,7 +5,6 @@ import 'dart:io';
 import 'package:PiliBro/pages/audio/mini_player.dart' show LastAudio;
 import 'package:PiliBro/utils/path_utils.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
-import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:path/path.dart' as path;
 
 abstract final class AudioLogService {
@@ -16,13 +15,7 @@ abstract final class AudioLogService {
   static bool _dirReady = false;
 
   static Future<void> _run(Future<void> Function() op) =>
-      _chain = _chain.then((_) async {
-        try {
-          await op();
-        } catch (e) {
-          if (kDebugMode) debugPrint('audio log: $e');
-        }
-      });
+      _chain = _chain.then((_) => op());
 
   // Compact JSON array: [tsMs, oid, cid, itemType, posMs, title, cover, upName, upFace, favId]
   static String _encode(LastAudio a) => jsonEncode([

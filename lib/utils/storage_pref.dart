@@ -691,9 +691,9 @@ abstract final class Pref {
   static int get cellularQualityJudgeMode =>
       _setting.get(SettingBoxKey.cellularQualityJudgeMode, defaultValue: 3);
 
-  static int get cellularDownstreamThresholdMbps => _setting.get(
-    SettingBoxKey.cellularDownstreamThresholdMbps,
-    defaultValue: 100,
+  static int get cellularDownstreamThresholdKbps => _setting.get(
+    SettingBoxKey.cellularDownstreamThresholdKbps,
+    defaultValue: 100000,
   );
 
   static int get cellularDbmThreshold =>

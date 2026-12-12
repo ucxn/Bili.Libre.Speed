@@ -7,7 +7,6 @@ import 'package:PiliBro/http/constants.dart';
 import 'package:PiliBro/http/loading_state.dart';
 import 'package:PiliBro/http/retry_interceptor.dart';
 import 'package:PiliBro/http/user.dart';
-import 'package:PiliBro/models/common/network_profile.dart';
 import 'package:PiliBro/utils/accounts.dart';
 import 'package:PiliBro/utils/accounts/account.dart';
 import 'package:PiliBro/utils/accounts/account_manager/account_mgr.dart';
@@ -253,11 +252,9 @@ class Request {
     if (Platform.isIOS) {
       _watchConnectivity();
     } else {
-      ConnectivityUtils.changes.listen((change) {
-        if (change.reason == NetworkPolicyReason.network) {
-          _resetAdaptersForNetworkChange();
-        }
-      });
+      ConnectivityUtils.changes.listen(
+        (_) => _resetAdaptersForNetworkChange(),
+      );
     }
   }
 
