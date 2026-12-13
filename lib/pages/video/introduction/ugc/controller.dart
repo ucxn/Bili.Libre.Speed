@@ -549,7 +549,11 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
     }
     final res = await UserHttp.userRelation(videoDetail.owner!.mid!);
     if (res case Success(:final response)) {
-      if (response.special == 1) response.attribute = -10;
+      if (response.special == 1 &&
+          response.attribute != 4 &&
+          response.attribute != 6) {
+        response.attribute = -10;
+      }
       followStatus.value = response;
     }
   }
@@ -589,7 +593,11 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
         followStatus: followStatus.value,
         afterMod: (attribute) {
           followStatus
-            ..value.attribute = attribute
+            ..value.attribute =
+                (attr == 4 || attr == 6) &&
+                    (attribute == 2 || attribute == -10)
+                ? attr
+                : attribute
             ..refresh();
           Timer(const Duration(milliseconds: 500), queryFollowStatus);
         },

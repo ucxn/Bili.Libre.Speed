@@ -9,7 +9,12 @@ abstract final class BuildConfig {
     defaultValue: 'SNAPSHOT',
   );
 
-  static const String displayVersionName = '$editionName-$versionName';
+  static const String rawVersionName = String.fromEnvironment(
+    'pili.raw',
+    defaultValue: versionName,
+  );
+
+  static const String displayVersionName = '$editionName-$rawVersionName';
 
   static const int buildTime = int.fromEnvironment('pili.time');
   static const String commitHash = String.fromEnvironment(

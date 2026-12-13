@@ -7,8 +7,6 @@ import 'package:PiliBro/common/widgets/scroll_physics.dart'
     show tabBarScrollPhysics;
 import 'package:PiliBro/common/widgets/selection_text.dart';
 import 'package:PiliBro/common/widgets/view_safe_area.dart';
-import 'package:PiliBro/http/live.dart';
-import 'package:PiliBro/http/loading_state.dart';
 import 'package:PiliBro/models/common/image_preview_type.dart';
 import 'package:PiliBro/models/common/member/user_info_type.dart';
 import 'package:PiliBro/models/model_owner.dart';
@@ -50,6 +48,7 @@ class UserInfoCard extends StatelessWidget {
   static final RegExp _repeatedNewlineRegExp = RegExp(r'\n{2,}');
   const UserInfoCard({
     super.key,
+    required this.mid,
     required this.isOwner,
     required this.card,
     required this.images,
@@ -63,9 +62,10 @@ class UserInfoCard extends StatelessWidget {
     required this.chargeCount,
     required this.guards,
     required this.guardCount,
-    required this.hasMedal,
+    required this.medalName,
   });
 
+  final int mid;
   final bool isOwner;
   final int relation;
   final SpaceCard card;
@@ -79,7 +79,7 @@ class UserInfoCard extends StatelessWidget {
   final Object? chargeCount;
   final List<Owner>? guards;
   final Object? guardCount;
-  final bool hasMedal;
+  final RxnString medalName;
 
   @override
   Widget build(BuildContext context) {
@@ -230,6 +230,29 @@ class UserInfoCard extends StatelessWidget {
             isSeniorMember: card.levelInfo?.identity == 2,
             height: 11,
           ),
+          if (mid == 501430041 || mid == 544253177)
+            Container(
+              padding: const .symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                borderRadius: Style.mdRadius,
+                color: colorScheme.secondaryContainer,
+              ),
+              child: Text(
+                const ['哥哥科技的朋友', '明明不远的朋友'][(501430041 ^ 544253177 ^ mid) >> 5 & 1],
+                strutStyle: const StrutStyle(
+                  height: 1,
+                  leading: 0,
+                  fontSize: 10,
+                  fontWeight: .bold,
+                ),
+                style: TextStyle(
+                  height: 1,
+                  fontSize: 10,
+                  color: colorScheme.onSecondaryContainer,
+                  fontWeight: .bold,
+                ),
+              ),
+            ),
           if (card.vip?.status == 1)
             Container(
               padding: const .symmetric(horizontal: 8, vertical: 3),
@@ -366,35 +389,19 @@ class UserInfoCard extends StatelessWidget {
               return child;
             },
           ),
-          if (hasMedal)
-            Builder(
-              builder: (context) {
-                final medalName = card.medalName;
-                final hasMedalName = medalName != null;
-                return GestureDetector(
-                  onTap: hasMedalName
-                      ? () => Utils.copyText(medalName)
-                      : () async {
-                          final res = await LiveHttp.liveMedalName(card.mid!);
-                          if (res case Success(:final response)) {
-                            if (response != null) {
-                              card.medalName = response;
-                              if (context.mounted) {
-                                (context as Element).markNeedsBuild();
-                              }
-                            }
-                          } else {
-                            res.toast();
-                          }
-                        },
-                  child: Text(
-                    '粉丝勋章${hasMedalName ? ': $medalName' : ''}',
-                    style: style,
-                    strutStyle: strutStyle,
-                  ),
-                );
-              },
-            ),
+          Obx(
+            () => switch (medalName.value) {
+              final name? when name.isNotEmpty => GestureDetector(
+                onTap: () => Utils.copyText(name),
+                child: Text(
+                  '粉丝勋章: $name',
+                  style: style,
+                  strutStyle: strutStyle,
+                ),
+              ),
+              _ => const SizedBox.shrink(),
+            },
+          ),
         ],
       ),
     );
@@ -469,7 +476,6 @@ class UserInfoCard extends StatelessWidget {
             IconButton.outlined(
               onPressed: () {
                 if (Accounts.main.isLogin) {
-                  int mid = int.parse(card.mid!);
                   Get.toNamed(
                     '/whisperDetail',
                     arguments: {

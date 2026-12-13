@@ -12,6 +12,7 @@ import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/storage_key.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:PiliBro/utils/update.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
 import 'package:window_manager/window_manager.dart';
 
@@ -19,6 +20,8 @@ class WindowController {
   WindowController._();
   static WindowController get instance => _instance;
   static final WindowController _instance = WindowController._();
+
+  static const _channel = MethodChannel('org.brotech.pilibro/network_traffic');
 
   int? _windowId;
   nativeapi.Window? _window;
@@ -45,6 +48,11 @@ class WindowController {
     if (window == null) return;
     _window = window;
     _windowId = window.addListener(_windowListener);
+    if (Platform.isWindows) {
+      _channel.setMethodCallHandler((call) async {
+        if (call.method == 'onWindowActivate') show();
+      });
+    }
   }
 
   void _windowListener(WindowEvent event) {
@@ -189,9 +197,11 @@ class WindowController {
   }
 
   void show() {
+    if (_isMinimized) _window?.restore();
     _window
       ?..show()
       ..focus();
+    _setOpacityOnWindows(1.0);
     TrafficStatsService.instance.resumeWindowsSampling();
     if (_hiddenPlaying) {
       _hiddenPlaying = false;
@@ -206,6 +216,9 @@ class WindowController {
   }
 
   void dispose() {
+    if (Platform.isWindows) {
+      _channel.setMethodCallHandler(null);
+    }
     _window?.removeListener(_windowId!);
     _window = null;
   }

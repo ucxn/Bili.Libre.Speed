@@ -162,6 +162,7 @@ class _MemberPageState extends State<MemberPage>
                     title: Text(_userController.username ?? ''),
                     flexibleSpace: Obx(
                       () => UserInfoCard(
+                        mid: _userController.mid,
                         isOwner:
                             _userController.mid == _userController.account.mid,
                         relation: _userController.relation.value,
@@ -176,7 +177,7 @@ class _MemberPageState extends State<MemberPage>
                         chargeCount: _userController.chargeCount,
                         guards: _userController.guards,
                         guardCount: _userController.guardCount,
-                        hasMedal: _userController.medal == 1,
+                        medalName: _userController.medalName,
                       ),
                     ),
                   ),

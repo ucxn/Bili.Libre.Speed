@@ -10,6 +10,12 @@
 
 #include "win32_window.h"
 
+inline UINT ActivateWindowMessage() {
+  static const UINT msg =
+      ::RegisterWindowMessageW(L"org.brotech.pilibro.activate");
+  return msg;
+}
+
 // A window that does nothing but host a Flutter view.
 class FlutterWindow : public Win32Window {
  public:

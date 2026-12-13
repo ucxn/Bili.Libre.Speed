@@ -53,6 +53,42 @@ FARPROC WINAPI Win10DelayLoadFailure(unsigned dliNotify, PDelayLoadInfo pdli) {
   return nullptr;
 }
 
+
+HWND FindRunningInstance(DWORD* out_pid) {
+  struct State {
+    HWND hwnd;
+    DWORD pid;
+    wchar_t exe[MAX_PATH];
+  } s{};
+  if (::GetModuleFileNameW(nullptr, s.exe, MAX_PATH) == 0) return nullptr;
+  ::EnumWindows(
+      [](HWND hwnd, LPARAM lp) -> BOOL {
+        auto* s = reinterpret_cast<State*>(lp);
+        wchar_t cls[64];
+        if (::GetClassNameW(hwnd, cls, 64) == 0 ||
+            ::_wcsicmp(cls, L"FLUTTER_RUNNER_WIN32_WINDOW") != 0) {
+          return TRUE;
+        }
+        DWORD pid = 0;
+        ::GetWindowThreadProcessId(hwnd, &pid);
+        HANDLE h = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+        if (!h) return TRUE;
+        wchar_t exe[MAX_PATH];
+        DWORD len = MAX_PATH;
+        const BOOL ok = ::QueryFullProcessImageNameW(h, 0, exe, &len);
+        ::CloseHandle(h);
+        if (ok && ::_wcsicmp(exe, s->exe) == 0) {
+          s->hwnd = hwnd;
+          s->pid = pid;
+          return FALSE;
+        }
+        return TRUE;
+      },
+      reinterpret_cast<LPARAM>(&s));
+  *out_pid = s.pid;
+  return s.hwnd;
+}
+
 }  // namespace
 
 extern "C" const PfnDliHook __pfnDliNotifyHook2 = Win10DelayLoadNotify;
@@ -60,7 +96,15 @@ extern "C" const PfnDliHook __pfnDliFailureHook2 = Win10DelayLoadFailure;
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
+  DWORD running_pid = 0;
+  HWND running_hwnd = FindRunningInstance(&running_pid);
+  if (running_pid != 0) {
+    ::AllowSetForegroundWindow(running_pid);
+  }
   if (SendAppLinkToInstance()) {
+    if (running_hwnd != nullptr) {
+      ::PostMessageW(running_hwnd, ActivateWindowMessage(), 0, 0);
+    }
     return EXIT_SUCCESS;
   }
 

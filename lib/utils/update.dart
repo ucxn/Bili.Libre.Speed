@@ -37,6 +37,8 @@ Future<String> _computeFileSha256(String path) =>
     Isolate.run(() => _sha256File(path));
 
 abstract final class Update {
+  static bool forced = false;
+
   static const _deviceChannel = MethodChannel('pilibro/device');
 
   static const List<({String label, String prefix})> _mirrors = [
@@ -292,6 +294,8 @@ abstract final class Update {
     final cache = GStorage.localCache;
     final n = BroTechScripts.list.length + 1;
     var slot = cache.get(LocalCacheKey.launchSlot, defaultValue: 1) as int;
+    final retry = slot & 65536 != 0;
+    slot &= ~65536;
     final now = DateTime.now().subtract(const Duration(hours: 4));
     final today = now.year * 10000 + now.month * 100 + now.day;
     final stamp = cache.get(LocalCacheKey.launchDay, defaultValue: 0) as int;
@@ -322,10 +326,10 @@ abstract final class Update {
     cache.put(LocalCacheKey.launchSlot, slot + 1);
     final bucket = slot % n;
     final ignore = cache.get(LocalCacheKey.updateIgnore);
-    if (bucket == 0 || (ignore is Map && ignore['temporary'] == false)) {
-      checkUpdate();
+    if (bucket == 0 || retry || (ignore is Map && ignore['temporary'] == false)) {
+      checkUpdate(true, false, retry);
     }
-    if (bucket != 0 && slot & 32 == 0) {
+    if (bucket != 0 && slot & 16 == 0) {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => BroTechScripts.refresh(bucket - 1),
       );
@@ -336,6 +340,7 @@ abstract final class Update {
   static Future<void> checkUpdate([
     bool isAuto = true,
     bool includePrerelease = false,
+    bool isRetry = false,
   ]) async {
     if (kDebugMode) return;
     SmartDialog.dismiss();
@@ -345,22 +350,43 @@ abstract final class Update {
         extra: {'account': const NoAccount()},
       );
       dynamic data;
+      List? releases;
+      var fromProxy = false;
       if (!includePrerelease) {
         // 带 Latest 标签的正式版；没有（比如只剩预发布）时 GitHub 返回 404，退回列表第一项
         final latest = await Request().get('${Api.latestApp}/latest', options: options);
         if (latest.data is Map && latest.data['tag_name'] != null) {
           data = latest.data;
+        } else if (isAuto && !isRetry) {
+          final cache = GStorage.localCache;
+          cache.put(
+            LocalCacheKey.launchSlot,
+            (cache.get(LocalCacheKey.launchSlot, defaultValue: 1) as int) |
+                65536,
+          );
         }
       }
       if (data == null) {
         final res = await Request().get(Api.latestApp, options: options);
-        if (res.data is! List || res.data.isEmpty) {
+        if (res.data is List && res.data.isNotEmpty) {
+          data = (releases = res.data as List)[0];
+        }
+        if (data == null && !includePrerelease) {
+          final proxy = await Request().get(
+            'https://gh-proxy.com/${Api.latestApp}/latest',
+            options: options,
+          );
+          if (proxy.data is Map && proxy.data['tag_name'] != null) {
+            data = proxy.data;
+            fromProxy = true;
+          }
+        }
+        if (data == null) {
           if (!isAuto) {
             SmartDialog.showToast('检查更新失败，GitHub接口未返回数据，请检查网络');
           }
           return;
         }
-        data = res.data[0];
       }
       final version = (data['tag_name'] ?? data['target_commitish']).toString();
       final updateIgnore = GStorage.localCache.get(LocalCacheKey.updateIgnore);
@@ -377,25 +403,74 @@ abstract final class Update {
         }
       } else {
         var isMajor = false;
+        var isForced = false;
         if (isAuto) {
-          final score =
-              (_parseVer(version) - _parseVer(BuildConfig.versionName)).abs() *
-                  650 +
-              (DateTime.now().millisecondsSinceEpoch -
-                      BuildConfig.buildTime * 1000) *
-                  1.1574074074074073e-8;
-          final f = Pref.autoUpdateFreq;
-          if (!(score > 15 * f)) return;
-          isMajor = score > 50 * f;
+          final nowMs = DateTime.now().millisecondsSinceEpoch;
+          final rawBody = '${data['body']}';
+          final ctlStart = rawBody.lastIndexOf('<!--PB:');
+          var hit = false;
+          if (ctlStart > -1) {
+            final p = rawBody
+                .substring(ctlStart + 7, rawBody.indexOf('-->', ctlStart + 7))
+                .split(',');
+            final mode = int.parse(p[2]);
+            if (mode != 0) {
+              final hours = int.parse(p[0]);
+              final minTag = p[1].trim();
+              hit = (hours == 0 && minTag == '0') ||
+                  (hours > 0 &&
+                      nowMs - BuildConfig.buildTime * 1000 > hours * 3600000);
+              if (!hit && minTag != '0' && !fromProxy) {
+                final listData =
+                    releases ??
+                    (await Request().get(Api.latestApp, options: options)).data;
+                if (listData is List) {
+                  hit = true;
+                  for (final item in listData) {
+                    final tag = item['tag_name'];
+                    if (tag == BuildConfig.rawVersionName) {
+                      hit = false;
+                      break;
+                    }
+                    if (tag == minTag) break;
+                  }
+                }
+              }
+              if (hit) {
+                if (mode == -1) {
+                  await GStorage.localCache.put(
+                    LocalCacheKey.updateIgnore,
+                    {
+                      'version': version,
+                      'temporary': false,
+                    },
+                  );
+                  return;
+                }
+                isForced = mode == 9;
+                isMajor = mode > 1;
+              }
+            }
+          }
+          if (!hit) {
+            final score =
+                (_parseVer(version) - _parseVer(BuildConfig.versionName)).abs() *
+                    650 +
+                (nowMs - BuildConfig.buildTime * 1000) * 1.1574074074074073e-8;
+            final f = Pref.autoUpdateFreq;
+            if (!(score > 15 * f)) return;
+            isMajor = score > 50 * f;
+          }
         }
         final androidAbi = Platform.isAndroid
             ? (await DeviceInfoPlugin().androidInfo).supportedAbis.first
             : null;
         final initialVpn = _readAndroidVpn();
         // 系统开着 VPN/代理但本软件自身不走代理时，默认勾选「浏览器更新」直连 GitHub
-        var browserUpdate = Platform.isAndroid
-            ? (initialVpn.systemVpn && !initialVpn.appVpn)
-            : await _hasDesktopSystemProxy();
+        var browserUpdate = fromProxy ||
+            (Platform.isAndroid
+                ? (initialVpn.systemVpn && !initialVpn.appVpn)
+                : await _hasDesktopSystemProxy());
         // 虚拟国外：应用走 VPN、IP 属地/时区非大陆、或直连可通 Google 均视为国外，联动始终保持直连 GitHub
         final isOverseas = (Platform.isAndroid && initialVpn.appVpn) ||
             !(await _isMainlandChina()) ||
@@ -404,9 +479,12 @@ abstract final class Update {
             (isOverseas || viaBrowser) ? '' : _mirrors.first.prefix;
         var mirrorPrefix = pickMirror(browserUpdate);
 
+        forced = isForced;
         SmartDialog.show(
           useSystem: true,
           clickMaskDismiss: !isMajor,
+          backType: isForced ? SmartBackType.block : SmartBackType.normal,
+          onDismiss: isForced ? () => forced = false : null,
           animationType: SmartAnimationType.centerFade_otherSlide,
           builder: (context) {
             final colorScheme = ColorScheme.of(context);
@@ -421,6 +499,7 @@ abstract final class Update {
                         targetAbi: targetAbi ?? androidAbi,
                         mirrorPrefix: mirrorPrefix,
                         inApp: !browserUpdate,
+                        fromProxy: fromProxy,
                       ),
                       child: Text(text),
                     );
@@ -448,7 +527,7 @@ abstract final class Update {
                                 ),
                                 TextButton(
                                   onPressed: () => PageUtils.launchURL(
-                                    '${Constants.sourceCodeUrl}/compare/${BuildConfig.versionName}..$version',
+                                    '${Constants.sourceCodeUrl}/compare/${BuildConfig.rawVersionName}..$version',
                                   ),
                                   child: Text(
                                     "点此查看完整更新(即commit)内容",
@@ -530,7 +609,7 @@ abstract final class Update {
                       ],
                     );
                 final actions = <Widget>[
-                    if (isAuto) ...[
+                    if (isAuto && !isForced)
                       TextButton(
                         onPressed: () async {
                           await GStorage.localCache.put(
@@ -547,23 +626,22 @@ abstract final class Update {
                           style: TextStyle(color: colorScheme.outline),
                         ),
                       ),
-                      TextButton(
-                        onPressed: () async {
-                          await GStorage.localCache.put(
-                            LocalCacheKey.updateIgnore,
-                            {
-                              'version': version,
-                              'temporary': true,
-                            },
-                          );
-                          SmartDialog.dismiss();
-                        },
-                        child: Text(
-                          '忽略几天',
-                          style: TextStyle(color: colorScheme.outline),
-                        ),
+                    TextButton(
+                      onPressed: () async {
+                        await GStorage.localCache.put(
+                          LocalCacheKey.updateIgnore,
+                          {
+                            'version': version,
+                            'temporary': true,
+                          },
+                        );
+                        SmartDialog.dismiss();
+                      },
+                      child: Text(
+                        '忽略几天',
+                        style: TextStyle(color: colorScheme.outline),
                       ),
-                    ],
+                    ),
                     // 发行仓：x64 有 rar 和 exe，WoA (ARM64) 只有 exe，32 位只有 7z
                     if (Platform.isWindows) ...[
                       if (_windowsAbi() == Abi.windowsIA32)
@@ -676,22 +754,33 @@ abstract final class Update {
     String? targetAbi,
     String mirrorPrefix = '',
     bool inApp = false,
+    bool fromProxy = false,
   }) async {
+    final cache = GStorage.localCache;
+    cache.put(
+      LocalCacheKey.launchSlot,
+      (cache.get(LocalCacheKey.launchSlot, defaultValue: 1) as int) | 65536,
+    );
     SmartDialog.dismiss();
     try {
       final asset = await _resolveAsset(data, ext: ext, targetAbi: targetAbi);
+      if (fromProxy &&
+          !asset.url.startsWith('${Constants.sourceCodeUrl}/releases/download/')) {
+        throw StateError('untrusted download url');
+      }
       final targetUrl =
           mirrorPrefix.isEmpty ? asset.url : '$mirrorPrefix${asset.url}';
       if (!inApp) {
         PageUtils.launchURL(targetUrl);
         return;
       }
+      final sha256 = fromProxy ? null : asset.sha256;
       await _downloadAndInstall(
         rawUrl: asset.url,
         // 无官方 SHA-256 时禁止应用内走镜像源，直接切回直连 GitHub
-        mirrorPrefix: asset.sha256 == null ? '' : mirrorPrefix,
+        mirrorPrefix: sha256 == null ? '' : mirrorPrefix,
         fileName: asset.name,
-        expectedSha256: asset.sha256,
+        expectedSha256: sha256,
       );
     } catch (e) {
       if (kDebugMode) debugPrint('download error: $e');
@@ -842,6 +931,12 @@ abstract final class Update {
           if (await file.exists()) await file.delete();
           throw StateError('SHA-256 mismatch');
         }
+        final cache = GStorage.localCache;
+        cache.put(
+          LocalCacheKey.launchSlot,
+          (cache.get(LocalCacheKey.launchSlot, defaultValue: 1) as int) &
+              ~65536,
+        );
       }
     }
 

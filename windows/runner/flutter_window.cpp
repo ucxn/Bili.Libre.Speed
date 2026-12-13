@@ -92,6 +92,38 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == ActivateWindowMessage()) {
+    if (::IsIconic(hwnd)) {
+      ::ShowWindow(hwnd, SW_RESTORE);
+    } else if (!::IsWindowVisible(hwnd)) {
+      ::ShowWindow(hwnd, SW_SHOW);
+    }
+    const LONG_PTR ex = ::GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+    if ((ex & WS_EX_LAYERED) != 0) {
+      ::SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
+    }
+    const DWORD cur = ::GetCurrentThreadId();
+    const HWND fg = ::GetForegroundWindow();
+    const DWORD fg_thread =
+        fg != nullptr ? ::GetWindowThreadProcessId(fg, nullptr) : 0;
+    const BOOL attached = fg_thread != 0 && fg_thread != cur &&
+                          ::AttachThreadInput(fg_thread, cur, TRUE);
+    ::BringWindowToTop(hwnd);
+    if (!::SetForegroundWindow(hwnd) && (ex & WS_EX_TOPMOST) == 0) {
+      ::SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+      ::SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+    }
+    if (attached) {
+      ::AttachThreadInput(fg_thread, cur, FALSE);
+    }
+    if (network_traffic_channel_) {
+      network_traffic_channel_->InvokeMethod("onWindowActivate", nullptr);
+    }
+    return 0;
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

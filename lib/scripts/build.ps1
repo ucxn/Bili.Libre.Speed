@@ -137,6 +137,7 @@ try {
 
     $data = @{
         'pili.name' = $versionName
+        'pili.raw'  = if ([string]::IsNullOrWhiteSpace($releaseTag)) { $versionName } else { $releaseTag.Trim() }
         'pili.code' = $versionCode
         'pili.hash' = $commitHash
         'pili.time' = $buildTime

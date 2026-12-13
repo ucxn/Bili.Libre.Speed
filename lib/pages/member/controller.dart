@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:PiliBro/http/live.dart';
 import 'package:PiliBro/http/loading_state.dart';
 import 'package:PiliBro/http/member.dart';
 import 'package:PiliBro/http/user.dart';
@@ -55,7 +56,7 @@ class MemberController extends CommonDataController<SpaceData, SpaceData?>
   int? chargeCount;
   bool get hasCharge => chargeCount != null && chargeCount! > 0;
 
-  int? medal;
+  final RxnString medalName = RxnString();
   List<Owner>? guards;
   Object? guardCount;
   bool get hasGuard => guards?.isNotEmpty ?? false;
@@ -90,7 +91,15 @@ class MemberController extends CommonDataController<SpaceData, SpaceData?>
     guards = guard?.item;
     guardCount = guard?.count;
     // medal
-    medal = data.medal;
+    if (data.medal == 1 && card?.mid != null) {
+      LiveHttp.liveMedalName(card!.mid!).then((res) {
+        if (res case Success(:final response) when !isClosed) {
+          medalName.value = response;
+        }
+      });
+    } else {
+      medalName.value = null;
+    }
 
     reserves = data.reservationCardList;
 
@@ -102,10 +111,13 @@ class MemberController extends CommonDataController<SpaceData, SpaceData?>
           relation.value = -1;
         }
       default:
+        final status = card?.relation?.status;
         relation.value = card?.relation?.isFollow == 1
-            ? data.relSpecial == 1
+            ? status == 4 || status == 6
+                  ? status!
+                  : data.relSpecial == 1
                   ? -10
-                  : card?.relation?.status ?? 2
+                  : status ?? 2
             : data.relation ?? 0;
     }
     tab2 = data.tab2;
@@ -260,7 +272,10 @@ class MemberController extends CommonDataController<SpaceData, SpaceData?>
         context: context,
         mid: mid,
         isFollow: isFollow,
-        afterMod: (attribute) => relation.value = attribute,
+        afterMod: (attribute) => relation.value =
+            isFollowed == 1 && (attribute == 2 || attribute == -10)
+            ? 4
+            : attribute,
       );
     }
   }

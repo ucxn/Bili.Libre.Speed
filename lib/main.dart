@@ -43,6 +43,7 @@ import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/storage_key.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:PiliBro/utils/theme_utils.dart';
+import 'package:PiliBro/utils/update.dart';
 import 'package:PiliBro/utils/utils.dart';
 import 'package:catcher_2/catcher_2.dart';
 import 'package:collection/collection.dart';
@@ -342,7 +343,7 @@ KeyEventResult _onKeyEvent(KeyEvent event) {
 
 void _onBack() {
   if (SmartDialog.checkExist()) {
-    SmartDialog.dismiss();
+    if (!Update.forced) SmartDialog.dismiss();
     return;
   }
 

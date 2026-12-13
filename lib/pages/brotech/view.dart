@@ -888,15 +888,16 @@ class _BroTechWebPageState extends State<BroTechWebPage> {
               ),
               shouldOverrideUrlLoading: (_, action) async {
                 final uri = action.request.url;
-                if (uri != null &&
-                    (uri.host == 'goofish.com' ||
-                        uri.host.endsWith('.goofish.com'))) {
-                  Get.toNamed(
-                    '/webview',
-                    parameters: {'url': uri.toString(), 'uaType': 'pc'},
-                    arguments: const {'inApp': true},
-                  );
-                  return NavigationActionPolicy.CANCEL;
+                if (uri != null) {
+                  final host = uri.host;
+                  if (host.endsWith('.goofish.com') || host == 'goofish.com') {
+                    Get.toNamed(
+                      '/webview',
+                      parameters: {'url': uri.toString(), 'uaType': 'pc'},
+                      arguments: const {'inApp': true},
+                    );
+                    return NavigationActionPolicy.CANCEL;
+                  }
                 }
                 return NavigationActionPolicy.ALLOW;
               },
