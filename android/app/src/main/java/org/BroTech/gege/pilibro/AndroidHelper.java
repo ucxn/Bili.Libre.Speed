@@ -129,7 +129,7 @@ public final class AndroidHelper {
                             for (CellSignalStrength cell : strength.getCellSignalStrengths()) {
                                 int dbm = cell.getDbm();
                                 int level = cell.getLevel();
-                                if (dbm == Integer.MAX_VALUE || dbm >= 0 || dbm < -200) {
+                                if (dbm == Integer.MAX_VALUE || dbm > -1 || dbm < -200) {
                                     continue;
                                 }
                                 if (level > bestLevel || (level == bestLevel && (cellularDbm == Integer.MAX_VALUE || dbm > cellularDbm))) {
@@ -250,7 +250,7 @@ public final class AndroidHelper {
                 continue;
             }
             int p = extractGlobalIpv6Prefix16(cm.getLinkProperties(network));
-            if (p <= 0) continue;
+            if (p < 1) continue;
             int score = (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
                     || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ? 2 : 0)
                     + (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) ? 1 : 0);
@@ -565,14 +565,14 @@ public final class AndroidHelper {
         Context context = getContext();
         WindowManager wm = context.getSystemService(WindowManager.class);
         try {
-            float density = context.getResources().getDisplayMetrics().density;
+            float invDensity = 1f / context.getResources().getDisplayMetrics().density;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 Rect maxBounds = wm.getMaximumWindowMetrics().getBounds();
-                return new int[]{Math.round(maxBounds.width() / density), Math.round(maxBounds.height() / density)};
+                return new int[]{Math.round(maxBounds.width() * invDensity), Math.round(maxBounds.height() * invDensity)};
             } else {
                 Point realSize = new Point();
                 wm.getDefaultDisplay().getRealSize(realSize);
-                return new int[]{Math.round(realSize.x / density), Math.round(realSize.y / density)};
+                return new int[]{Math.round(realSize.x * invDensity), Math.round(realSize.y * invDensity)};
             }
         } catch (Exception ignored) {
             return null;

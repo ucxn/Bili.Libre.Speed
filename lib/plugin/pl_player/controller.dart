@@ -1736,7 +1736,7 @@ class PlPlayerController
     // >100% 的音量走 af 增益+限幅，避免直接放大 mpv volume 导致削波
     await setVolumeCapped(
       player,
-      PlatformUtils.isMobile ? Pref.playerVolume / 100 : volume.value,
+      PlatformUtils.isMobile ? Pref.playerVolume * 0.01 : volume.value,
     );
 
     assert(_videoController == null);
@@ -3559,7 +3559,7 @@ class PlPlayerController
             final bytes = await image.toByteData(format: .png);
             if (bytes != null) {
               final time = DurationUtils.formatDuration(
-                positionInMilliseconds / 1000,
+                positionInMilliseconds * 0.001,
               ).replaceAll(':', '-');
               ImageUtils.saveByteImg(
                 bytes: bytes.buffer.asUint8List(),

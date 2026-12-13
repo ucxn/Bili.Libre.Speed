@@ -40,8 +40,10 @@ class MineController extends GetxController with AccountMixin {
 
   final Rx<ThemeType> themeType = Pref.themeType.obs;
 
-  ThemeType get nextThemeType =>
-      ThemeType.values[(themeType.value.index + 1) % ThemeType.values.length];
+  ThemeType get nextThemeType {
+    final next = themeType.value.index + 1;
+    return ThemeType.values[next < ThemeType.values.length ? next : 0];
+  }
 
   static RxBool anonymity =
       (Accounts.account.isNotEmpty && !Accounts.heartbeat.isLogin).obs;

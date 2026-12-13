@@ -15,7 +15,7 @@ class ReplyThreadedIndentBox extends SingleChildRenderObjectWidget {
     this.onTapDot,
     this.onScrollLeft,
     required Widget super.child,
-  }) : assert(depth >= 0);
+  }) : assert(depth > -1);
 
   final int depth;
   final List<Color> colors;
@@ -199,7 +199,7 @@ class RenderReplyThreadedIndentBox extends RenderBox
         canvas.clipRect(offset & size);
       }
 
-      if (lineX >= -_halfLineW) {
+      if (lineX > -_halfLineW) {
         // 3. 祖先淡点
         if (_indentDepth > 3) {
           paint.strokeWidth = 0;
@@ -238,9 +238,10 @@ class RenderReplyThreadedIndentBox extends RenderBox
         final rect = Rect.fromLTRB(sX, offsetY, eX, offsetY + size.height);
         canvas.drawRect(rect, paint..strokeWidth = 0);
         final triY = math.min(size.height - halfLinePadV * 2, dragMaxOffset);
+        const third = dragMaxOffset / 3;
         final path = Path()
           ..moveTo(
-            sX + indentStep + dragMaxOffset / 3,
+            sX + indentStep + third,
             offsetY + halfLinePadV * 2,
           )
           ..lineTo(sX + indentStep, offsetY + triY)
@@ -250,11 +251,11 @@ class RenderReplyThreadedIndentBox extends RenderBox
           ..drawPath(path, paint..color = Colors.white)
           ..drawLine(
             Offset(
-              sX + indentStep + dragMaxOffset / 3,
+              sX + indentStep + third,
               offsetY + halfLinePadV * 2,
             ),
             Offset(
-              sX + indentStep + dragMaxOffset / 3,
+              sX + indentStep + third,
               offsetY + size.height - halfLinePadV * 2,
             ),
             paint,
@@ -262,7 +263,7 @@ class RenderReplyThreadedIndentBox extends RenderBox
           ..drawLine(
             Offset(sX + indentStep, offsetY + size.height - halfLinePadV * 2),
             Offset(
-              sX + indentStep + dragMaxOffset * 2 / 3,
+              sX + indentStep + third * 2,
               offsetY + size.height - halfLinePadV * 2,
             ),
             paint,
@@ -307,7 +308,7 @@ class RenderReplyThreadedIndentBox extends RenderBox
     final x = offset.dx;
     final lineX = _indentWidth - _halfLineW;
     if (x > lineX + hitRadius) return -1;
-    if (onTapLine != null && (lineX - x).abs() <= hitRadius) {
+    if (onTapLine != null && (lineX - x).abs() < hitRadius) {
       return _indentDepth;
     }
     if (onTapDot != null && _indentDepth > 3) {
@@ -318,7 +319,7 @@ class RenderReplyThreadedIndentBox extends RenderBox
       const hitRadius2 = hitRadius * hitRadius;
       for (int k = 3; k < _indentDepth; k += 3) {
         final dx = base - indentWidthOf(k);
-        if (dx * dx + dy2 <= hitRadius2) {
+        if (dx * dx + dy2 < hitRadius2) {
           return k;
         }
       }
@@ -359,7 +360,7 @@ class RenderReplyThreadedIndentBox extends RenderBox
   }
 
   void _handleDragEnd(DragEndDetails details) {
-    if (_dragDelta <= indentStep - dragMaxOffset) {
+    if (_dragDelta < indentStep - dragMaxOffset) {
       _onScrollLeft?.call();
     }
     _dragDelta = 0;

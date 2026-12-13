@@ -1484,7 +1484,8 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     final origin = _speedCenti;
     final unit = _speedUnit =
         (c.speedSliderMax - c.speedSliderMin) ~/ c.speedSliderDivisions;
-    _speedBase = origin / unit;
+    final invUnit = 1 / unit;
+    _speedBase = origin * invUnit;
     final hard = c.speedSlideHardH;
     SpeedDragSide side(int end, bool up) {
       final soft = [
@@ -1492,9 +1493,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
           if (up ? v > origin && v < end : v < origin && v > end) v,
       ]..sort(up ? null : (a, b) => b - a);
       return (
-        stops: [for (final v in soft) (v - origin).abs() / unit],
+        stops: [for (final v in soft) (v - origin).abs() * invUnit],
         hits: soft,
-        end: (end - origin).abs() / unit,
+        end: (end - origin).abs() * invUnit,
         endHit: end,
       );
     }
@@ -1522,15 +1523,15 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     final up = _speedListUp = i < list.length && list[i] == _speedOrigin
         ? i
         : i - 1;
-    final hard = c.speedSlideHardV / 100;
+    final hard = c.speedSlideHardV;
     var top = list.length - 1;
     var bottom = 0;
-    if (hard > _speedOrigin) {
-      while (top > up && list[top] > hard) {
+    if (hard > _speedCenti) {
+      while (top > up && (list[top] * 100).round() > hard) {
         top--;
       }
-    } else if (hard > 0 && hard < _speedOrigin) {
-      while (bottom < down && list[bottom] < hard) {
+    } else if (hard > 0 && hard < _speedCenti) {
+      while (bottom < down && (list[bottom] * 100).round() < hard) {
         bottom++;
       }
     }

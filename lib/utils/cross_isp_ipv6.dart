@@ -250,7 +250,7 @@ abstract final class CrossIspIpv6 {
           hostEnd = i;
           break;
         }
-        if (c >= 65 && c <= 90) hasUpper = true;
+        if (c > 64 && c < 91) hasUpper = true;
         i++;
       }
       if (hostEnd <= hostStart) return null;
@@ -266,17 +266,17 @@ abstract final class CrossIspIpv6 {
         if (c == 58 && colon < 0) {
           colon = end;
           hostEnd = end;
-        } else if (colon < 0 && c >= 65 && c <= 90) {
+        } else if (colon < 0 && c > 64 && c < 91) {
           hasUpper = true;
         }
         end++;
       }
-      if (end <= start) return null;
+      if (!(end > start)) return null;
       if (hostEnd < 0) hostEnd = end;
       if (hostEnd == start) colon = -1;
     }
     var nonStdPort = false;
-    if (colon >= 0) {
+    if (colon > -1) {
       final pLen = end - colon - 1;
       if (pLen > 0 &&
           !(pLen == 2 &&
@@ -299,7 +299,7 @@ abstract final class CrossIspIpv6 {
   static bool _isIpHost(String host) {
     if (host.isEmpty) return false;
     final c = host.codeUnitAt(0);
-    return ((c >= 48 && c <= 57) || host.contains(':')) &&
+    return ((c > 47 && c < 58) || host.contains(':')) &&
         InternetAddress.tryParse(host) != null;
   }
 
@@ -313,7 +313,7 @@ abstract final class CrossIspIpv6 {
       return false;
     }
     final i = host.indexOf('-', 3) + 1;
-    if (i <= 3 || i + 3 > len) return false;
+    if (i < 4 || i + 3 > len) return false;
     final c0 = host.codeUnitAt(i);
     final c1 = host.codeUnitAt(i + 1);
     if (host.codeUnitAt(i + 2) == 45) {
@@ -322,7 +322,7 @@ abstract final class CrossIspIpv6 {
           (c0 == 99 && c1 == 99) || // cc 蓝汛
           (c0 == 115 && c1 == 101); // se 首云
     }
-    return i + 5 <= len &&
+    return i + 4 < len &&
         c0 == 119 &&
         c1 == 97 &&
         host.codeUnitAt(i + 2) == 115 &&
@@ -332,8 +332,8 @@ abstract final class CrossIspIpv6 {
 
   // 单趟按首字节分流匹配 13 个 B 站 PCDN/MCDN 特征子串（刻意排除 bcache 以免误伤 hk_bcache）
   static bool _hasPcdnKeyword(String host) {
-    final limit = host.length - 3;
-    for (var i = 0; i <= limit; i++) {
+    final limit = host.length - 2;
+    for (var i = 0; i < limit; i++) {
       final hit = switch (host.codeUnitAt(i)) {
         109 => host.startsWith('mcdn', i) || host.startsWith('mountaintoys', i),
         115 => host.startsWith('szbdyd', i) || host.startsWith('saxysec', i),
@@ -422,7 +422,7 @@ abstract final class CrossIspIpv6 {
         for (final addr in iface.addresses) {
           final p = _globalUnicastPrefix16(addr);
           if (p == 0) continue;
-          if (ispIndexOf(p) >= 0) {
+          if (ispIndexOf(p) > -1) {
             _cachedLocalPrefix = p;
             return p;
           }
@@ -438,11 +438,11 @@ abstract final class CrossIspIpv6 {
   }
 
   static bool shouldBlock(int localPrefix, int remotePrefix) {
-    if (remotePrefix <= 0) return false;
+    if (remotePrefix < 1) return false;
     if (mode == modeAll) return localPrefix != remotePrefix;
     final li = ispIndexOf(localPrefix);
     final ri = ispIndexOf(remotePrefix);
-    return li >= 0 && ri >= 0 && ((matrix >> (li * 3 + ri)) & 1) != 0;
+    return li > -1 && ri > -1 && ((matrix >> (li * 3 + ri)) & 1) != 0;
   }
 
   static Future<int> _lookupBlockedIpv6Prefix(
@@ -452,7 +452,7 @@ abstract final class CrossIspIpv6 {
   }) async {
     if (checkLiteral && host.isNotEmpty) {
       final c = host.codeUnitAt(0);
-      if ((c >= 48 && c <= 57) || host.contains(':')) {
+      if ((c > 47 && c < 58) || host.contains(':')) {
         final literal = InternetAddress.tryParse(host);
         if (literal != null) {
           final p = _globalUnicastPrefix16(literal);
@@ -513,8 +513,8 @@ abstract final class CrossIspIpv6 {
         );
         final status = res.statusCode;
         final location = res.headers.value(HttpHeaders.locationHeader);
-        if (status >= 301 &&
-            status <= 308 &&
+        if (status > 300 &&
+            status < 309 &&
             status != 304 &&
             status != 305 &&
             location != null &&
@@ -546,7 +546,7 @@ abstract final class CrossIspIpv6 {
           curUrl = nextUrl;
           continue;
         }
-        if (res.contentLength >= 0 && res.contentLength <= 64) {
+        if (res.contentLength > -1 && res.contentLength < 65) {
           res.drain<void>().ignore();
         } else {
           res.listen((_) {}).cancel();
@@ -554,7 +554,7 @@ abstract final class CrossIspIpv6 {
         if (!bypassDirectCache &&
             directHostCache &&
             hop == 0 &&
-            status >= 200 &&
+            status > 199 &&
             status < 300) {
           _directHosts.add(host);
         }
@@ -663,7 +663,7 @@ abstract final class CrossIspIpv6 {
     var localPrefix = 0;
     if ((flags & (_fIpv6 | _fProbeCheckIpv6)) != 0) {
       final p = _cachedLocalPrefix ?? await getLocalPrefix();
-      if (p > 0 && (mode != modeMatrix || ispIndexOf(p) >= 0)) {
+      if (p > 0 && (mode != modeMatrix || ispIndexOf(p) > -1)) {
         localPrefix = p;
       }
     }

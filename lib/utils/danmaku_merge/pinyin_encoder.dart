@@ -36,7 +36,7 @@ class DanmakuPinyinEncoder {
       final tokens = <int>[];
       for (final rune in text.runes) {
         final idx = rune - _tableMin;
-        if (idx >= 0 && idx < _tableSize) {
+        if (idx > -1 && idx < _tableSize) {
           final packed = _table[idx];
           if (packed != 0) {
             tokens.add(_tokenBase + (packed & 0xFF));
@@ -47,7 +47,7 @@ class DanmakuPinyinEncoder {
             continue;
           }
         }
-        tokens.add((rune >= 0x41 && rune <= 0x5A) ? (rune | 32) : rune);
+        tokens.add((rune > 0x40 && rune < 0x5B) ? (rune | 32) : rune);
       }
       return tokens;
     });
@@ -65,7 +65,7 @@ class DanmakuPinyinEncoder {
         continue;
       }
       final idx = int.parse(match.group(1)!, radix: 16) - _tableMin;
-      if (idx >= 0 && idx < _tableSize) {
+      if (idx > -1 && idx < _tableSize) {
         final primary = int.parse(match.group(2)!);
         final secondary = int.parse(match.group(3)!);
         _table[idx] = primary | (secondary << 8);

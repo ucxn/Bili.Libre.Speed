@@ -292,7 +292,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
                   }
                   final count = controller.count.rawValue;
                   if (count != -1) {
-                    final total = (count / 20).ceil();
+                    final total = (count * 0.05).ceil();
                     final remain = total - (controller.page - 1);
                     if (remain < 5) {
                       controller.nextReplyRound();

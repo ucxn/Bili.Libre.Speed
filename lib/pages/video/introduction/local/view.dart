@@ -306,7 +306,7 @@ class _LocalIntroPanelState extends State<LocalIntroPanel>
                       label: Text(
                         _benchmarkSpeed == 0
                             ? '倍速：不改变'
-                            : '倍速：${_benchmarkSpeed.toStringAsFixed(_benchmarkSpeed % 1 == 0 ? 0 : 1)}×',
+                            : '倍速：${_benchmarkSpeed.toStringAsFixed(_benchmarkSpeed == _benchmarkSpeed.truncateToDouble() ? 0 : 1)}×',
                       ),
                     ),
                   ),
@@ -385,7 +385,7 @@ class _LocalIntroPanelState extends State<LocalIntroPanel>
       _lastBenchmark = null;
       final target = _benchmarkSpeed == 0
           ? '当前 ${player.playbackSpeed.toStringAsFixed(2)}×'
-          : '${_benchmarkSpeed.toStringAsFixed(_benchmarkSpeed % 1 == 0 ? 0 : 1)}×';
+          : '${_benchmarkSpeed.toStringAsFixed(_benchmarkSpeed == _benchmarkSpeed.truncateToDouble() ? 0 : 1)}x';
       _labMessage = '${mode.label}：按 $target 跑 $_benchmarkSeconds 秒…';
     });
     try {

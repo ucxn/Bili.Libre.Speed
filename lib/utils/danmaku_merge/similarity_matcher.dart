@@ -56,10 +56,10 @@ class DanmakuSimilarityMatcher {
     }
 
     final maxCosine = config.maxCosine;
-    if (maxCosine <= 100) {
+    if (maxCosine < 101) {
       // pakku's no-common-char guard, reusing the char distance computed
       // above instead of recomputing it.
-      final noCommonChar = charDist != null && charDist >= lenSum;
+      final noCommonChar = charDist != null && !(charDist < lenSum);
       if (!noCommonChar) {
         final y = sourceText.gramSelfDot;
         final z = targetText.gramSelfDot;
@@ -125,7 +125,7 @@ class DanmakuSimilarityMatcher {
     }
     return lenSum < _doubleMaxDistance
         ? (distance << 1) < lenSum
-        : distance <= _maxDistance;
+        : !(distance > _maxDistance);
   }
 
   int _bagDistance(Map<int, int> source, Map<int, int> target) {

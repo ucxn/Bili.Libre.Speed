@@ -387,7 +387,7 @@ extension type ReplyTree._(List<ReplyTreeNode> _vis)
     if (node.parent case final p?) {
       if (p._children case final kids?) {
         final kidsIdx = kids.reverseIdentityIndexOf(node);
-        if (kidsIdx >= 0) {
+        if (kidsIdx > -1) {
           kids.removeAt(kidsIdx);
         } else {
           assert(false);
@@ -457,7 +457,7 @@ extension ReplyTreeNodeUi on ReplyTreeNode {
   }
 
   ReplyTreeNode? lookupAncestorForDepth(int depth) {
-    assert(0 <= depth && depth < this.depth, '祖先深度应小于当前深度且非负');
+    assert(depth > -1 && depth < this.depth, '祖先深度应小于当前深度且非负');
     var p = parent;
     while (p != null && p.depth > depth) {
       p = p.parent;
@@ -478,7 +478,7 @@ extension ReplyTreeNodeUi on ReplyTreeNode {
 extension ReplyList<T> on Iterable<T> {
   /// Do NOT invoke it on non [IndexedIterable] object.
   int reverseIdentityIndexOf(T element, [int? end]) {
-    for (int i = end ?? length - 1; i >= 0; i--) {
+    for (int i = end ?? length - 1; i > -1; i--) {
       if (identical(element, elementAt(i))) {
         return i;
       }

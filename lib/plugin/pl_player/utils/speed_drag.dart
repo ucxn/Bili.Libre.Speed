@@ -25,7 +25,7 @@ class SpeedDrag {
   double units(double pos) {
     hit = null;
     final d = (pos - _anchor) * _unitsPerPx;
-    final up = d >= 0;
+    final up = d > 0;
     final side = up ? _up : _down;
     var u = up ? d : -d;
     for (var i = 0; i < side.stops.length; i++) {
@@ -37,7 +37,7 @@ class SpeedDrag {
       }
       u -= _hold;
     }
-    if (u >= side.end) {
+    if (u > side.end) {
       final over = (u - side.end) / _unitsPerPx;
       _anchor += up ? over : -over;
       u = side.end;

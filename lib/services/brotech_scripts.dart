@@ -98,7 +98,7 @@ abstract final class BroTechScripts {
     // overwrite a working copy.
     check:
     {
-      for (var i = 0; i <= bytes.length - 14; i++) {
+      for (var i = 0; i < bytes.length - 13; i++) {
         if (bytes[i] == 61 &&
             bytes[i + 1] == 61 &&
             bytes[i + 2] == 85 &&
@@ -258,7 +258,7 @@ abstract final class BroTechScripts {
         final r = address.rawAddress;
         if (r[0] == 192 && r[1] == 168 ||
             r[0] == 10 ||
-            r[0] == 172 && r[1] >= 16 && r[1] < 32) {
+            r[0] == 172 && r[1] > 15 && r[1] < 32) {
           return '${r[0]}.${r[1]}.${r[2]}.1';
         }
       }
@@ -497,7 +497,7 @@ abstract final class BroTechPresets {
     return [
       for (final e in jsonDecode(raw) as List)
         BroTechPreset.fromJson(e as Map),
-    ].where((e) => e.index >= 0).toList();
+    ].where((e) => e.index > -1).toList();
   }
 
   static Future<void> save(List<BroTechPreset> presets) async => (await box)

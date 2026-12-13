@@ -140,7 +140,7 @@ abstract final class VideoUtils {
     final slash = url.indexOf('/', start);
     final end = slash < 0 ? url.length : slash;
     final at = url.indexOf('@', start);
-    final hostStart = at >= start && at < end ? at + 1 : start;
+    final hostStart = at > start - 1 && at < end ? at + 1 : start;
     if (https) {
       return 'https://${url.substring(start, hostStart)}$host${url.substring(end)}';
     }

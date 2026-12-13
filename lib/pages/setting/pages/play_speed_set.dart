@@ -134,7 +134,7 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
 
   static double _autoSliderWidth(int span, int step) {
     final raw = span * (step < 10 ? 1.2 : 0.8);
-    return raw <= 280 ? 280 : (raw / 56).ceil() * 56.0;
+    return raw < 280 ? 280 : (raw / 56).ceil() * 56.0;
   }
 
   static const _border = OutlineInputBorder(borderRadius: .all(.circular(6)));
@@ -308,7 +308,7 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
           ((double.tryParse(minCtrl.text) ?? 0) * 100 / step).round() * step;
       final hi =
           ((double.tryParse(maxCtrl.text) ?? 0) * 100 / step).round() * step;
-      return lo < step || hi <= lo ? null : (lo, hi, step);
+      return lo < step || hi < lo + 1 ? null : (lo, hi, step);
     }
 
     void follow(String _) {

@@ -768,7 +768,7 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
         ? '正在检测本机 IPv6...'
         : switch (_localPrefix) {
             null => '尚未检测',
-            <= 0 => '未检测到公网 IPv6（当前不会触发跨网拦截）',
+            < 1 => '未检测到公网 IPv6（当前不会触发跨网拦截）',
             final p => CrossIspIpv6.describePrefix(p),
           };
 

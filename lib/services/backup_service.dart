@@ -369,10 +369,10 @@ abstract final class BackupService {
             cache.get(LocalCacheKey.launchDay, defaultValue: 0) as int;
         final now = DateTime.now().subtract(const Duration(hours: 4));
         final curYear = stamp != 0 ? stamp ~/ 10000000 : now.year;
-        final curBase = stamp != 0
-            ? stamp - stamp % 1000
-            : (now.year * 10000 + now.month * 100 + now.day) * 1000;
         final curDays = stamp != 0 ? stamp % 1000 : 0;
+        final curBase = stamp != 0
+            ? stamp - curDays
+            : (now.year * 10000 + now.month * 100 + now.day) * 1000;
         for (final MapEntry(:key, :value) in years.entries) {
           if (key == '$curYear') {
             if (value > curDays) {

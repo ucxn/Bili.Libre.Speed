@@ -183,7 +183,7 @@ Win32Window::MessageHandler(HWND hwnd,
                             LPARAM const lparam) noexcept {
   switch (message) {
     case WM_SYSCOMMAND:
-      if (wparam == SC_KEYMENU && (lparam >> 16) <= 0) {
+      if (wparam == SC_KEYMENU && (lparam >> 16) < 1) {
         return 0;
       }
     break;

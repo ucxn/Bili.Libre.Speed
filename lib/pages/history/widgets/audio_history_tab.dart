@@ -55,7 +55,7 @@ class _AudioHistoryTabState extends State<AudioHistoryTab>
           TextButton(
             onPressed: () {
               final parsed = int.tryParse(controller.text.trim());
-              if (parsed != null && parsed >= 0) {
+              if (parsed != null && parsed > -1) {
                 Navigator.of(context).pop(parsed);
               }
             },
@@ -85,10 +85,11 @@ class _AudioHistoryTabState extends State<AudioHistoryTab>
   }
 
   static String _fmtPos(int ms) {
-    final totalSec = ms ~/ 1000;
-    final h = totalSec ~/ 3600;
-    final m = (totalSec % 3600) ~/ 60;
-    final s = totalSec % 60;
+    var s = ms ~/ 1000;
+    final h = s ~/ 3600;
+    s -= h * 3600;
+    final m = s ~/ 60;
+    s -= m * 60;
     final mm = m.toString().padLeft(2, '0');
     final ss = s.toString().padLeft(2, '0');
     return h > 0 ? '$h:$mm:$ss' : '$mm:$ss';

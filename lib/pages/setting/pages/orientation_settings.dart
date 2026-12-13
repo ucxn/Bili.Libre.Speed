@@ -61,8 +61,9 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
     if (mounted) setState(() {});
   }
 
-  String _hhmm(int minutes) =>
-      '${minutes ~/ 60}:${(minutes % 60).toString().padLeft(2, '0')}';
+  String _hhmm(int minutes) {
+    final h = minutes ~/ 60;
+    return '$h:${(minutes - h * 60).toString().padLeft(2, '0')}';}
 
   String _slotName(int slot) => '槽位 ${slot + 1}';
 
@@ -158,21 +159,25 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
     );
     if (mode == null || !mounted) return;
     if (mode == 1 || mode == 3) {
+      final bedStart = Pref.bedStart;
+      final bedStartH = bedStart ~/ 60;
       final start = await showTimePicker(
         context: context,
         helpText: '开始',
         initialTime: TimeOfDay(
-          hour: Pref.bedStart ~/ 60,
-          minute: Pref.bedStart % 60,
+          hour: bedStartH,
+          minute: bedStart - bedStartH * 60,
         ),
       );
       if (start == null || !mounted) return;
+      final bedEnd = Pref.bedEnd;
+      final bedEndH = bedEnd ~/ 60;
       final end = await showTimePicker(
         context: context,
         helpText: '结束',
         initialTime: TimeOfDay(
-          hour: Pref.bedEnd ~/ 60,
-          minute: Pref.bedEnd % 60,
+          hour: bedEndH,
+          minute: bedEnd - bedEndH * 60,
         ),
       );
       if (end == null) return;

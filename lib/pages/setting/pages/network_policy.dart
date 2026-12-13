@@ -630,7 +630,7 @@ class _NetworkPolicyPageState extends State<NetworkPolicyPage> {
                     title: '蜂窝系统信号等级阈值（0~4）',
                     value: cellularSignalLevel,
                   );
-                  if (value != null && value <= 4) {
+                  if (value != null && value < 5) {
                     cellularSignalLevel = value;
                     await _put(SettingBoxKey.cellularSignalLevelThreshold, value);
                   }

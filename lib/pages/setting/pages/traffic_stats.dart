@@ -89,28 +89,28 @@ class _TrafficStatsPageState extends State<TrafficStatsPage> {
 
   // Short binary units for the detail rows: 1024-based, B/K/M/G/T.
   String _bytes(int value) {
-    if (value >= 1 << 40) return '${(value / (1 << 40)).toStringAsFixed(3)}T';
-    if (value >= 1 << 30) return '${(value / (1 << 30)).toStringAsFixed(3)}G';
-    if (value >= 1 << 20) return '${(value / (1 << 20)).toStringAsFixed(3)}M';
-    if (value >= 1 << 10) return '${(value / (1 << 10)).toStringAsFixed(3)}K';
+    if (value > (1 << 40) - 1) return '${(value / (1 << 40)).toStringAsFixed(3)}T';
+    if (value > (1 << 30) - 1) return '${(value / (1 << 30)).toStringAsFixed(3)}G';
+    if (value > (1 << 20) - 1) return '${(value / (1 << 20)).toStringAsFixed(3)}M';
+    if (value > (1 << 10) - 1) return '${(value / (1 << 10)).toStringAsFixed(3)}K';
     return '${value}B';
   }
 
   // IEC binary prefixes: Ki is a capital K followed by i.
   String _iecBytes(int value) {
-    if (value >= 1 << 40) return '${(value / (1 << 40)).toStringAsFixed(3)} TiB';
-    if (value >= 1 << 30) return '${(value / (1 << 30)).toStringAsFixed(3)} GiB';
-    if (value >= 1 << 20) return '${(value / (1 << 20)).toStringAsFixed(3)} MiB';
-    if (value >= 1 << 10) return '${(value / (1 << 10)).toStringAsFixed(3)} KiB';
+    if (value > (1 << 40) - 1) return '${(value / (1 << 40)).toStringAsFixed(3)} TiB';
+    if (value > (1 << 30) - 1) return '${(value / (1 << 30)).toStringAsFixed(3)} GiB';
+    if (value > (1 << 20) - 1) return '${(value / (1 << 20)).toStringAsFixed(3)} MiB';
+    if (value > (1 << 10) - 1) return '${(value / (1 << 10)).toStringAsFixed(3)} KiB';
     return '$value B';
   }
 
   // SI decimal prefixes: kilo is a lowercase k; M, G, T are uppercase.
   String _decimalBytes(int value) {
-    if (value >= 1000000000000) return '${(value * 1e-12).toStringAsFixed(3)} TB';
-    if (value >= 1000000000) return '${(value * 1e-9).toStringAsFixed(3)} GB';
-    if (value >= 1000000) return '${(value * 1e-6).toStringAsFixed(3)} MB';
-    if (value >= 1000) return '${(value * 1e-3).toStringAsFixed(3)} kB';
+    if (value > 1000000000000) return '${(value * 1e-12).toStringAsFixed(3)} TB';
+    if (value > 1000000000) return '${(value * 1e-9).toStringAsFixed(3)} GB';
+    if (value > 1000000) return '${(value * 1e-6).toStringAsFixed(3)} MB';
+    if (value > 1000) return '${(value * 1e-3).toStringAsFixed(3)} kB';
     return '$value B';
   }
 
@@ -153,7 +153,7 @@ class _TrafficStatsPageState extends State<TrafficStatsPage> {
     final entries = data.entries
         .where(
           (entry) =>
-              entry.key.compareTo(first) >= 0 &&
+              entry.key.compareTo(first) > -1 &&
               entry.key.compareTo(after) < 0,
         )
         .toList()

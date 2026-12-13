@@ -19,7 +19,7 @@ class RetryInterceptor extends Interceptor {
       final options = err.requestOptions;
       if (options.followRedirects && options.maxRedirects > 0) {
         final status = err.response!.statusCode;
-        if (status != null && 300 <= status && status < 400) {
+        if (status != null && status > 299 && status < 400) {
           var redirectUrl = err.response!.headers.value('location');
           if (redirectUrl != null) {
             var uri = Uri.parse(redirectUrl);

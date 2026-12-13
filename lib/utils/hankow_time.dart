@@ -67,7 +67,7 @@ abstract final class HankowTime {
                         (0.03032028 +
                             tau *
                                 (1 / 49931 +
-                                    tau * (-1 / 15300 - tau / 2000000))))) *
+                                    tau * (-1 / 15300 - tau * 5e-7))))) *
         deg;
     // 均时差（弧度）归到 ±π，再按每弧度 86400/(2π) 秒换成微秒
     final e = (l0 - 0.0057183 * deg - alpha + dpsi * cos(eps)) % (2 * pi);

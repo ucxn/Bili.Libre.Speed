@@ -413,7 +413,7 @@ class _RemoteOrientationCalibrationState
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      if (_seconds <= 1) {
+      if (_seconds < 2) {
         _timer?.cancel();
         unawaited(_finish());
       } else {

@@ -120,8 +120,9 @@ mixin AudioNormalizationMixin {
   static String? _boostAf(double volume) {
     if (volume <= 1.0) return null;
     // mpv 的音量是三次方曲线：gain = v^3
-    final db = (60 * math.log(volume) / math.ln10 * 2).round() / 2;
-    final gain = math.pow(10, db / 20).toDouble();
+    final gain = math
+        .pow(10, (math.log(volume) * (120 * math.log10e)).round() * 0.025)
+        .toDouble();
     return 'alimiter=level_in=${gain.toStringAsFixed(3)}:limit=1:level=0';
   }
 }

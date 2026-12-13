@@ -67,7 +67,7 @@ class DetailItem extends StatelessWidget {
                 title: Text(segmentMap[item.category]?.title ?? item.category),
                 contentPadding: const .only(left: 16, right: 8),
                 subtitle: Text(
-                  '${DurationUtils.formatDuration(item.segment.first / 1000)} 至 ${DurationUtils.formatDuration(item.segment[1] / 1000)}',
+                  '${DurationUtils.formatDuration(item.segment.first * 0.001)} 至 ${DurationUtils.formatDuration(item.segment[1] * 0.001)}',
                   style: const TextStyle(fontSize: 13),
                 ),
               ),

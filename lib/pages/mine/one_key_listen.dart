@@ -29,7 +29,7 @@ abstract final class OneKeyListen {
     try {
       final map = jsonDecode(raw) as Map;
       final pair = map['$folderId'];
-      if (pair is List && pair.length >= 2) {
+      if (pair is List && pair.length > 1) {
         return (oid: (pair[0] as num).toInt(), cid: (pair[1] as num).toInt());
       }
     } catch (_) {}
@@ -202,7 +202,7 @@ class _FirstListenGuideState extends State<_FirstListenGuide> {
   void initState() {
     super.initState();
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (_sec <= 1) {
+      if (_sec < 2) {
         t.cancel();
         setState(() => _sec = 0);
       } else {

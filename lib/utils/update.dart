@@ -302,15 +302,15 @@ abstract final class Update {
     final last = stamp ~/ 1000;
     if (today != last) {
       slot %= n;
-      final year = stamp ~/ 10000000;
+      final year = last ~/ 10000;
       final day = now.year > year
           ? 1
-          : stamp % 1000 + (today > last ? 1 : 0);
+          : stamp - last * 1000 + (today > last ? 1 : 0);
       DailyCheckin.onNewDay(day, () {
         if (now.year > year && stamp != 0) {
           cache.put(LocalCacheKey.launchYears, {
             ...?cache.get(LocalCacheKey.launchYears) as Map?,
-            '$year': stamp % 1000,
+            '$year': stamp - last * 1000,
           });
         }
         cache.put(LocalCacheKey.launchDay, today * 1000 + day);
@@ -324,7 +324,7 @@ abstract final class Update {
       );
     }
     cache.put(LocalCacheKey.launchSlot, slot + 1);
-    final bucket = slot % n;
+    final bucket = today != last ? slot : slot % n;
     final ignore = cache.get(LocalCacheKey.updateIgnore);
     if (bucket == 0 || retry || (ignore is Map && ignore['temporary'] == false)) {
       checkUpdate(true, false, retry);

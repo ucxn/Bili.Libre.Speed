@@ -319,7 +319,7 @@ jobs:
               off, attr_idx, strs, hits = h, -1, [], 0
               while off < s:
                   ct, ch, cs = struct.unpack_from("<HHI", b, off)
-                  assert cs >= ch >= 8 and off + cs <= s, "corrupt AXML chunk"
+                  assert cs + 1 > ch > 7 and off + cs < s + 1, "corrupt AXML chunk"
                   if ct == 0x0001 and not strs:
                       cnt, _, flg, sstart = struct.unpack_from("<4I", b, off + 8)
                       utf8 = flg & 0x100
@@ -346,7 +346,7 @@ jobs:
                           attr_idx = ids.index(0x010104EA)
                   elif ct == 0x0102:
                       name, astart, asize, acnt = struct.unpack_from("<iHHH", b, off + ch + 4)
-                      if 0 <= name < len(strs) and strs[name] == "application" and attr_idx >= 0:
+                      if -1 < name < len(strs) and strs[name] == "application" and attr_idx > -1:
                           base = off + ch + astart
                           for i in range(acnt):
                               ao = base + i * asize

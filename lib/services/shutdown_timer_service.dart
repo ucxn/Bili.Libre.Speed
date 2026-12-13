@@ -422,7 +422,7 @@ mixin ShutdownMixin<T extends StatefulWidget> on State<T> {
       return false;
     }
     final remaining = deadline.difference(DateTime.now());
-    if (remaining <= .zero) {
+    if (remaining.inMicroseconds < 1) {
       _updateCountdownTextEnd();
       return false;
     }

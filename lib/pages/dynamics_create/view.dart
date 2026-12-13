@@ -511,13 +511,16 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
                   );
                   if (selectedDate != null && mounted) {
                     TimeOfDay nowTime = TimeOfDay.now();
+                    final min6 = nowTime.minute + 6;
                     final selectedTime = await showTimePicker(
                       context: context,
                       initialTime: nowTime.replacing(
-                        hour: nowTime.minute + 6 >= 60
-                            ? (nowTime.hour + 1) % 24
+                        hour: min6 > 59
+                            ? nowTime.hour == 23
+                                ? 0
+                                : nowTime.hour + 1
                             : nowTime.hour,
-                        minute: (nowTime.minute + 6) % 60,
+                        minute: min6 > 59 ? min6 - 60 : min6,
                       ),
                     );
                     if (selectedTime != null) {

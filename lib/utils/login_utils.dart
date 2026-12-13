@@ -148,7 +148,7 @@ abstract final class LoginUtils {
   }
 
   static int _dec2bcd(int dec) {
-    assert(0 <= dec && dec < 100);
+    assert(dec > -1 && dec < 100);
     final tens = dec ~/ 10;
     return (tens << 4) | (dec - tens * 10);
   }

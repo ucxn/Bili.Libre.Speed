@@ -162,10 +162,10 @@ abstract final class WindowsNetworkInfoReader {
               description: item.Description == nullptr
                   ? null
                   : item.Description.toDartString(),
-              receiveSpeedMbps: item.ReceiveLinkSpeed <= 0
+              receiveSpeedMbps: item.ReceiveLinkSpeed < 1
                   ? null
                   : (item.ReceiveLinkSpeed * 0.000001).round(),
-              transmitSpeedMbps: item.TransmitLinkSpeed <= 0
+              transmitSpeedMbps: item.TransmitLinkSpeed < 1
                   ? null
                   : (item.TransmitLinkSpeed * 0.000001).round(),
               metric: itemMetric,

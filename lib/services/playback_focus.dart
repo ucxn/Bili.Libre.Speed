@@ -101,7 +101,7 @@ abstract final class PlaybackFocus {
         if (player == null || _ducked != null) return;
         _ducked = player;
         _volume = player.state.volume;
-        player.setVolume(_volume * Pref.duckPercent / 100);
+        player.setVolume(_volume * Pref.duckPercent * 0.01);
       case FocusReaction.pause:
         _pause();
     }

@@ -73,7 +73,7 @@ class _DuckVolumeDialogState extends State<_DuckVolumeDialog>
   }
 
   void _tick(Duration elapsed) {
-    final dt = (elapsed - _last).inMicroseconds / 1e6;
+    final dt = (elapsed - _last).inMicroseconds * 1e-6;
     _last = elapsed;
     if (dt <= 0 || dt > 0.1) return;
     final scene = _scene..time += dt;
@@ -119,7 +119,7 @@ class _DuckVolumeDialogState extends State<_DuckVolumeDialog>
     // 往下拖压低我们这边
     final delta = details.delta.dy / _sceneSize.height * 120;
     _dragValue = (_dragValue - delta).clamp(0.0, 100.0);
-    _set(((_dragValue * 15 / 100).round() * 100 / 15).round());
+    _set(((_dragValue * 0.15).round() * 20 / 3).round());
   }
 
   @override
@@ -197,7 +197,7 @@ class _DuckVolumeDialogState extends State<_DuckVolumeDialog>
                     child: CustomPaint(
                       size: const Size(40, 52),
                       painter: _CupPainter(
-                        fill: cup / 100,
+                        fill: cup * 0.01,
                         selected: cup == _percent,
                         colors: colors,
                       ),
@@ -259,7 +259,7 @@ class _Geo {
     glassHeight = glassWidth * 1.3;
     final topLeft = toWorld(left, Offset(-glassWidth / 2, -6 - glassHeight));
     final topRight = toWorld(left, Offset(glassWidth / 2, -6 - glassHeight));
-    lipOnLeft = topLeft.dy >= topRight.dy;
+    lipOnLeft = topLeft.dy > topRight.dy;
     lip = lipOnLeft ? topLeft : topRight;
   }
 
@@ -360,11 +360,11 @@ class _ScenePainter extends CustomPainter {
 
   // 弹幕条数和浓淡跟着音量走
   void _paintDanmaku(Canvas canvas, Size size) {
-    final count = (shown / 100 * _danmaku.length).ceil().clamp(
+    final count = (shown * (0.01 * _danmaku.length)).ceil().clamp(
       1,
       _danmaku.length,
     );
-    final alpha = 0.15 + 0.55 * shown / 100;
+    final alpha = 0.15 + shown * 0.0055;
     final top = size.height * 0.04;
     final lane = size.height * 0.42 / _danmaku.length;
     for (var i = 0; i < count; i++) {
@@ -391,7 +391,7 @@ class _ScenePainter extends CustomPainter {
     final glass = geo.glassPath();
     final level = geo.toWorld(
       geo.left,
-      Offset(0, -6 - shown / 100 * geo.glassHeight * 0.92),
+      Offset(0, -6 - shown * 0.0092 * geo.glassHeight),
     );
     canvas
       ..save()
@@ -441,7 +441,7 @@ class _ScenePainter extends CustomPainter {
       )
       ..restore();
 
-    final scale = 0.75 + (100 - shown) / 100 * 0.7;
+    final scale = 1.45 - shown * 0.007;
     final painter = TextPainter(
       text: TextSpan(
         text: '前方 300 米右转',

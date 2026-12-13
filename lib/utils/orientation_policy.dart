@@ -1,6 +1,7 @@
 import 'dart:async' show StreamSubscription, Timer;
 import 'dart:io' show Platform;
 import 'dart:ui' show AppLifecycleState, Brightness;
+
 import 'package:PiliBro/plugin/pl_player/models/fullscreen_mode.dart';
 import 'package:PiliBro/plugin/pl_player/models/orientation_mode.dart';
 import 'package:PiliBro/plugin/pl_player/utils/fullscreen.dart';
@@ -801,7 +802,7 @@ abstract final class OrientationPolicy {
     BrotherPhaseConfig phase,
     int allowedMask,
   ) {
-    if (allowedMask <= 0 || allowedMask == OrientationMask.all) return false;
+    if (allowedMask < 1 || allowedMask == OrientationMask.all) return false;
     final nativeMask =
         allowedMask < 16 && (_kNativeOrientationMaskBits & (1 << allowedMask)) != 0;
     return switch (phase.runtimeMode) {

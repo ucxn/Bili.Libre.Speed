@@ -250,11 +250,11 @@ class RenderOpusGrid extends RenderBox
         break;
       } else {
         child.layout(childConstraints);
+        final row = index ~/ crossAxisCount;
         childParentData.offset = Offset(
           (childWidth + gridDelegate.mainAxisSpacing) *
-              (index % crossAxisCount),
-          (childHeight + gridDelegate.crossAxisSpacing) *
-              (index ~/ crossAxisCount),
+              (index - row * crossAxisCount),
+          (childHeight + gridDelegate.crossAxisSpacing) * row,
         );
       }
       child = childParentData.nextSibling;

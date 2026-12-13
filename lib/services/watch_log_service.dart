@@ -179,8 +179,8 @@ abstract final class WatchLogService {
       for (final f in await files())
         if (path.basename(f.path) case final name
             when name == 'watchlog.jsonl' ||
-                int.parse(name.substring(9, 13)) <= year &&
-                    year <= int.parse(name.substring(18, 22)))
+                !(int.parse(name.substring(9, 13)) > year) &&
+                    !(year > int.parse(name.substring(18, 22))))
           f.path,
     ];
     return Isolate.run(() {
@@ -205,7 +205,7 @@ abstract final class WatchLogService {
           if (r is! Map || r['k'] == null) continue;
           final ms =
               (r['t0'] as int) + ((r['z'] as int) - 240) * 60000 - start;
-          if (ms >= 0 && ms < days.length * Duration.millisecondsPerDay) {
+          if (ms > -1 && ms < days.length * Duration.millisecondsPerDay) {
             days[ms ~/ Duration.millisecondsPerDay] += r['a'] as int;
           }
         }

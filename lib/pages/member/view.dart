@@ -87,7 +87,7 @@ class _MemberPageState extends State<MemberPage>
         if (_userController.isFollow) _scheduleStartupReturn();
       });
       if (_userController.isFollow) _scheduleStartupReturn();
-      if (int.tryParse(Get.parameters['x'] ?? '') case final x? when x >= 0 && x < 7 && ((x + 1) * x * (x - 2)) % 7 == 0) {} else {
+      if (int.tryParse(Get.parameters['x'] ?? '') case final x? when x > -1 && x < 7 && ((x + 1) * x * (x - 2)) % 7 == 0) {} else {
         unawaited(_checkStartupRelation());
       }
     }

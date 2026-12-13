@@ -77,7 +77,7 @@ abstract final class AudioLogService {
           .join();
       if (!head.startsWith('[')) return null;
       final comma = head.indexOf(',');
-      if (comma <= 1) return null;
+      if (comma < 2) return null;
       return int.tryParse(head.substring(1, comma));
     } catch (_) {
       return null;
@@ -117,7 +117,7 @@ abstract final class AudioLogService {
       }
     }
     final keep = Pref.audioLogKeepCycles;
-    if (sealed.length <= keep) return;
+    if (!(sealed.length > keep)) return;
     sealed.sort((a, b) => path.basename(a.path).compareTo(path.basename(b.path)));
     await archiveDir.create(recursive: true);
     final toArchive = sealed.length - keep;

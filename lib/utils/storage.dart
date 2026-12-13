@@ -73,7 +73,7 @@ abstract final class GStorage {
   static bool get playbackArchiveDue {
     final due = localCache.get(_nextPlaybackStatsCompactAtMs, defaultValue: 0);
     return due is num &&
-        due >= 0 &&
+        due > -1 &&
         DateTime.now().millisecondsSinceEpoch >= due.toInt();
   }
 

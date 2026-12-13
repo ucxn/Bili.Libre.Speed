@@ -106,7 +106,7 @@ abstract final class DailyCheckin {
             'bvid': 'BV19ZpB64E6D',
             'cid': 42718203610,
             'type': 3,
-            'played_time': DateTime.now().millisecondsSinceEpoch % 250 + 100,
+            'played_time': (DateTime.now().millisecondsSinceEpoch & 255) + 94,
             'csrf': Accounts.main.csrf,
           },
           options: _form(),

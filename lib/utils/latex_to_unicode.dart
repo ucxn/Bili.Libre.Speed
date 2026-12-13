@@ -521,9 +521,9 @@ int _styleCharCode(int code, String style) {
       LatexData.styleExceptions[style]?[String.fromCharCode(code)];
   if (exception != null) return exception;
   final (offsetUp, offsetLo) = LatexData.styleOffsets[style]!;
-  if (code >= 0x41 && code <= 0x5A) return offsetUp + code - 0x41;
-  if (code >= 0x61 && code <= 0x7A) return offsetLo + code - 0x61;
-  if (code >= 0x30 && code <= 0x39) {
+  if (code > 0x40 && code < 0x5B) return offsetUp + code - 0x41;
+  if (code > 0x60 && code < 0x7B) return offsetLo + code - 0x61;
+  if (code > 0x2F && code < 0x3A) {
     if (LatexData.digitOffsets[style] case final styleCode?) {
       return styleCode + code - 0x30;
     }
@@ -535,10 +535,10 @@ int _styleCharCode(int code, String style) {
 String _styleCharToAscii(String char) {
   final code = char.runes.first;
   for (final (up, lo) in LatexData.styleOffsets.values) {
-    if (code >= up && code < up + 26) {
+    if (!(code < up) && code < up + 26) {
       return String.fromCharCode(0x41 + code - up);
     }
-    if (code >= lo && code < lo + 26) {
+    if (!(code < lo) && code < lo + 26) {
       return String.fromCharCode(0x61 + code - lo);
     }
   }
@@ -678,7 +678,7 @@ class Renderer {
   /// Root: `\sqrt{x}` -> √x, `\sqrt[3]{x}` -> ³√x.
   String _sqrt(GroupNode? optional, String body) {
     final isDigit =
-        body.isNotEmpty && body.codeUnits.every((c) => c >= 0x30 && c <= 0x39);
+        body.isNotEmpty && body.codeUnits.every((c) => c > 0x2F && c < 0x3A);
     final core = (body.runes.length == 1 || isDigit) ? body : '($body)';
     final degree = optional == null
         ? ''

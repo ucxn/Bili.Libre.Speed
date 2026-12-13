@@ -972,7 +972,7 @@ abstract final class Pref {
 
   static int? get replyLengthLimit {
     int length = _setting.get(SettingBoxKey.replyLengthLimit, defaultValue: 6);
-    if (length <= 0) {
+    if (length < 1) {
       return null;
     }
     return length;
@@ -1938,7 +1938,7 @@ abstract final class Pref {
   // 只在 vivo 上读；默认按上游的判断，Android 16 起才开
   static bool get vivoFixedVolume => _setting.get(
     SettingBoxKey.vivoFixedVolume,
-    defaultValue: DeviceUtils.sdkInt >= 36,
+    defaultValue: DeviceUtils.sdkInt > 35,
   );
 
   static int get audioLogKeepCycles =>

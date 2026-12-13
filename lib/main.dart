@@ -199,7 +199,7 @@ void main() async {
   CrossIspIpv6.compile();
 
   var showFirstRunDeviceSetup = false;
-  if (Platform.isAndroid && due != null && due <= 0) {
+  if (Platform.isAndroid && due != null && due < 1) {
     showFirstRunDeviceSetup = await FirstRunDeviceSetup.prepare();
   }
 

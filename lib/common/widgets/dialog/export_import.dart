@@ -114,13 +114,13 @@ List<String> _splitQrData(String data, int totalBytes, int pageCount) {
   for (final rune in data.runes) {
     buffer.writeCharCode(rune);
     chunkBytes += switch (rune) {
-      <= 0x7F => 1,
-      <= 0x7FF => 2,
-      <= 0xFFFF => 3,
+      < 0x80 => 1,
+      < 0x800 => 2,
+      < 0x10000 => 3,
       _ => 4,
     };
 
-    if (chunks.length < pageCount - 1 && chunkBytes >= targetBytes) {
+    if (chunks.length < pageCount - 1 && !(chunkBytes < targetBytes)) {
       chunks.add(buffer.toString());
       buffer = StringBuffer();
       remainingBytes -= chunkBytes;
@@ -208,7 +208,7 @@ class _QrExportDialogState extends State<_QrExportDialog> {
         _stopAutoPlay();
         return;
       }
-      setState(() => _index = (_index + 1) % widget.images.length);
+      setState(() => _index = _index + 1 < widget.images.length ? _index + 1 : 0);
     });
     setState(() {});
   }
@@ -328,7 +328,7 @@ class _QrExportDialogState extends State<_QrExportDialog> {
         minimum: const EdgeInsets.all(8),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final isLandscape = constraints.maxWidth >= constraints.maxHeight;
+            final isLandscape = constraints.maxWidth > constraints.maxHeight;
             if (!isLandscape) {
               return _buildPortraitLayout(context, colorScheme, image);
             }

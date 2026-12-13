@@ -119,7 +119,7 @@ class _VolumeControlButtonState extends State<VolumeControlButton> {
   void _togglePrevVolume() {
     final cur = _ctr.volume.value;
     final target = _prevVolume.clamp(0.0, _maxVol);
-    if ((cur - target).abs() <= 0.005) return;
+    if ((cur - target).abs() < 0.005) return;
     _prevVolume = cur;
     _applyVolume(target, showIndicator: !_portal.isShowing);
   }
@@ -142,7 +142,7 @@ class _VolumeControlButtonState extends State<VolumeControlButton> {
     final ratio = (1.0 - dy / _trackHeight).clamp(0.0, 1.0);
     var v = ratio * _maxVol;
     // 开启超 100% 增益上限时，在 100% 刻度附近做轻微磁吸，方便精准归位
-    if (snap && _maxVol > 1.01 && (v - 1.0).abs() <= _snapThreshold) {
+    if (snap && _maxVol > 1.01 && (v - 1.0).abs() < _snapThreshold) {
       v = 1.0;
     }
     _applyVolume(v);
@@ -151,7 +151,7 @@ class _VolumeControlButtonState extends State<VolumeControlButton> {
   Widget _buildIcon(double vol) {
     final IconData icon;
     final Color color;
-    if (vol <= 0.001) {
+    if (vol < 0.001) {
       icon = Icons.volume_off_rounded;
       color = Colors.white70;
     } else if (vol < 0.5) {
@@ -217,7 +217,7 @@ class _VolumeControlButtonState extends State<VolumeControlButton> {
                   final vol = _ctr.volume.value.clamp(0.0, maxVol);
                   final pct = (vol * 100).round();
                   final isBoost = vol > 1.005;
-                  final isMuted = vol <= 0.001;
+                  final isMuted = vol < 0.001;
                   final fillRatio = (vol / maxVol).clamp(0.0, 1.0);
                   final normalFill =
                       (fillRatio < unitRatio ? fillRatio : unitRatio);

@@ -26,10 +26,11 @@ class _WatchLogPageState extends State<WatchLogPage> {
   }
 
   static String _length(num ms) {
-    final seconds = ms ~/ 1000;
-    final h = seconds ~/ 3600;
-    final m = seconds ~/ 60 % 60;
-    final s = seconds % 60;
+    var s = ms ~/ 1000;
+    final h = s ~/ 3600;
+    s -= h * 3600;
+    final m = s ~/ 60;
+    s -= m * 60;
     return h > 0 ? '$h:${_two(m)}:${_two(s)}' : '$m:${_two(s)}';
   }
 

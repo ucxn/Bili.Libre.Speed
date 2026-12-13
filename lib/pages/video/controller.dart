@@ -292,7 +292,14 @@ class VideoDetailController extends GetxController
   double? brightness;
 
   int? _rotate = PlatformUtils.isDesktop ? 0 : null;
-  int calcRotate(int value) => (_rotate! + value) % 360;
+  int calcRotate(int value) {
+    final r = _rotate! + value;
+    return r < 0
+        ? r + 360
+        : r > 359
+        ? r - 360
+        : r;
+  }
   set rotate(int value) {
     if (_rotate == value) return;
     final player = plPlayerController.videoPlayerController;

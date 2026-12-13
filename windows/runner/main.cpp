@@ -22,7 +22,7 @@ bool IsWin10OrGreater() {
   if (!fn) return false;
   RTL_OSVERSIONINFOW info{};
   info.dwOSVersionInfoSize = sizeof(info);
-  return fn(&info) == 0 && info.dwMajorVersion >= 10;
+  return fn(&info) == 0 && info.dwMajorVersion > 9;
 }
 
 void __cdecl NoopPluginRegister(void*) {}

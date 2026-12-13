@@ -3,10 +3,10 @@ import 'dart:io' show File;
 import 'dart:isolate' show Isolate;
 import 'dart:math' show max;
 
-import 'package:PiliBro/utils/accounts.dart';
-import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/services/playback_archive_service.dart';
 import 'package:PiliBro/services/watch_log_service.dart';
+import 'package:PiliBro/utils/accounts.dart';
+import 'package:PiliBro/utils/storage.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/widgets.dart';
 
@@ -1039,7 +1039,7 @@ abstract final class PlaybackStatsService {
   }
 
   static String _durationBand(int us) => switch (us) {
-    <= 0 => 'unknown',
+    < 1 => 'unknown',
     < 60_000_000 => '<1m',
     < 300_000_000 => '1-5m',
     < 1_200_000_000 => '5-20m',
@@ -1374,7 +1374,7 @@ abstract final class PlaybackStatsService {
       if (start > _sourceDurationUs) start = _sourceDurationUs;
       if (end > _sourceDurationUs) end = _sourceDurationUs;
     }
-    if (end <= start) return;
+    if (!(end > start)) return;
 
     final covered = _coveredIntervals;
     final span = end - start;
@@ -1917,7 +1917,7 @@ abstract final class PlaybackStatsService {
       var rewindPlaybackUs = 0;
       var rewindMediaAdvanceUs = 0;
       if (discontinuity) {
-        if (now < _suppressDiscontinuityUntilUs || mediaDeltaUs <= 0) {
+        if (now < _suppressDiscontinuityUntilUs || mediaDeltaUs < 1) {
           mediaAdvanceUs = 0;
         } else {
           final rateUs = rateMediaUs.round();
@@ -2077,7 +2077,7 @@ abstract final class PlaybackStatsService {
   ) {
     final rewind = _rewind;
     if (rewind == null) return (playbackUs: 0, mediaAdvanceUs: 0);
-    if (fromUs >= rewind.checkpointUs) {
+    if (!(fromUs < rewind.checkpointUs)) {
       _finishRewind(now, completed: true);
       return (playbackUs: 0, mediaAdvanceUs: 0);
     }
@@ -2316,7 +2316,7 @@ abstract final class PlaybackStatsService {
     String shard,
   ) {
     final separator = shard.indexOf(':');
-    if (separator <= 0) return null;
+    if (separator < 1) return null;
     final axis = shard.substring(0, separator);
     final axisValue = shard.substring(separator + 1);
     final root = _stats![rootKey];
@@ -2370,7 +2370,7 @@ abstract final class PlaybackStatsService {
     if (monthMap is Map) {
       for (final shard in months) {
         final separator = shard.indexOf(':');
-        if (separator <= 0) continue;
+        if (separator < 1) continue;
         final month = shard.substring(0, separator);
         final field = shard.substring(separator + 1);
         final value = monthMap[month] is Map

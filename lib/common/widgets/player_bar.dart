@@ -121,7 +121,7 @@ class RenderPlayerBar extends RenderBox
     size = constraints.constrainDimensions(maxWidth, height);
 
     leftParentData.offset = Offset(0.0, (height - leftSize.height) / 2);
-    if (totalWidth <= maxWidth) {
+    if (totalWidth < maxWidth) {
       rightParentData.offset = Offset(
         maxWidth - rightWidth,
         (height - rightSize.height) / 2,

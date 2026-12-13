@@ -76,7 +76,7 @@ class _LinuxWebviewState extends State<LinuxWebview> {
         if (mounted) widget.onTitleChanged?.call(title);
       });
       await delegate.setOnProgress((progress) {
-        if (mounted) widget.onProgress?.call(progress / 100);
+        if (mounted) widget.onProgress?.call(progress * 0.01);
       });
       await delegate.setOnPageFinished((url) {
         if (mounted) widget.onProgress?.call(1);
