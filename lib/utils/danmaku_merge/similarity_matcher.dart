@@ -53,7 +53,7 @@ class DanmakuSimilarityMatcher {
     if (maxCosine < 101) {
       // pakku's no-common-char guard, reusing the char distance computed
       // above instead of recomputing it.
-      final noCommonChar = charDist != null && charDist >= lenSum;
+      final noCommonChar = charDist != null && charDist == lenSum;
       if (!noCommonChar) {
         final y = sourceText.gramSelfDot;
         final z = targetText.gramSelfDot;

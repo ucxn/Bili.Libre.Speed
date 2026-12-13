@@ -511,7 +511,7 @@ abstract final class ConnectivityUtils {
   }
 
   static bool _isStandardWiredSpeed(int speed) => _standardWiredSpeeds.any(
-    (standard) => (speed - standard).abs() <= standard * 0.035,
+    (standard) => (speed - standard).abs() < standard * 0.035,
   );
 
   // Nominal Ethernet MAC rates from 1BASE5 through 800GbE (and emerging

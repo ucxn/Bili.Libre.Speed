@@ -1,6 +1,7 @@
 import 'package:PiliBro/common/widgets/pair.dart';
 import 'package:PiliBro/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliBro/http/constants.dart';
+import 'package:PiliBro/http/init.dart';
 import 'package:PiliBro/http/loading_state.dart';
 import 'package:PiliBro/http/sponsor_block.dart';
 import 'package:PiliBro/models/common/sponsor_block/segment_type.dart';
@@ -43,6 +44,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
   bool _blockToast = Pref.blockToast;
   String _blockServer = AccountManager.blockServer;
   bool _blockTrack = Pref.blockTrack;
+  bool _blockDisableHttp2 = Pref.blockDisableHttp2;
   final _serverStatus = Rxn<bool>();
   final _userInfo = LoadingState<UserInfo>.loading().obs;
 
@@ -380,6 +382,47 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
     },
   );
 
+  Widget _blockDisableHttp2Item(
+    TextStyle titleStyle,
+    TextStyle subTitleStyle,
+  ) => Builder(
+    builder: (context) {
+      void update() {
+        _blockDisableHttp2 = !_blockDisableHttp2;
+        setting.put(SettingBoxKey.blockDisableHttp2, _blockDisableHttp2);
+        final nextDio = _blockDisableHttp2 ? Request.http11Dio : Request.dio;
+        if (!identical(SponsorBlock.dio, nextDio)) {
+          SponsorBlock.dio = nextDio;
+          _serverStatus.value = null;
+          _checkServerStatus();
+          _getUserInfo();
+        }
+        (context as Element).markNeedsBuild();
+      }
+
+      return ListTile(
+        dense: true,
+        onTap: update,
+        title: Text(
+          '空降助手不使用 HTTP/2',
+          style: titleStyle,
+        ),
+        subtitle: Text(
+          '开启后强制走 HTTP/1.1',
+          style: subTitleStyle,
+        ),
+        trailing: Transform.scale(
+          alignment: Alignment.centerRight,
+          scale: 0.8,
+          child: Switch(
+            value: _blockDisableHttp2,
+            onChanged: (val) => update(),
+          ),
+        ),
+      );
+    },
+  );
+
   Widget _serverStatusItem(ThemeData theme, TextStyle titleStyle) => Obx(
     () {
       String status;
@@ -521,6 +564,10 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
           sliverDivider,
           SliverToBoxAdapter(
             child: _blockServerItem(theme, titleStyle, subTitleStyle),
+          ),
+          sliverDivider,
+          SliverToBoxAdapter(
+            child: _blockDisableHttp2Item(titleStyle, subTitleStyle),
           ),
           dividerL,
           SliverToBoxAdapter(child: _aboutItem(titleStyle, subTitleStyle)),

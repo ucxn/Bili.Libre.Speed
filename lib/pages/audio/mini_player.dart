@@ -196,7 +196,7 @@ abstract final class PlaybackBar {
     if (!Pref.restorePlaybackBarOnLaunch) return;
     final a = audioEnabled ? loadSavedAudio() : null;
     final v = videoEnabled ? _loadSavedVideo() : null;
-    if (a != null && (v == null || a.tsMs >= v.$1)) {
+    if (a != null && (v == null || a.tsMs > v.$1)) {
       lastAudio.value = a;
     } else if (v != null) {
       lastVideo.value = v.$2;

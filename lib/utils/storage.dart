@@ -74,7 +74,7 @@ abstract final class GStorage {
     final due = localCache.get(_nextPlaybackStatsCompactAtMs, defaultValue: 0);
     return due is num &&
         due > -1 &&
-        DateTime.now().millisecondsSinceEpoch >= due.toInt();
+        DateTime.now().millisecondsSinceEpoch > due.toInt();
   }
 
   static String? get playbackArchiveId =>

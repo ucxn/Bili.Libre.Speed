@@ -387,7 +387,8 @@ abstract final class SettingBoxKey {
       blockUserID = 'blockUserID',
       blockToast = 'blockToast',
       blockServer = 'blockServer',
-      blockTrack = 'blockTrack';
+      blockTrack = 'blockTrack',
+      blockDisableHttp2 = 'blockDisableHttp2';
 
   static const String enableShowDanmaku = 'enableShowDanmaku',
       enableShowLiveDanmaku = 'enableShowLiveDanmaku',

@@ -904,6 +904,9 @@ abstract final class Pref {
   static bool get blockTrack =>
       _setting.get(SettingBoxKey.blockTrack, defaultValue: !kDebugMode);
 
+  static bool get blockDisableHttp2 =>
+      _setting.get(SettingBoxKey.blockDisableHttp2, defaultValue: true);
+
   static bool get checkDynamic =>
       _setting.get(SettingBoxKey.checkDynamic, defaultValue: true);
 
@@ -1541,7 +1544,7 @@ abstract final class Pref {
     final sec = Pref.liveBufferSec;
     if (sec > 0) {
       buffer['cache-secs'] = sec.toStringAsFixed(3);
-      buffer['demuxer-hysteresis-secs'] = sec * 0.625;
+      buffer['demuxer-hysteresis-secs'] = '0';
     }
     return buffer;
   }

@@ -54,7 +54,7 @@ abstract final class BiliSession {
 
   static void checkTicket() {
     final now = DateTime.now().millisecondsSinceEpoch;
-    if (now >= _nextTryAt && _ticketExpireAt - now < _refreshAheadMs) {
+    if (now > _nextTryAt && _ticketExpireAt - now < _refreshAheadMs) {
       _nextTryAt = now + 600000;
       unawaited(_fetchTicket());
     }

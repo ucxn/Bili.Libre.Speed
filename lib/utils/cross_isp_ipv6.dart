@@ -218,7 +218,7 @@ abstract final class CrossIspIpv6 {
     final start = s + 3;
     final slash = url.indexOf('/', start);
     final end = slash < 0 ? url.length : slash;
-    if (end <= start) return null;
+    if (end == start) return null;
     if (url.codeUnitAt(start) == 91) {
       final close = url.indexOf(']', start + 1);
       return (close > start + 1 && close < end)
@@ -271,7 +271,7 @@ abstract final class CrossIspIpv6 {
         }
         end++;
       }
-      if (end <= start) return null;
+      if (end == start) return null;
       if (hostEnd < 0) hostEnd = end;
       if (hostEnd == start) colon = -1;
     }
