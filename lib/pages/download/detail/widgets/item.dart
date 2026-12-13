@@ -53,26 +53,29 @@ class DetailItem extends StatelessWidget {
   final bool? checked;
   final ValueChanged<BiliDownloadEntryInfo>? onSelect;
 
-  void showSegmentsDetail(BuildContext context) => showDialog(
-    context: context,
-    builder: (context) => SimpleDialog(
-      clipBehavior: .hardEdge,
-      contentPadding: const .symmetric(vertical: 10),
-      children: entry.segments!
-          .map(
-            (item) => ListTile(
-              dense: true,
-              title: Text(SegmentType.values.byName(item.category).title),
-              contentPadding: const .only(left: 16, right: 8),
-              subtitle: Text(
-                '${DurationUtils.formatDuration(item.segment.first / 1000)} 至 ${DurationUtils.formatDuration(item.segment[1] / 1000)}',
-                style: const TextStyle(fontSize: 13),
+  void showSegmentsDetail(BuildContext context) {
+    final segmentMap = SegmentType.values.asNameMap();
+    showDialog(
+      context: context,
+      builder: (context) => SimpleDialog(
+        clipBehavior: .hardEdge,
+        contentPadding: const .symmetric(vertical: 10),
+        children: entry.segments!
+            .map(
+              (item) => ListTile(
+                dense: true,
+                title: Text(segmentMap[item.category]?.title ?? item.category),
+                contentPadding: const .only(left: 16, right: 8),
+                subtitle: Text(
+                  '${DurationUtils.formatDuration(item.segment.first / 1000)} 至 ${DurationUtils.formatDuration(item.segment[1] / 1000)}',
+                  style: const TextStyle(fontSize: 13),
+                ),
               ),
-            ),
-          )
-          .toList(),
-    ),
-  );
+            )
+            .toList(),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

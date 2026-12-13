@@ -185,6 +185,21 @@ class PlPlayerController
   StreamSubscription? _subForSeek;
   Future<void> Function(NetworkProfile profile)? onWeakWifiReload;
   Future<bool> Function()? onCdnFallback;
+  Future<void> Function(Duration position)? onRefreshPlayUrl;
+  int _playUrlFetchedUs = 0x3fffffffffffffff;
+
+  bool _refreshStalePlayUrl(Duration position, {bool pause = true}) {
+    final refresh = onRefreshPlayUrl;
+    if (refresh == null) return false;
+    if (_playUrlFetchedUs == 0) return true;
+    _playUrlFetchedUs = 0;
+    if (pause) _videoPlayerController?.pause();
+    SmartDialog.showToast('播放地址已过期，正在刷新');
+    refresh(position).whenComplete(() {
+      if (_playUrlFetchedUs == 0) _playUrlFetchedUs = 1;
+    }).ignore();
+    return true;
+  }
 
   Box setting = GStorage.setting;
 
@@ -1479,6 +1494,7 @@ class PlPlayerController
     AutoFullscreenMode autoFullScreen = AutoFullscreenMode.off,
     int? rotate,
     bool forceEmbed = false,
+    int playUrlFetchedUs = 0x3fffffffffffffff,
   }) async {
     final previousPosition =
         _videoPlayerController?.state.position ?? Duration.zero;
@@ -1490,6 +1506,7 @@ class PlPlayerController
       this.height = height;
       this.dataSource = dataSource;
       _autoPlay = autoplay;
+      _playUrlFetchedUs = isLive ? 0x3fffffffffffffff : playUrlFetchedUs;
       // 初始化数据加载状态
       dataStatus.value = DataStatus.loading;
       if (dataSource is FileSource) {
@@ -2093,6 +2110,15 @@ class PlPlayerController
           _weakWifiBufferTimer ??= Timer(const Duration(seconds: 5), () {
             _weakWifiBufferTimer = null;
             if (isBuffering.value && playerStatus.isPlaying) {
+              if (((DateTime.now().microsecondsSinceEpoch - _playUrlFetchedUs) >>
+                          32) >
+                      0 &&
+                  _refreshStalePlayUrl(
+                    _videoPlayerController?.state.position ?? Duration.zero,
+                    pause: false,
+                  )) {
+                return;
+              }
               unawaited(
                 ConnectivityUtils.markCurrentWifiWeak().then<void>(
                   (p) => p == null ? null : onWeakWifiReload?.call(p),
@@ -2168,6 +2194,16 @@ class PlPlayerController
                     isBuffering.value &&
                     player.state.buffer <=
                         player.state.position + const Duration(seconds: 1)) {
+                  if (((DateTime.now().microsecondsSinceEpoch -
+                                  _playUrlFetchedUs) >>
+                              32) >
+                          0 &&
+                      _refreshStalePlayUrl(
+                        player.state.position,
+                        pause: false,
+                      )) {
+                    return;
+                  }
                   if (await onCdnFallback?.call() == true) return;
                   SmartDialog.showToast(
                     '视频链接打开失败，重试中',
@@ -2243,6 +2279,12 @@ class PlPlayerController
     bool recordStats = true,
   }) async {
     if (_playerCount == 0) {
+      return;
+    }
+    if (playerStatus.isPlaying &&
+        ((DateTime.now().microsecondsSinceEpoch - _playUrlFetchedUs) >> 32) >
+            0 &&
+        _refreshStalePlayUrl(position)) {
       return;
     }
     if (position < Duration.zero) {
@@ -2327,6 +2369,15 @@ class PlPlayerController
     if (_playerCount == 0) return;
     // 播放时自动隐藏控制条
     controls = !hideControls;
+    if (((DateTime.now().microsecondsSinceEpoch - _playUrlFetchedUs) >> 32) >
+            0 &&
+        _refreshStalePlayUrl(
+          repeat
+              ? Duration.zero
+              : _videoPlayerController?.state.position ?? Duration.zero,
+        )) {
+      return;
+    }
     // repeat为true，将从头播放
     if (repeat) {
       await seekTo(Duration.zero, isSeek: false, recordStats: false);
@@ -2553,6 +2604,11 @@ class PlPlayerController
   // 双击播放、暂停
   Future<void> onDoubleTapCenter() async {
     if (!isLive && isCompleted) {
+      if (((DateTime.now().microsecondsSinceEpoch - _playUrlFetchedUs) >> 32) >
+              0 &&
+          _refreshStalePlayUrl(Duration.zero)) {
+        return;
+      }
       await seekTo(Duration.zero, isSeek: false, recordStats: false);
       videoPlayerController!.play();
     } else {
@@ -2560,6 +2616,12 @@ class PlPlayerController
       if (videoPlayerController!.state.playing) {
         await pause();
       } else {
+        if (((DateTime.now().microsecondsSinceEpoch - _playUrlFetchedUs) >>
+                    32) >
+                0 &&
+            _refreshStalePlayUrl(videoPlayerController!.state.position)) {
+          return;
+        }
         await videoPlayerController!.play();
       }
     }
@@ -3374,6 +3436,8 @@ class PlPlayerController
     _weakWifiBufferTimer = null;
     onWeakWifiReload = null;
     onCdnFallback = null;
+    onRefreshPlayUrl = null;
+    _playUrlFetchedUs = 0x3fffffffffffffff;
     // _position.close();
     // _playerEventSubs?.cancel();
     // _sliderPosition.close();

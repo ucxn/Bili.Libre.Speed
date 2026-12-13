@@ -1123,7 +1123,8 @@ class VideoDetailController extends GetxController
   }) async {
     plPlayerController
       ..onWeakWifiReload = _reloadForWeakWifi
-      ..onCdnFallback = _fallbackCdn;
+      ..onCdnFallback = _fallbackCdn
+      ..onRefreshPlayUrl = _refreshPlayUrl;
     if (!isFileSource && CrossIspIpv6.active) {
       final initCid = cid.value;
       await _applyCrossIspIpv6Guard();
@@ -1239,6 +1240,7 @@ class VideoDetailController extends GetxController
       rotate: _rotate,
       autoFullScreen: autoFullScreen,
       forceEmbed: forceEmbed,
+      playUrlFetchedUs: isFileSource ? 0x3fffffffffffffff : _playUrlFetchedUs,
     );
 
     if (isClosed) return;
@@ -1287,6 +1289,13 @@ class VideoDetailController extends GetxController
   bool isQuerying = false;
   // 切换视频时加一，换视频前发出、晚回来的播放地址直接丢掉
   int _queryId = 0;
+  int _playUrlFetchedUs = 0x3fffffffffffffff;
+
+  Future<void> _refreshPlayUrl(Duration position) {
+    if (isClosed) return Future.value();
+    playedTime = position;
+    return queryVideoUrl(fromReset: true);
+  }
 
   final languages = Rxn<List<LanguageItem>>();
   final currLang = Rxn<String>();
@@ -1520,6 +1529,7 @@ class VideoDetailController extends GetxController
 
       if (result case Success(:final response)) {
         data = response;
+        _playUrlFetchedUs = DateTime.now().microsecondsSinceEpoch;
         if (data.dash != null) {
           final missing = data.missingVideoQualityBelowHighest;
           if (missing != -1) {
@@ -1929,7 +1939,8 @@ class VideoDetailController extends GetxController
   void onClose() {
     plPlayerController
       ..onWeakWifiReload = null
-      ..onCdnFallback = null;
+      ..onCdnFallback = null
+      ..onRefreshPlayUrl = null;
     PlaybackStatsService.endVisit();
     PlaybackStatsService.endMediaIfMatches(
       isLive: false,
@@ -1961,6 +1972,7 @@ class VideoDetailController extends GetxController
 
     playedTime = null;
     defaultST = null;
+    _playUrlFetchedUs = 0x3fffffffffffffff;
     videoUrl = null;
     audioUrl = null;
     _cdnIndex = 0;
@@ -2266,6 +2278,7 @@ class VideoDetailController extends GetxController
               Get.back();
               this.videoUrl = videoUrl;
               this.audioUrl = audioUrl;
+              _playUrlFetchedUs = 0x3fffffffffffffff;
               playerInit();
             },
             child: const Text('确定'),

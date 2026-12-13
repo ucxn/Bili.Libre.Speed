@@ -42,8 +42,9 @@ abstract final class VideoUtils {
       return urls.first;
     }
 
-    if (defaultCDNService == CDNService.akamai &&
-        !(isAudio && disableAudioCDN)) {
+    if (isAudio && disableAudioCDN) defaultCDNService = CDNService.backupUrl;
+
+    if (defaultCDNService == CDNService.akamai) {
       // Akamai URLs have their own signature (e.g. hdnts). Replacing another
       // CDN's host preserves the wrong signature and results in HTTP 403.
       // Keep the API-provided URL intact, including its encoded query string.
@@ -64,8 +65,7 @@ abstract final class VideoUtils {
           // upos-sz-mirrorcoso1.bilivideo.com os=mcdn
           mcdnUpgcxcode = url;
         } else {
-          if (defaultCDNService == CDNService.backupUrl ||
-              (isAudio && disableAudioCDN)) {
+          if (defaultCDNService == CDNService.backupUrl) {
             return url;
           }
           final host = defaultCDNService.host;
@@ -100,8 +100,11 @@ abstract final class VideoUtils {
     }
 
     if (mcdnUpgcxcode case final url?) {
-      final host = defaultCDNService.host ?? CDNService.ali.host;
-      return host == null ? url : _replaceHost(url, host);
+      return _replaceHost(
+        url,
+        defaultCDNService.host ?? CDNService.ali.host!,
+        true,
+      );
     }
     return mcdnTf == null
         ? last
@@ -132,7 +135,7 @@ abstract final class VideoUtils {
   static bool isMirrorCandidate(String url) =>
       _mirrorRegex.hasMatch(url) && !hasOsMcdn(url);
 
-  static String _replaceHost(String url, String host) {
+  static String _replaceHost(String url, String host, [bool https = false]) {
     final start = url.indexOf('://') + 3;
     final slash = url.indexOf('/', start);
     final end = slash < 0 ? url.length : slash;
@@ -146,7 +149,9 @@ abstract final class VideoUtils {
       final colon = url.indexOf(':', hostStart);
       hostEnd = colon > hostStart && colon < end ? colon : end;
     }
-    return '${url.substring(0, hostStart)}$host${url.substring(hostEnd)}';
+    return https
+        ? 'https://${url.substring(start, hostStart)}$host${url.substring(end)}'
+        : '${url.substring(0, hostStart)}$host${url.substring(hostEnd)}';
   }
 
   static String getLiveCdnUrl(CodecItem e, {int index = 0}) {
