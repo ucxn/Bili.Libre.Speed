@@ -390,10 +390,10 @@ abstract final class GStorage {
       // opening links; hand links to the default browser from the start.
       if (Platform.isWindows || Platform.isLinux)
         SettingBoxKey.openInBrowser: true,
-      if (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
-        SettingBoxKey.enableInAppPip: true,
-    });
-  }
+      if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) ...const {
+        SettingBoxKey.audioNormalization: '2',
+        SettingBoxKey.fallbackNormalization: '1',},})
+    ;}
 
   static Future<num?> _runPlaybackMaintenanceIfDue() async {
     final now = DateTime.now();

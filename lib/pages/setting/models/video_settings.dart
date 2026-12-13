@@ -359,9 +359,8 @@ List<SettingsModel> get videoSettings => [
   const SwitchModel(
     title: '精确拖动跳转（hr-seek）',
     subtitle:
-        '开（默认）：拖动进度条时精确解码到目标那一秒，4K 高码率下会多等 1~2 秒。'
-        '关（--hr-seek=no）：直接吸附到最近的关键帧秒出画，省去中间帧解码、拖动更快，'
-        '但落点可能前后偏移几秒。重启或重建播放器后生效',
+        '开：拖动进度条时默认精确解码到目标那一秒，4K 高码率下会多等 1~2 秒。'
+        '关（--hr-seek=no）：直接吸附到最近的关键帧秒出画，省去中间帧解码、拖动更快，但落点可能前后偏移几秒。重启或重建播放器后生效',
     leading: Icon(Icons.bolt_outlined),
     setKey: SettingBoxKey.hrSeek,
     defaultVal: true,

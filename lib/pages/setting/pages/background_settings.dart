@@ -89,12 +89,12 @@ class BackgroundSettingsPage extends StatelessWidget {
       setKey: SettingBoxKey.continuePlayInBackground,
     ),
     if (Platform.isAndroid)
-      SwitchModel(
+      const SwitchModel(
         title: '锁屏播放',
         subtitle: '锁屏时继续播放；没单独设过时跟随后台播放',
-        leading: const Icon(Icons.screen_lock_portrait_outlined),
+        leading: Icon(Icons.screen_lock_portrait_outlined),
         setKey: SettingBoxKey.lockPlayVideo,
-        defaultVal: Pref.continuePlayInBackground,
+        defaultVal: true,
       ),
     const SwitchModel(
       title: '仅播放音频时退出转为听视频',

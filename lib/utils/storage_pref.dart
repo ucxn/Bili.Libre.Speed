@@ -1,11 +1,11 @@
 import 'dart:io';
 import 'dart:math' show sqrt;
+
 import 'package:PiliBro/common/widgets/gesture/horizontal_drag_gesture_recognizer.dart'
     show deviceTouchSlop;
 import 'package:PiliBro/common/widgets/pair.dart';
 import 'package:PiliBro/http/constants.dart';
 import 'package:PiliBro/models/common/bar_hide_type.dart';
-import 'package:PiliBro/models/common/time_display_mode.dart';
 import 'package:PiliBro/models/common/dynamic/dynamic_badge_mode.dart';
 import 'package:PiliBro/models/common/dynamic/dynamics_type.dart';
 import 'package:PiliBro/models/common/dynamic/up_panel_position.dart';
@@ -14,15 +14,16 @@ import 'package:PiliBro/models/common/follow_order_type.dart';
 import 'package:PiliBro/models/common/member/tab_type.dart';
 import 'package:PiliBro/models/common/mine_button_type.dart';
 import 'package:PiliBro/models/common/mine_tab_type.dart';
-import 'package:PiliBro/models/common/rcmd_filter_scope.dart';
 import 'package:PiliBro/models/common/msg/msg_unread_type.dart';
 import 'package:PiliBro/models/common/nav_bar_config.dart';
+import 'package:PiliBro/models/common/rcmd_filter_scope.dart';
 import 'package:PiliBro/models/common/reply/reply_sort_type.dart';
 import 'package:PiliBro/models/common/sponsor_block/segment_type.dart';
 import 'package:PiliBro/models/common/sponsor_block/skip_type.dart';
 import 'package:PiliBro/models/common/super_chat_type.dart';
 import 'package:PiliBro/models/common/super_resolution_type.dart';
 import 'package:PiliBro/models/common/theme/theme_type.dart';
+import 'package:PiliBro/models/common/time_display_mode.dart';
 import 'package:PiliBro/models/common/video/base_quality.dart';
 import 'package:PiliBro/models/common/video/cdn_type.dart';
 import 'package:PiliBro/models/common/video/subtitle_pref_type.dart';
@@ -752,7 +753,7 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.decoderFramedrop, defaultValue: false);
 
   static bool get hrSeek =>
-      _setting.get(SettingBoxKey.hrSeek, defaultValue: true);
+      _setting.get(SettingBoxKey.hrSeek, defaultValue: false);
 
   static String get autosync => _setting.get(
     SettingBoxKey.autosync,
@@ -1291,8 +1292,9 @@ abstract final class Pref {
   static bool get replyNoAutoPlay =>
       _setting.get(SettingBoxKey.replyNoAutoPlay, defaultValue: true);
 
-  static bool get enableInAppPip =>
-      _setting.get(SettingBoxKey.enableInAppPip, defaultValue: false);
+  static bool get enableInAppPip => _setting.get(
+    SettingBoxKey.enableInAppPip,
+    defaultValue: PlatformUtils.isDesktop,);
 
   static bool get pipNoDanmaku =>
       _setting.get(SettingBoxKey.pipNoDanmaku, defaultValue: true);
@@ -1623,7 +1625,7 @@ abstract final class Pref {
 
   // 以下倍速均为百分位整数
   static int get speedSliderMin =>
-      _setting.get(SettingBoxKey.speedSliderMin, defaultValue: 50);
+      _setting.get(SettingBoxKey.speedSliderMin, defaultValue: 100);
 
   static int get speedSliderMax =>
       _setting.get(SettingBoxKey.speedSliderMax, defaultValue: 400);
@@ -1632,7 +1634,7 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.speedSliderStep, defaultValue: 10);
 
   static int get speedSliderDivisions =>
-      _setting.get(SettingBoxKey.speedSliderDivisions, defaultValue: 35);
+      _setting.get(SettingBoxKey.speedSliderDivisions, defaultValue: 30);
 
   // 滑杆模式面板宽度，设置页按范围算好
   static double get speedSliderWidth =>
@@ -1705,11 +1707,8 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.continuePlayInBackground, defaultValue: false);
 
   // 后台播放与声音：都在事件发生时现读，改了立即生效
-  // 锁屏没单独设过时沿用后台播放，升级后行为不变
-  static bool get lockPlayVideo => _setting.get(
-    SettingBoxKey.lockPlayVideo,
-    defaultValue: continuePlayInBackground,
-  );
+  static bool get lockPlayVideo =>
+      _setting.get(SettingBoxKey.lockPlayVideo, defaultValue: true);
 
   static bool get listenContinueOnExit =>
       _setting.get(SettingBoxKey.listenContinueOnExit, defaultValue: true);

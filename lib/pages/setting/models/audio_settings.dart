@@ -42,12 +42,12 @@ List<SettingsModel> get audioSettings => [
     needReboot: true,
     onChanged: AudioFirstMode.onEnabledChanged,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '返回时自动进入应用内小窗',
     subtitle: '视频播放中按返回，视频缩成可拖动、可缩放的悬浮小窗，点小窗无缝回到视频页；暂停时照常退出。双指捏合或滚轮调大小，双击切换三档大小',
-    leading: Icon(Icons.picture_in_picture_alt_outlined),
+    leading: const Icon(Icons.picture_in_picture_alt_outlined),
     setKey: SettingBoxKey.enableInAppPip,
-    defaultVal: false,
+    defaultVal: PlatformUtils.isDesktop,
   ),
   const SwitchModel(
     title: '音频播放条',

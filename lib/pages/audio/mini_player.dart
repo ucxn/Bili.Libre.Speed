@@ -8,9 +8,9 @@ import 'package:PiliBro/models/common/video/video_type.dart';
 import 'package:PiliBro/pages/audio/controller.dart';
 import 'package:PiliBro/pages/audio/session.dart';
 import 'package:PiliBro/pages/audio/view.dart';
+import 'package:PiliBro/services/audio_log_service.dart';
 import 'package:PiliBro/utils/page_utils.dart';
 import 'package:PiliBro/utils/path_utils.dart';
-import 'package:PiliBro/services/audio_log_service.dart';
 import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/storage_key.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
@@ -74,7 +74,8 @@ abstract final class PlaybackBar {
     if (immediate) {
       lastVideo.value = null;
       _videoDirty = false;
-      GStorage.setting.delete(SettingBoxKey.lastVideoState);
+      if (Pref.restorePlaybackBarOnLaunch) {
+        GStorage.setting.delete(SettingBoxKey.lastVideoState);}
       return;
     }
     if (lastVideo.value != null) {
@@ -85,7 +86,7 @@ abstract final class PlaybackBar {
 
   /// Called only on app backgrounding (mobile) or app exit (desktop).
   static void flushPendingVideo() {
-    if (!_videoDirty) return;
+    if (!_videoDirty || !Pref.restorePlaybackBarOnLaunch) return;
     _videoDirty = false;
     final video = lastVideo.value;
     if (video == null) {
@@ -114,29 +115,29 @@ abstract final class PlaybackBar {
   /// Manual close or folder switch: clear in-memory bar and remove persisted state.
   static void clearLastAudio() {
     lastAudio.value = null;
-    GStorage.setting.delete(SettingBoxKey.lastAudioState);
-  }
+    if (Pref.restorePlaybackBarOnLaunch) {
+      GStorage.setting.delete(SettingBoxKey.lastAudioState);}}
 
   static void saveLastAudio(LastAudio audio, {bool log = true}) {
     if (audioEnabled) {
       lastAudio.value = audio;
     }
-    GStorage.setting.put(
-      SettingBoxKey.lastAudioState,
-      jsonEncode([
-        audio.tsMs,
-        audio.oid,
-        audio.cid,
-        audio.itemType,
-        audio.posMs,
-        audio.title,
-        audio.cover,
-        audio.upName,
-        audio.upFace,
-        audio.favId,
-      ]),
-    );
-    if (log) AudioLogService.record(audio);
+    if (Pref.restorePlaybackBarOnLaunch) {GStorage.setting.put(
+        SettingBoxKey.lastAudioState,
+        jsonEncode([
+          audio.tsMs,
+          audio.oid,
+          audio.cid,
+          audio.itemType,
+          audio.posMs,
+          audio.title,
+          audio.cover,
+          audio.upName,
+          audio.upFace,
+          audio.favId,
+        ]),
+      );
+    }if (log) AudioLogService.record(audio);
   }
 
   static LastAudio? loadSavedAudio() {
