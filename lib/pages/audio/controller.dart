@@ -339,7 +339,7 @@ class AudioController extends GetxController
 
   Future<void> playLocalIndex(int index) async {
     final entries = _offlineEntries;
-    if (entries == null || index < 0 || !(index < entries.length)) return;
+    if (entries == null || index < 0 || index >= entries.length) return;
     _offlineIndex = index;
     _start = null;
     await _openOffline(entries[index]);
@@ -1027,7 +1027,7 @@ class AudioController extends GetxController
     if (parts == null || parts.length < 2) return false;
     final i = parts.indexWhere((e) => e.subId == subId.firstOrNull);
     final target = i + step;
-    if (i < 0 || target < 0 || !(target < parts.length)) return false;
+    if (i < 0 || target < 0 || target >= parts.length) return false;
     playIndex(index!, subId: [parts[target].subId]);
     return true;
   }

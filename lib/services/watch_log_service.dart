@@ -179,8 +179,8 @@ abstract final class WatchLogService {
       for (final f in await files())
         if (path.basename(f.path) case final name
             when name == 'watchlog.jsonl' ||
-                !(int.parse(name.substring(9, 13)) > year) &&
-                    !(year > int.parse(name.substring(18, 22))))
+                int.parse(name.substring(9, 13)) <= year &&
+                    year <= int.parse(name.substring(18, 22)))
           f.path,
     ];
     return Isolate.run(() {

@@ -1541,7 +1541,7 @@ abstract final class Pref {
     final sec = Pref.liveBufferSec;
     if (sec > 0) {
       buffer['cache-secs'] = sec.toStringAsFixed(3);
-      buffer['demuxer-hysteresis-secs'] = (sec / 1.5).toStringAsFixed(3);
+      buffer['demuxer-hysteresis-secs'] = sec * 0.625;
     }
     return buffer;
   }

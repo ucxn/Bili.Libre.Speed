@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:PiliBro/models/video/play/url.dart' show Volume;
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:media_kit/media_kit.dart' show Player;
@@ -80,6 +78,7 @@ mixin AudioNormalizationMixin {
   // 变速、均衡这部分滤镜；>100% 音量的限幅滤镜接在它后面，两者共用同一条 af 链
   String? _baseAf;
   String? _alimiter;
+  int _lastBoostQ = 0;
 
   static String? _joinAf(String? base, String? boost) =>
       base == null ? boost : (boost == null ? base : '$base,$boost');
@@ -104,25 +103,22 @@ mixin AudioNormalizationMixin {
   Future<void>? setVolumeCapped(Player? player, double volume) {
     assert(volume >= 0);
     if (player == null) return null;
-    final boost = _boostAf(volume);
+    var q = (volume * 32).round();
+    if (q < 33) q = 0;
     // 拖动音量时增益连续变化，重建滤镜链开销偏大，
-    // 增益按 0.5dB 取整，值未变化时跳过
-    if (_alimiter != boost) {
-      _alimiter = boost;
-      player.setProperty('af', _joinAf(_baseAf, boost) ?? '');
+    // 音量按 1/32 档量化，档位未变化时跳过计算、拼串与重建；
+    // level=0 关闭 alimiter 自动电平（不做归一化），limit=1 即 0dBFS。
+    if (_lastBoostQ != q) {
+      _lastBoostQ = q;
+      if (q == 0) {
+        _alimiter = null;
+      } else {
+        final v = q * 0.03125;
+        _alimiter =
+            'alimiter=level_in=${(v * v * v).toStringAsFixed(3)}:limit=1:level=0';
+      }
+      player.setProperty('af', _joinAf(_baseAf, _alimiter) ?? '');
     }
-    return player.setVolume(boost == null ? volume * 100 : 100);
-  }
-
-  /// [volume] > 1.0 时返回防削波的增益滤镜串，否则返回 null。
-  ///
-  /// level=0 关闭 alimiter 的自动电平（不做归一化），limit=1 即 0dBFS。
-  static String? _boostAf(double volume) {
-    if (volume <= 1.0) return null;
-    // mpv 的音量是三次方曲线：gain = v^3
-    final gain = math
-        .pow(10, (math.log(volume) * (120 * math.log10e)).round() * 0.025)
-        .toDouble();
-    return 'alimiter=level_in=${gain.toStringAsFixed(3)}:limit=1:level=0';
+    return player.setVolume(volume > 1.0 ? 100 : volume * 100);
   }
 }

@@ -117,7 +117,7 @@ abstract final class AudioLogService {
       }
     }
     final keep = Pref.audioLogKeepCycles;
-    if (!(sealed.length > keep)) return;
+    if (sealed.length <= keep) return;
     sealed.sort((a, b) => path.basename(a.path).compareTo(path.basename(b.path)));
     await archiveDir.create(recursive: true);
     final toArchive = sealed.length - keep;

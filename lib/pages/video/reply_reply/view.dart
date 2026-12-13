@@ -291,13 +291,9 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
                     return;
                   }
                   final count = controller.count.rawValue;
-                  if (count != -1) {
-                    final total = (count * 0.05).ceil();
-                    final remain = total - (controller.page - 1);
-                    if (remain < 5) {
-                      controller.nextReplyRound();
-                      return;
-                    }
+                  if (count != -1 && count < (controller.page + 3) * 20 + 1) {
+                    controller.nextReplyRound();
+                    return;
                   }
                   showConfirmDialog(
                     context: context,

@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:PiliBro/common/widgets/claude_flower.dart';
+import 'package:PiliBro/common/widgets/Sister_flower.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:get/get.dart';

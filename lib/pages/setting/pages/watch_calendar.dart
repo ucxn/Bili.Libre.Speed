@@ -164,11 +164,12 @@ class _WatchCalendarPageState extends State<WatchCalendarPage> {
           ),
           GestureDetector(
             onTapUp: (e) {
+              final invCell = 7 / width;
               final d =
-                  e.localPosition.dy ~/ cell * 7 +
-                  e.localPosition.dx ~/ cell -
+                  (e.localPosition.dy * invCell).floor() * 7 +
+                  (e.localPosition.dx * invCell).floor() -
                   offset;
-              if (d < 0 || !(d < length)) return;
+              if (d < 0 || d >= length) return;
               SmartDialog.showToast(
                 '${_date(start + d)} · 观看 ${_length(days[start + d])}',
               );

@@ -230,8 +230,9 @@ class RenderOpusGrid extends RenderBox
     double footerHeight = 0;
 
     void calcGridHeight() {
-      final row = ((hasFooter ? childCount - 1 : childCount) / crossAxisCount)
-          .ceil();
+      final row =
+          ((hasFooter ? childCount - 1 : childCount) + crossAxisCount - 1) ~/
+          crossAxisCount;
       gridHeight =
           row * childHeight + gridDelegate.crossAxisSpacing * (row - 1);
     }

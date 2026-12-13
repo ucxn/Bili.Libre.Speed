@@ -1,6 +1,6 @@
 import 'dart:io' show Platform;
 
-import 'package:PiliBro/common/widgets/claude_flower.dart';
+import 'package:PiliBro/common/widgets/Sister_flower.dart';
 import 'package:PiliBro/common/widgets/custom_icon.dart';
 import 'package:PiliBro/common/widgets/image_grid/image_grid_view.dart';
 import 'package:PiliBro/models/common/audio_normalization.dart';

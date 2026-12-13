@@ -42,7 +42,7 @@ Widget livePanelSub(
             LayoutBuilder(
               builder: (context, constraints) => NetworkImgLayer(
                 width: constraints.maxWidth,
-                height: constraints.maxWidth / Style.aspectRatio,
+                height: constraints.maxWidth * 0.625,
                 src: live.cover,
                 quality: 40,
               ),

@@ -3,13 +3,6 @@
 
 import 'package:PiliBro/grpc/bilibili/community/service/dm/v1.pb.dart';
 
-enum DanmakuMergeReason {
-  exact,
-  charDistance,
-  pinyinDistance,
-  cosineDistance,
-}
-
 class DanmakuMergeConfig {
   const DanmakuMergeConfig({
     required this.enabled,
@@ -74,16 +67,6 @@ class DanmakuMergeCandidate {
   String get normalizedText => prepared.normalizedText;
   int get mode => element.mode;
   int get progress => element.progress;
-}
-
-class DanmakuSimilarityMatchResult {
-  const DanmakuSimilarityMatchResult({
-    required this.reason,
-    required this.distance,
-  });
-
-  final DanmakuMergeReason reason;
-  final int distance;
 }
 
 class DanmakuMergeCluster {

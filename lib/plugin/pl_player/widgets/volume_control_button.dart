@@ -171,7 +171,8 @@ class _VolumeControlButtonState extends State<VolumeControlButton> {
     final primary = Theme.of(context).colorScheme.primary;
     final maxVol = _maxVol;
     final hasBoost = maxVol > 1.01;
-    final unitRatio = hasBoost ? (1.0 / maxVol) : 1.0;
+    final invMaxVol = maxVol == 1.0 ? 1.0 : 1.0 / maxVol;
+    final unitRatio = hasBoost ? invMaxVol : 1.0;
 
     return Positioned(
       left: 0,
@@ -218,7 +219,7 @@ class _VolumeControlButtonState extends State<VolumeControlButton> {
                   final pct = (vol * 100).round();
                   final isBoost = vol > 1.005;
                   final isMuted = vol < 0.001;
-                  final fillRatio = (vol / maxVol).clamp(0.0, 1.0);
+                  final fillRatio = (vol * invMaxVol).clamp(0.0, 1.0);
                   final normalFill =
                       (fillRatio < unitRatio ? fillRatio : unitRatio);
                   final boostFill =

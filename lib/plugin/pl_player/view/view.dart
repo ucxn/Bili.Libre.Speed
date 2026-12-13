@@ -1523,15 +1523,17 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     final up = _speedListUp = i < list.length && list[i] == _speedOrigin
         ? i
         : i - 1;
-    final hard = c.speedSlideHardV;
+    final hard = c.speedSlideHardV * 0.01;
     var top = list.length - 1;
     var bottom = 0;
-    if (hard > _speedCenti) {
-      while (top > up && (list[top] * 100).round() > hard) {
+    if (hard > _speedOrigin + 1e-6) {
+      final limit = hard + 1e-6;
+      while (top > up && list[top] > limit) {
         top--;
       }
-    } else if (hard > 0 && hard < _speedCenti) {
-      while (bottom < down && (list[bottom] * 100).round() < hard) {
+    } else if (hard > 0 && hard < _speedOrigin - 1e-6) {
+      final limit = hard - 1e-6;
+      while (bottom < down && list[bottom] < limit) {
         bottom++;
       }
     }
@@ -1545,10 +1547,11 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       for (var j = down - 1; j > bottom; j--)
         if (isSoft(j)) j,
     ];
+    const invItemPx = 1 / _speedItemPx;
     _speedDrag = SpeedDrag(
       -y,
-      1 / _speedItemPx,
-      c.speedSlideHoldV / _speedItemPx,
+      invItemPx,
+      c.speedSlideHoldV * invItemPx,
       (
         stops: [for (final j in upHits) (j - up).toDouble()],
         hits: upHits,

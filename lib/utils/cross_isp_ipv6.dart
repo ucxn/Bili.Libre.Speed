@@ -271,7 +271,7 @@ abstract final class CrossIspIpv6 {
         }
         end++;
       }
-      if (!(end > start)) return null;
+      if (end <= start) return null;
       if (hostEnd < 0) hostEnd = end;
       if (hostEnd == start) colon = -1;
     }

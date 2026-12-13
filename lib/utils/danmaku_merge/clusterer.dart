@@ -136,8 +136,7 @@ class DanmakuClusterer {
           : activeClustersByMode!.putIfAbsent(candidate.mode, ListQueue.new);
 
       for (final cluster in searchSpace) {
-        final result = _matcher.match(candidate, cluster.root);
-        if (result != null) {
+        if (_matcher.match(candidate, cluster.root)) {
           cluster.add(candidate);
           exactMap[candidate.normalizedText] = cluster;
           matched = true;
@@ -183,8 +182,7 @@ class DanmakuClusterer {
           : (activeClustersByMode![candidate.mode] ?? const []);
 
       for (final cluster in searchSpace) {
-        final result = _matcher.match(candidate, cluster.root);
-        if (result != null) {
+        if (_matcher.match(candidate, cluster.root)) {
           cluster.add(candidate);
           exactMap[candidate.normalizedText] = cluster;
           break;

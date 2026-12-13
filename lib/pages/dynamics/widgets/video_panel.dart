@@ -52,7 +52,7 @@ Widget videoSeasonWidget(
               LayoutBuilder(
                 builder: (context, constraints) => NetworkImgLayer(
                   width: constraints.maxWidth,
-                  height: constraints.maxWidth / Style.aspectRatio,
+                  height: constraints.maxWidth * 0.625,
                   src: cover,
                   quality: 40,
                 ),

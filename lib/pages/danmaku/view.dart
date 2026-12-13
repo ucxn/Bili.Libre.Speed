@@ -117,10 +117,18 @@ class _PlDanmakuState extends State<PlDanmaku> {
 
     final positionUs = position.inMicroseconds;
     if (positionUs >= _bucketStartUs && positionUs < _nextBucketUs) return;
-    final bucket = positionUs ~/ 100000;
+    final nextEndUs = _nextBucketUs + 128000;
+    final int bucket;
+    if (positionUs >= _nextBucketUs && positionUs < nextEndUs) {
+      bucket = latestAddedPosition + 1;
+      _bucketStartUs = _nextBucketUs;
+      _nextBucketUs = nextEndUs;
+    } else {
+      bucket = positionUs ~/ 128000;
+      _bucketStartUs = bucket * 128000;
+      _nextBucketUs = _bucketStartUs + 128000;
+    }
     latestAddedPosition = bucket;
-    _bucketStartUs = bucket * 100000;
-    _nextBucketUs = _bucketStartUs + 100000;
 
     final currentDanmakuList = _plDanmakuController.getCurrentDanmakuAtBucket(
       bucket,

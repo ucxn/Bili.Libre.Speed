@@ -83,6 +83,7 @@ class _SpeedPanelState extends State<SpeedPanel> {
   int _labelStep = 50;
   // 矩阵格子只建一次，重建时同一个实例原样复用，框架直接跳过
   List<Widget> _cells = const [];
+  List<int> _speedCentis = const [];
   late final List<Widget> _minus = [
     _stepButton('−', -50),
     _stepButton('<', -5),
@@ -119,6 +120,9 @@ class _SpeedPanelState extends State<SpeedPanel> {
       final list = c.speedList;
       _cells = [
         for (var i = list.length - 1; i > -1; i--) _cell(list[i], _cellStyle),
+      ];
+      _speedCentis = [
+        for (var i = list.length - 1; i > -1; i--) (list[i] * 100).round(),
       ];
     }
     if (!_full) return;
@@ -196,7 +200,7 @@ class _SpeedPanelState extends State<SpeedPanel> {
     final min = full ? c.speedSliderMin : _left;
     final max = full ? c.speedSliderMax : _left + 150;
     final n = _cells.length;
-    final selected = _grid ? n - 1 - c.speedList.indexWhere((s) => (s * 100).round() == _centi) : -1;
+    final selected = _grid ? _speedCentis.indexOf(_centi) : -1;
     final rows = [
       for (var i = 0; i < n; i += widget.cols)
         Row(

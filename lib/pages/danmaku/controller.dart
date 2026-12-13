@@ -39,7 +39,6 @@ class PlDanmakuController {
   late final Set<int> _requestedSeg = HashSet();
 
   static const int segmentLength = 360000;
-  static const int segmentBuckets = 3600;
   int _segmentIndex = -1;
   int _segmentStartBucket = 0;
   int _segmentEndBucket = 0;
@@ -195,7 +194,7 @@ class PlDanmakuController {
             : 15;
       }
 
-      final int pos = element.progress ~/ 100; //每0.1秒存储一次
+      final int pos = element.progress >> 7; //每128ms存储一次
       (_dmSegMap[pos] ??= []).add(element);
     }
   }
@@ -205,9 +204,10 @@ class PlDanmakuController {
       initFileDmIfNeeded();
     } else {
       if (bucket < _segmentStartBucket || bucket >= _segmentEndBucket) {
-        _segmentIndex = bucket ~/ segmentBuckets;
-        _segmentStartBucket = _segmentIndex * segmentBuckets;
-        _segmentEndBucket = _segmentStartBucket + segmentBuckets;
+        _segmentIndex = (bucket << 7) ~/ segmentLength;
+        final segStartMs = _segmentIndex * segmentLength;
+        _segmentStartBucket = (segStartMs + 127) >> 7;
+        _segmentEndBucket = (segStartMs + segmentLength + 127) >> 7;
         if (_mergeDanmaku) {
           // 合并需要后继段：当前段先请求，再提前请求后面两段
           final last = _lastSegment;

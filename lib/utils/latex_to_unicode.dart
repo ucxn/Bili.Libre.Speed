@@ -535,10 +535,10 @@ int _styleCharCode(int code, String style) {
 String _styleCharToAscii(String char) {
   final code = char.runes.first;
   for (final (up, lo) in LatexData.styleOffsets.values) {
-    if (!(code < up) && code < up + 26) {
+    if (code >= up && code < up + 26) {
       return String.fromCharCode(0x41 + code - up);
     }
-    if (!(code < lo) && code < lo + 26) {
+    if (code >= lo && code < lo + 26) {
       return String.fromCharCode(0x61 + code - lo);
     }
   }

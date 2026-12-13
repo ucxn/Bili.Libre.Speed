@@ -36,7 +36,7 @@ Widget liveRcmdPanel(
             LayoutBuilder(
               builder: (context, constraints) => NetworkImgLayer(
                 width: constraints.maxWidth,
-                height: constraints.maxWidth / Style.aspectRatio,
+                height: constraints.maxWidth * 0.625,
                 src: liveRcmd.cover,
                 quality: 40,
               ),

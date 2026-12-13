@@ -81,7 +81,6 @@ Widget buildSeekPreviewWidget(
         }
 
         final int imgXLen = data.imgXLen;
-        final int imgYLen = data.imgYLen;
         final int totalPerImage = data.totalPerImage;
         double imgXSize = data.imgXSize;
         double imgYSize = data.imgYSize;
@@ -95,8 +94,8 @@ Widget buildSeekPreviewWidget(
               0,
               data.image.length - 1,
             );
-            final x = align % imgXLen;
-            final y = align ~/ imgYLen;
+            final y = align ~/ imgXLen;
+            final x = align - y * imgXLen;
             final url = data.image[pageIndex];
 
             final dx = plPlayerController.hoverDx;

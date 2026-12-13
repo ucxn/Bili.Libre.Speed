@@ -170,7 +170,7 @@ abstract final class PlaybackBar {
       final list = jsonDecode(raw) as List;
       if (list.length < 12) return null;
       final vtIdx = (list[1] as num).toInt();
-      if (vtIdx < 0 || !(vtIdx < VideoType.values.length)) return null;
+      if (vtIdx < 0 || vtIdx >= VideoType.values.length) return null;
       return (
         (list[0] as num).toInt(),
         (
@@ -196,7 +196,7 @@ abstract final class PlaybackBar {
     if (!Pref.restorePlaybackBarOnLaunch) return;
     final a = audioEnabled ? loadSavedAudio() : null;
     final v = videoEnabled ? _loadSavedVideo() : null;
-    if (a != null && (v == null || !(a.tsMs < v.$1))) {
+    if (a != null && (v == null || a.tsMs >= v.$1)) {
       lastAudio.value = a;
     } else if (v != null) {
       lastVideo.value = v.$2;

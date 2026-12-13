@@ -38,7 +38,7 @@ abstract final class PiliAndroidHelper {
       final flags = info[3];
       return (
         linkSpeed: info[0] < 0 ? null : info[0],
-        rssi: info[1] < -127 || info[1] > 0 ? null : info[1],
+        rssi: info[1] < -126 || info[1] > 0 ? null : info[1],
         signalLevel: info[2] < 0 ? null : info[2],
         downstreamKbps: info[4] < 1 ? null : info[4],
         upstreamKbps: info[5] < 1 ? null : info[5],

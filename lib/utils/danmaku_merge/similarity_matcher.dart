@@ -15,12 +15,12 @@ class DanmakuSimilarityMatcher {
   final int _maxDistance;
   final int _doubleMaxDistance;
 
-  DanmakuSimilarityMatchResult? match(
+  bool match(
     DanmakuMergeCandidate source,
     DanmakuMergeCandidate target,
   ) {
     if (!config.crossMode && source.mode != target.mode) {
-      return null;
+      return false;
     }
 
     final sourceText = source.prepared;
@@ -30,10 +30,7 @@ class DanmakuSimilarityMatcher {
     if ((sourceText.charLength - targetText.charLength).abs() <= _maxDistance) {
       charDist = _bagDistance(sourceText.charCounts, targetText.charCounts);
       if (_withinDistance(charDist, lenSum)) {
-        return DanmakuSimilarityMatchResult(
-          reason: DanmakuMergeReason.charDistance,
-          distance: charDist,
-        );
+        return true;
       }
     }
 
@@ -48,10 +45,7 @@ class DanmakuSimilarityMatcher {
         pinyinDist,
         sourceText.pinyinLength + targetText.pinyinLength,
       )) {
-        return DanmakuSimilarityMatchResult(
-          reason: DanmakuMergeReason.pinyinDistance,
-          distance: pinyinDist,
-        );
+        return true;
       }
     }
 
@@ -59,27 +53,22 @@ class DanmakuSimilarityMatcher {
     if (maxCosine < 101) {
       // pakku's no-common-char guard, reusing the char distance computed
       // above instead of recomputing it.
-      final noCommonChar = charDist != null && !(charDist < lenSum);
+      final noCommonChar = charDist != null && charDist >= lenSum;
       if (!noCommonChar) {
         final y = sourceText.gramSelfDot;
         final z = targetText.gramSelfDot;
         if (y != 0 && z != 0) {
           final x = _gramDot(sourceText.gramCounts, targetText.gramCounts);
           if (x != 0) {
-            final num = 100 * x * x;
-            final den = y * z;
-            if (num >= maxCosine * den) {
-              return DanmakuSimilarityMatchResult(
-                reason: DanmakuMergeReason.cosineDistance,
-                distance: num ~/ den,
-              );
+            if (100 * x * x >= maxCosine * y * z) {
+              return true;
             }
           }
         }
       }
     }
 
-    return null;
+    return false;
   }
 
   static List<int> buildGramTokens(List<int> runes) {
@@ -112,11 +101,6 @@ class DanmakuSimilarityMatcher {
   int pinyinDistance(DanmakuPreparedText source, DanmakuPreparedText target) =>
       _bagDistance(source.pinyinCounts, target.pinyinCounts);
 
-  int cosineSimilarity(
-    DanmakuPreparedText source,
-    DanmakuPreparedText target,
-  ) => _cosineSimilarity(source, target);
-
   // Adapted from pakku's O(n) bag-distance approximation instead of using a
   // textbook edit distance, to keep matching fast in danmaku-heavy segments.
   bool _withinDistance(int distance, int lenSum) {
@@ -125,7 +109,7 @@ class DanmakuSimilarityMatcher {
     }
     return lenSum < _doubleMaxDistance
         ? (distance << 1) < lenSum
-        : !(distance > _maxDistance);
+        : distance <= _maxDistance;
   }
 
   int _bagDistance(Map<int, int> source, Map<int, int> target) {
@@ -156,21 +140,5 @@ class DanmakuSimilarityMatcher {
       }
     }
     return x;
-  }
-
-  int _cosineSimilarity(
-    DanmakuPreparedText source,
-    DanmakuPreparedText target,
-  ) {
-    final y = source.gramSelfDot;
-    final z = target.gramSelfDot;
-    if (y == 0 || z == 0) {
-      return 0;
-    }
-    final x = _gramDot(source.gramCounts, target.gramCounts);
-    if (x == 0) {
-      return 0;
-    }
-    return (100 * x * x) ~/ (y * z);
   }
 }

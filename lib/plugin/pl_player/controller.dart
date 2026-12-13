@@ -36,8 +36,8 @@ import 'package:PiliBro/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliBro/plugin/pl_player/utils/orientation_platform.dart';
 import 'package:PiliBro/services/pip_overlay_service.dart';
 import 'package:PiliBro/services/playback_focus.dart';
-import 'package:PiliBro/services/service_locator.dart';
 import 'package:PiliBro/services/playback_stats_service.dart';
+import 'package:PiliBro/services/service_locator.dart';
 import 'package:PiliBro/utils/accounts.dart';
 import 'package:PiliBro/utils/android/android_helper.dart';
 import 'package:PiliBro/utils/android/bindings.g.dart';
@@ -363,10 +363,11 @@ class PlPlayerController
     if (height == 0) height = this.height ?? 9;
     final aspectRatio = width / height;
     if (height > width) {
-      size = nativeapi.Size(width: shortSide, height: shortSide / aspectRatio);
+      final invAspect = height / width;
+      size = nativeapi.Size(width: shortSide, height: shortSide * invAspect);
       minimumSize = nativeapi.Size(
         width: minShortSide,
-        height: minShortSide / aspectRatio,
+        height: minShortSide * invAspect,
       );
     } else {
       size = nativeapi.Size(width: shortSide * aspectRatio, height: shortSide);
@@ -2354,10 +2355,11 @@ class PlPlayerController
     final danmaku = danmakuController;
     if (danmaku != null) {
       try {
+        final invSpeed = 1 / speed;
         danmaku.updateOption(
           danmaku.option.copyWith(
-            duration: DanmakuOptions.danmakuDuration / speed,
-            staticDuration: DanmakuOptions.danmakuStaticDuration / speed,
+            duration: DanmakuOptions.danmakuDuration * invSpeed,
+            staticDuration: DanmakuOptions.danmakuStaticDuration * invSpeed,
           ),
         );
       } catch (_) {}
@@ -3591,7 +3593,7 @@ class PlPlayerController
                   padding: const EdgeInsets.only(right: 12),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
-                      maxWidth: min(MediaQuery.widthOf(context) / 3, 350),
+                      maxWidth: min(MediaQuery.widthOf(context) * 0.330078125, 350),
                     ),
                     child: DecoratedBox(
                       decoration: BoxDecoration(

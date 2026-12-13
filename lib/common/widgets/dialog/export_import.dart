@@ -120,7 +120,7 @@ List<String> _splitQrData(String data, int totalBytes, int pageCount) {
       _ => 4,
     };
 
-    if (chunks.length < pageCount - 1 && !(chunkBytes < targetBytes)) {
+    if (chunks.length < pageCount - 1 && chunkBytes >= targetBytes) {
       chunks.add(buffer.toString());
       buffer = StringBuffer();
       remainingBytes -= chunkBytes;

@@ -1374,7 +1374,7 @@ abstract final class PlaybackStatsService {
       if (start > _sourceDurationUs) start = _sourceDurationUs;
       if (end > _sourceDurationUs) end = _sourceDurationUs;
     }
-    if (!(end > start)) return;
+    if (end <= start) return;
 
     final covered = _coveredIntervals;
     final span = end - start;
@@ -1445,6 +1445,7 @@ abstract final class PlaybackStatsService {
       Accounts.heartbeat.mid,
     );
     final played = _sessionActiveUs > 0;
+    final sourceDurationScale = _sourceDurationUs > 0 ? 1 / _sourceDurationUs : 0.0;
     final sessionPrimitives = <String, num>{
       'sessionOpenedCount': 1,
       if (played) 'sessionPlayedCount': 1,
@@ -1453,7 +1454,7 @@ abstract final class PlaybackStatsService {
       if (!played && !_sessionCompleted) 'sessionNeverPlayedExitCount': 1,
       if (played && _sourceDurationUs > 0) ...{
         'playedSourceDurationUs': _sourceDurationUs,
-        'sessionCoverageRatioSum': _sessionUniqueCoveredUs / _sourceDurationUs,
+        'sessionCoverageRatioSum': _sessionUniqueCoveredUs * sourceDurationScale,
         'sessionCoverageEligibleCount': 1,
       },
     };
@@ -1491,7 +1492,6 @@ abstract final class PlaybackStatsService {
       );
     }
     if (_sourceDurationUs > 0) {
-      final sourceDurationScale = 1 / _sourceDurationUs;
       _addHistogram(
         'sessionCoverageHistogram',
         _sessionUniqueCoveredUs * sourceDurationScale,
@@ -2077,7 +2077,7 @@ abstract final class PlaybackStatsService {
   ) {
     final rewind = _rewind;
     if (rewind == null) return (playbackUs: 0, mediaAdvanceUs: 0);
-    if (!(fromUs < rewind.checkpointUs)) {
+    if (fromUs >= rewind.checkpointUs) {
       _finishRewind(now, completed: true);
       return (playbackUs: 0, mediaAdvanceUs: 0);
     }

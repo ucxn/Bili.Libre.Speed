@@ -33,7 +33,7 @@ abstract final class FirstRunDeviceSetup {
       if (hints.hingeAngle) return true;
       if (size.width > size.height) return true;
       if (size.width <= 0 ||
-          size.height / size.width < (DeviceUtils.sdkInt > 28 ? 2.01 : 1.75)) {
+          size.height < size.width * (DeviceUtils.sdkInt > 28 ? 2.01 : 1.75)) {
         return true;
       }
       if (size.shortestSide > (517 - 50)) return true;
