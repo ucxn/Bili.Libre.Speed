@@ -22,31 +22,31 @@ List<SettingsModel> get dynSettings => [
       leading: Icon(Icons.notifications_none),
     ),
     switchModel: SwitchModel.split(
-      defaultVal: true,
+      defaultVal: Pref.checkDynamic,
       setKey: SettingBoxKey.checkDynamic,
       onChanged: (value) => Get.find<MainController>().checkDynamic = value,
       onTap: _showDynDialog,
     ),
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '每日漫画签到',
     subtitle: '每天首次打开时签到，并上报一条漫画阅读记录',
-    leading: Icon(Icons.menu_book_outlined),
+    leading: const Icon(Icons.menu_book_outlined),
     setKey: SettingBoxKey.mangaCheckin,
-    defaultVal: true,
+    defaultVal: Pref.mangaCheckin,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '每日用银瓜子换硬币',
     subtitle: '每天首次打开时用 700 银瓜子换 1 枚硬币，不够就跳过',
-    leading: Icon(Icons.monetization_on_outlined),
+    leading: const Icon(Icons.monetization_on_outlined),
     setKey: SettingBoxKey.silver2coin,
-    defaultVal: false,
+    defaultVal: Pref.silver2coin,
   ),
   SwitchModel(
     title: '显示动态警告争议信息',
     leading: const Icon(Icons.warning_amber_rounded),
     setKey: SettingBoxKey.showDynDispute,
-    defaultVal: true,
+    defaultVal: Pref.showDynDispute,
     onChanged: (val) => ItemModulesModel.showDynDispute = val,
   ),
   getBanWordModel(
@@ -57,25 +57,25 @@ List<SettingsModel> get dynSettings => [
       DynamicsDataModel.enableFilter = value.pattern.isNotEmpty;
     },
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '发布/转发动态反诈',
     subtitle: '发布/转发动态后检查动态是否可见',
-    leading: Icon(CustomIcons.shield_published),
+    leading: const Icon(CustomIcons.shield_published),
     setKey: SettingBoxKey.enableCreateDynAntifraud,
-    defaultVal: true,
+    defaultVal: Pref.enableCreateDynAntifraud,
   ),
   SwitchModel(
     title: '屏蔽带货动态',
     leading: const Icon(CustomIcons.shopping_bag_not_interested),
     setKey: SettingBoxKey.antiGoodsDyn,
-    defaultVal: false,
+    defaultVal: Pref.antiGoodsDyn,
     onChanged: (value) => DynamicsDataModel.antiGoodsDyn = value,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '动态/专栏详情页展示底部操作栏',
-    leading: Icon(Icons.more_horiz),
+    leading: const Icon(Icons.more_horiz),
     setKey: SettingBoxKey.showDynActionBar,
-    defaultVal: true,
+    defaultVal: Pref.showDynActionBar,
   ),
   NormalModel(
     title: '动态展示',
@@ -88,7 +88,7 @@ List<SettingsModel> get dynSettings => [
     subtitle: '开启后则在动态卡片底部显示互动内容（如关注的人点赞、热评等）',
     leading: const Icon(Icons.quickreply_outlined),
     setKey: SettingBoxKey.showDynInteraction,
-    defaultVal: true,
+    defaultVal: Pref.showDynInteraction,
     onChanged: (val) => ItemModulesModel.showDynInteraction = val,
   ),
   SwitchModel(
@@ -96,7 +96,7 @@ List<SettingsModel> get dynSettings => [
     subtitle: '开启后视频动态以「左封面 + 右标题/播放信息」显示，关闭则恢复大封面',
     leading: const Icon(Icons.video_library_outlined),
     setKey: SettingBoxKey.dynCompactVideoCard,
-    defaultVal: true,
+    defaultVal: Pref.dynCompactVideoCard,
     onChanged: (value) => compactVideoCardEnabled = value,
   ),
 ];

@@ -68,7 +68,7 @@ List<SettingsModel> get extraSettings => [
       leading: Icon(CustomIcons.shield_play_arrow),
     ),
     switchModel: SwitchModel.split(
-      defaultVal: true,
+      defaultVal: Pref.enableSponsorBlock,
       setKey: SettingBoxKey.enableSponsorBlock,
       onTap: (context) => Get.toNamed('/sponsorBlock'),
     ),
@@ -89,18 +89,19 @@ List<SettingsModel> get extraSettings => [
         .put(SettingBoxKey.pgcSkipType, value.index)
         .whenComplete(setState),
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '禁用 SSL 证书验证',
     subtitle: '谨慎开启，禁用可能会受到 MitM 攻击',
-    leading: Icon(Icons.security),
+    leading: const Icon(Icons.security),
     needReboot: true,
     setKey: SettingBoxKey.badCertificateCallback,
+    defaultVal: Pref.badCertificateCallback,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '使用外部浏览器打开链接',
-    leading: Icon(Icons.open_in_browser),
+    leading: const Icon(Icons.open_in_browser),
     setKey: SettingBoxKey.openInBrowser,
-    defaultVal: false,
+    defaultVal: Pref.openInBrowser,
   ),
   NormalModel(
     title: 'WebView User-Agent',
@@ -127,46 +128,46 @@ List<SettingsModel> get extraSettings => [
         '当前指示器高度: ${Pref.refreshDisplacement}, 刷新滑动距离: $refreshDragExtent',
     onTap: _showRefreshDialog,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '显示热门推荐',
     subtitle: '热门页面显示每周必看等推荐内容入口',
-    leading: Icon(Icons.local_fire_department_outlined),
+    leading: const Icon(Icons.local_fire_department_outlined),
     setKey: SettingBoxKey.showHotRcmd,
-    defaultVal: true,
+    defaultVal: Pref.showHotRcmd,
     needReboot: true,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '搜索建议',
-    leading: Icon(Icons.search),
+    leading: const Icon(Icons.search),
     setKey: SettingBoxKey.searchSuggestion,
-    defaultVal: true,
+    defaultVal: Pref.searchSuggestion,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '记录搜索历史',
-    leading: Icon(Icons.history),
+    leading: const Icon(Icons.history),
     setKey: SettingBoxKey.recordSearchHistory,
-    defaultVal: true,
+    defaultVal: Pref.recordSearchHistory,
   ),
   SwitchModel(
     title: '预览 Live Photo',
     subtitle: '开启则以视频形式预览 Live Photo，否则预览静态图片',
     leading: const Icon(Icons.image_outlined),
     setKey: SettingBoxKey.enableLivePhoto,
-    defaultVal: true,
+    defaultVal: Pref.enableLivePhoto,
     onChanged: (value) => ImageModel.enableLivePhoto = value,
   ),
   SwitchModel(
     title: '侧滑关闭二级页面',
     leading: const Icon(CustomIcons.touch_app_rotate_270),
     setKey: SettingBoxKey.slideDismissReplyPage,
-    defaultVal: Platform.isIOS,
+    defaultVal: Pref.slideDismissReplyPage,
     onChanged: (value) => CommonSlideMixin.slideDismissReplyPage = value,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '展示追番时间表',
-    leading: Icon(MdiIcons.chartTimelineVariantShimmer),
+    leading: const Icon(MdiIcons.chartTimelineVariantShimmer),
     setKey: SettingBoxKey.showPgcTimeline,
-    defaultVal: true,
+    defaultVal: Pref.showPgcTimeline,
     needReboot: true,
   ),
   SwitchModel(
@@ -174,18 +175,19 @@ List<SettingsModel> get extraSettings => [
     subtitle: '不显示下载 Loading 弹窗',
     leading: const Icon(Icons.download_for_offline_outlined),
     setKey: SettingBoxKey.silentDownImg,
-    defaultVal: false,
+    defaultVal: Pref.silentDownImg,
     onChanged: (value) => ImageUtils.silentDownImg = value,
   ),
   SwitchModel(
     title: '长按/右键显示图片菜单',
     leading: const Icon(Icons.menu),
     setKey: SettingBoxKey.enableImgMenu,
-    defaultVal: false,
+    defaultVal: Pref.enableImgMenu,
     onChanged: (value) => ImageGridView.enableImgMenu = value,
   ),
   SwitchModel(
     setKey: SettingBoxKey.feedBackEnable,
+    defaultVal: Pref.feedBackEnable,
     onChanged: (value) {
       enableFeedback = value;
       feedBack();
@@ -194,26 +196,26 @@ List<SettingsModel> get extraSettings => [
     title: '震动反馈',
     subtitle: '请确定手机设置中已开启震动反馈',
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '大家都在搜',
     subtitle: '是否展示「大家都在搜」',
-    leading: Icon(Icons.data_thresholding_outlined),
+    leading: const Icon(Icons.data_thresholding_outlined),
     setKey: SettingBoxKey.enableHotKey,
-    defaultVal: true,
+    defaultVal: Pref.enableTrending,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '搜索发现',
     subtitle: '是否展示「搜索发现」',
-    leading: Icon(Icons.search_outlined),
+    leading: const Icon(Icons.search_outlined),
     setKey: SettingBoxKey.enableSearchRcmd,
-    defaultVal: true,
+    defaultVal: Pref.enableSearchRcmd,
   ),
   SwitchModel(
     title: '搜索默认词',
     subtitle: '是否展示搜索框默认词',
     leading: const Icon(Icons.whatshot_outlined),
     setKey: SettingBoxKey.enableSearchWord,
-    defaultVal: true,
+    defaultVal: Pref.enableSearchWord,
     onChanged: (val) {
       try {
         final controller = Get.find<HomeController>()..enableSearchWord = val;
@@ -225,33 +227,33 @@ List<SettingsModel> get extraSettings => [
       } catch (_) {}
     },
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '快速收藏',
     subtitle: '点击设置默认收藏夹\n点按收藏至默认，长按选择文件夹',
-    leading: Icon(Icons.bookmark_add_outlined),
+    leading: const Icon(Icons.bookmark_add_outlined),
     setKey: SettingBoxKey.enableQuickFav,
     onTap: _showFavDialog,
-    defaultVal: false,
+    defaultVal: Pref.enableQuickFav,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '启用AI总结',
     subtitle: '视频详情页开启AI总结',
-    leading: Icon(Icons.engineering_outlined),
+    leading: const Icon(Icons.engineering_outlined),
     setKey: SettingBoxKey.enableAi,
-    defaultVal: true,
+    defaultVal: Pref.enableAi,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '消息页禁用"收到的赞"功能',
     subtitle: '禁止打开入口，减少低熵通知提醒打扰',
-    leading: Icon(Icons.beach_access_outlined),
+    leading: const Icon(Icons.beach_access_outlined),
     setKey: SettingBoxKey.disableLikeMsg,
-    defaultVal: false,
+    defaultVal: Pref.disableLikeMsg,
   ),
   SwitchModel(
     title: '启用HTTP/2',
     leading: const Icon(Icons.swap_horizontal_circle_outlined),
     setKey: SettingBoxKey.enableHttp2,
-    defaultVal: !(Platform.isAndroid || Platform.isLinux),
+    defaultVal: Pref.enableHttp2,
     needReboot: true,
   ),
   const NormalModel(
@@ -266,14 +268,14 @@ List<SettingsModel> get extraSettings => [
     leading: Icon(Icons.more_time_outlined),
     onTap: _showReplyDelayDialog,
   ),
-  const SplitModel(
-    normalModel: NormalModel.split(
+  SplitModel(
+    normalModel: const NormalModel.split(
       title: '设置代理',
       subtitle: '设置代理 host:port',
       leading: Icon(Icons.airplane_ticket_outlined),
     ),
     switchModel: SwitchModel.split(
-      defaultVal: false,
+      defaultVal: Pref.enableSystemProxy,
       setKey: SettingBoxKey.enableSystemProxy,
       onTap: _showProxyDialog,
     ),

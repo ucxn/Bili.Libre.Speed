@@ -18,17 +18,17 @@ import 'package:material_design_icons_flutter/material_design_icons_flutter.dart
 import 'package:material_ui/material_ui.dart' hide RefreshIndicator;
 
 List<SettingsModel> get replySettings => [
-  const SwitchModel(
+  SwitchModel(
     title: '显示视频评论',
-    leading: Icon(MdiIcons.commentTextOutline),
+    leading: const Icon(MdiIcons.commentTextOutline),
     setKey: SettingBoxKey.showVideoReply,
-    defaultVal: true,
+    defaultVal: Pref.showVideoReply,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '显示番剧评论',
-    leading: Icon(MdiIcons.commentTextOutline),
+    leading: const Icon(MdiIcons.commentTextOutline),
     setKey: SettingBoxKey.showBangumiReply,
-    defaultVal: true,
+    defaultVal: Pref.showBangumiReply,
   ),
   NormalModel(
     title: '评论折叠行数',
@@ -40,36 +40,36 @@ List<SettingsModel> get replySettings => [
     ),
     onTap: _showReplyLengthDialog,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '记录评论',
-    leading: Icon(Icons.message_outlined),
+    leading: const Icon(Icons.message_outlined),
     setKey: SettingBoxKey.saveReply,
-    defaultVal: true,
+    defaultVal: Pref.saveReply,
     needReboot: true,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '发评反诈',
     subtitle: '发送评论后检查评论是否可见',
-    leading: Icon(CustomIcons.shield_reply),
+    leading: const Icon(CustomIcons.shield_reply),
     setKey: SettingBoxKey.enableCommAntifraud,
-    defaultVal: true,
+    defaultVal: Pref.enableCommAntifraud,
   ),
   if (Platform.isAndroid)
-    const SwitchModel(
+    SwitchModel(
       title: '使用「哔哩发评反诈」检查评论',
       subtitle: '若未安装该应用，可能会导致上一开关失效；但哥哥科技版已经缓解该问题！',
-      leading: Icon(
+      leading: const Icon(
         FontAwesomeIcons.b,
         size: 22,
       ),
       setKey: SettingBoxKey.biliSendCommAntifraud,
-      defaultVal: false,
+      defaultVal: Pref.biliSendCommAntifraud,
     ),
   SwitchModel(
     title: '屏蔽带货评论',
     leading: const Icon(CustomIcons.shopping_bag_not_interested),
     setKey: SettingBoxKey.antiGoodsReply,
-    defaultVal: false,
+    defaultVal: Pref.antiGoodsReply,
     onChanged: (value) => ReplyGrpc.antiGoodsReply = value,
   ),
   const NormalModel(
@@ -78,17 +78,18 @@ List<SettingsModel> get replySettings => [
     leading: Icon(Icons.pin_outlined),
     onTap: _showReplyAtBlockDialog,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '屏蔽只包含@的评论',
-    leading: Icon(Icons.alternate_email),
+    leading: const Icon(Icons.alternate_email),
     setKey: SettingBoxKey.blockAtOnlyReply,
+    defaultVal: Pref.blockAtOnlyReply,
     onChanged: _onBlockAtOnlyReplyChanged,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '屏蔽复制简介评论',
-    leading: Icon(Icons.summarize),
+    leading: const Icon(Icons.summarize),
     setKey: SettingBoxKey.filterIntro,
-    defaultVal: false,
+    defaultVal: Pref.filterIntro,
   ),
   getBanWordModel(
     title: '评论关键词过滤',
@@ -111,8 +112,8 @@ List<SettingsModel> get replySettings => [
           '评论数在 ${Pref.autoReplyTreeMin}~${Pref.autoReplyTreeMax} 条时自动按树状展开，点击左侧改范围',
       leading: const Icon(Icons.account_tree_outlined),
     ),
-    switchModel: const SwitchModel.split(
-      defaultVal: false,
+    switchModel: SwitchModel.split(
+      defaultVal: Pref.autoReplyTree,
       setKey: SettingBoxKey.autoReplyTree,
       onTap: _showAutoReplyTreeDialog,
     ),
@@ -122,21 +123,21 @@ List<SettingsModel> get replySettings => [
     subtitle: '展示评论区搜索关键词',
     leading: const Icon(Icons.search_outlined),
     setKey: SettingBoxKey.enableWordRe,
-    defaultVal: true,
+    defaultVal: Pref.enableWordRe,
     onChanged: (value) => ReplyItemGrpc.enableWordRe = value,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '默认展示评论区',
     subtitle: '在视频详情页默认切换至评论区页（仅Tab型布局）',
-    leading: Icon(Icons.mode_comment_outlined),
+    leading: const Icon(Icons.mode_comment_outlined),
     setKey: SettingBoxKey.defaultShowComment,
-    defaultVal: false,
+    defaultVal: Pref.defaultShowComment,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '评论区显示视频大小和码率',
-    leading: Icon(Icons.data_usage),
+    leading: const Icon(Icons.data_usage),
     setKey: SettingBoxKey.replyStreamInfo,
-    defaultVal: false,
+    defaultVal: Pref.replyStreamInfo,
   ),
   NormalModel(
     title: '评论展示',

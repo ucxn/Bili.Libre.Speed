@@ -16,7 +16,6 @@ import 'package:PiliBro/plugin/pl_player/models/auto_fullscreen_mode.dart';
 import 'package:PiliBro/plugin/pl_player/models/bottom_progress_behavior.dart';
 import 'package:PiliBro/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliBro/utils/extension/num_ext.dart';
-import 'package:PiliBro/utils/platform_utils.dart';
 import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/storage_key.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
@@ -53,7 +52,7 @@ List<SettingsModel> get playSettings => [
     ),
     switchModel: SwitchModel.split(
       setKey: SettingBoxKey.showAudioMiniPlayer,
-      defaultVal: true,
+      defaultVal: Pref.showAudioMiniPlayer,
       needReboot: true,
       onTap: (context) => Get.toNamed('/audioSettings'),
     ),
@@ -65,12 +64,12 @@ List<SettingsModel> get playSettings => [
         '当前:「${Pref.superResolutionType.label}」\n默认设置对番剧生效, 其他视频默认关闭\n超分辨率需要启用硬件解码, 若启用硬件解码后仍然不生效, 尝试切换硬件解码器为 copy系',
     onTap: _showSuperResolutionDialog,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '自动播放',
     subtitle: '进入详情页自动播放',
-    leading: Icon(Icons.motion_photos_auto_outlined),
+    leading: const Icon(Icons.motion_photos_auto_outlined),
     setKey: SettingBoxKey.autoPlayEnable,
-    defaultVal: false,
+    defaultVal: Pref.autoPlayEnable,
   ),
   const SwitchModel(
     title: '评论区进入不自动播放',
@@ -87,151 +86,151 @@ List<SettingsModel> get playSettings => [
         '${_headerButtons.keys.where((k) => GStorage.setting.get(k, defaultValue: k != SettingBoxKey.headerBtnDownload) as bool).length}/${_headerButtons.length} 个',
     onTap: _showHeaderButtonsDialog,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '全屏显示锁定按钮',
-    leading: Icon(Icons.lock_outline),
+    leading: const Icon(Icons.lock_outline),
     setKey: SettingBoxKey.showFsLockBtn,
-    defaultVal: true,
+    defaultVal: Pref.showFsLockBtn,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '全屏显示截图按钮',
-    leading: Icon(Icons.photo_camera_outlined),
+    leading: const Icon(Icons.photo_camera_outlined),
     setKey: SettingBoxKey.showFsScreenshotBtn,
-    defaultVal: true,
+    defaultVal: Pref.showFsScreenshotBtn,
   ),
   SwitchModel(
     title: '全屏显示电池电量',
     leading: const Icon(Icons.battery_3_bar),
     setKey: SettingBoxKey.showBatteryLevel,
-    defaultVal: PlatformUtils.isMobile,
+    defaultVal: Pref.showBatteryLevel,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '双击快退/快进',
     subtitle: '左侧双击快退/右侧双击快进，关闭则双击均为暂停/播放',
-    leading: Icon(Icons.touch_app_outlined),
+    leading: const Icon(Icons.touch_app_outlined),
     setKey: SettingBoxKey.enableQuickDouble,
-    defaultVal: false,
+    defaultVal: Pref.enableQuickDouble,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '滚轮调节音量',
-    leading: Icon(Icons.mouse_outlined),
+    leading: const Icon(Icons.mouse_outlined),
     setKey: SettingBoxKey.enableScrollVolume,
-    defaultVal: true,
+    defaultVal: Pref.enableScrollVolume,
   ),
   SwitchModel(
     title: '底部栏音量按钮',
     subtitle: '在视频播放器底部显示悬浮音量胶囊，支持点击静音、滚轮微调与悬停调节',
     leading: const Icon(Icons.volume_up_outlined),
     setKey: SettingBoxKey.showBottomVolume,
-    defaultVal: PlatformUtils.isDesktop,
+    defaultVal: Pref.showBottomVolume,
   ),
   if (Platform.isAndroid)
-    const SwitchModel(
+    SwitchModel(
       title: '调节系统亮度',
-      leading: Icon(Icons.brightness_6_outlined),
+      leading: const Icon(Icons.brightness_6_outlined),
       setKey: SettingBoxKey.setSystemBrightness,
-      defaultVal: false,
+      defaultVal: Pref.setSystemBrightness,
     ),
-  const SwitchModel(
+  SwitchModel(
     title: '提前初始化播放器',
     subtitle: '相对减少手动播放加载时间',
-    leading: Icon(Icons.play_circle_outlined),
+    leading: const Icon(Icons.play_circle_outlined),
     setKey: SettingBoxKey.preInitPlayer,
-    defaultVal: false,
+    defaultVal: Pref.preInitPlayer,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '滑动跳转预览视频缩略图',
-    leading: Icon(Icons.preview_outlined),
+    leading: const Icon(Icons.preview_outlined),
     setKey: SettingBoxKey.showSeekPreview,
-    defaultVal: true,
+    defaultVal: Pref.showSeekPreview,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '显示高能进度条',
     subtitle: '高能进度条反应了在时域上，单位时间内弹幕发送量的变化趋势',
-    leading: Icon(Icons.show_chart),
+    leading: const Icon(Icons.show_chart),
     setKey: SettingBoxKey.showDmChart,
-    defaultVal: true,
+    defaultVal: Pref.showDmChart,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '横屏时显示解码格式',
     subtitle: '底部控制栏显示当前解码格式（264、265、AV1、DV）',
-    leading: Icon(Icons.av_timer_outlined),
+    leading: const Icon(Icons.av_timer_outlined),
     setKey: SettingBoxKey.showCodecLandscape,
-    defaultVal: true,
+    defaultVal: Pref.showCodecLandscape,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '启用双指缩小视频',
-    leading: Icon(Icons.pinch),
+    leading: const Icon(Icons.pinch),
     setKey: SettingBoxKey.enableShrinkVideoSize,
-    defaultVal: true,
+    defaultVal: Pref.enableShrinkVideoSize,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '启用拖拽字幕调整底部边距',
-    leading: Icon(MdiIcons.dragVariant),
+    leading: const Icon(MdiIcons.dragVariant),
     setKey: SettingBoxKey.enableDragSubtitle,
-    defaultVal: false,
+    defaultVal: Pref.enableDragSubtitle,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '视频页显示相关视频',
-    leading: Icon(MdiIcons.motionPlayOutline),
+    leading: const Icon(MdiIcons.motionPlayOutline),
     setKey: SettingBoxKey.showRelatedVideo,
-    defaultVal: true,
+    defaultVal: Pref.showRelatedVideo,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '默认展开视频简介',
-    leading: Icon(Icons.expand_more),
+    leading: const Icon(Icons.expand_more),
     setKey: SettingBoxKey.alwaysExpandIntroPanel,
-    defaultVal: true,
+    defaultVal: Pref.alwaysExpandIntroPanel,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '横屏自动展开视频简介',
-    leading: Icon(Icons.expand_more),
+    leading: const Icon(Icons.expand_more),
     setKey: SettingBoxKey.expandIntroPanelH,
-    defaultVal: true,
+    defaultVal: Pref.expandIntroPanelH,
   ),
   SwitchModel(
     title: '横屏分P|合集列表显示在Tab栏',
     leading: const Icon(Icons.format_list_numbered_rtl_sharp),
     setKey: SettingBoxKey.horizontalSeasonPanel,
-    defaultVal: Pref.horizontalScreen,
+    defaultVal: Pref.horizontalSeasonPanel,
   ),
   SwitchModel(
     title: '横屏播放页在侧栏打开UP主页',
     leading: const Icon(Icons.account_circle_outlined),
     setKey: SettingBoxKey.horizontalMemberPage,
-    defaultVal: Pref.horizontalScreen,
+    defaultVal: Pref.horizontalMemberPage,
   ),
   SwitchModel(
     title: '横屏在侧栏打开图片预览',
     leading: const Icon(Icons.photo_outlined),
     setKey: SettingBoxKey.horizontalPreview,
-    defaultVal: false,
+    defaultVal: Pref.horizontalPreview,
     onChanged: (value) => ImageGridView.horizontalPreview = value,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '显示视频警告争议信息',
-    leading: Icon(Icons.warning_amber_rounded),
+    leading: const Icon(Icons.warning_amber_rounded),
     setKey: SettingBoxKey.showArgueMsg,
-    defaultVal: true,
+    defaultVal: Pref.showArgueMsg,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '显示视频分段信息',
-    leading: Icon(CustomIcons.view_headline_rotate_90),
+    leading: const Icon(CustomIcons.view_headline_rotate_90),
     setKey: SettingBoxKey.showViewPoints,
-    defaultVal: true,
+    defaultVal: Pref.showViewPoints,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '显示继续播放分P提示',
-    leading: Icon(Icons.local_parking),
+    leading: const Icon(Icons.local_parking),
     setKey: SettingBoxKey.continuePlayingPart,
-    defaultVal: true,
+    defaultVal: Pref.continuePlayingPart,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '分P/合集：倒序播放从首集开始播放',
     subtitle: '开启则自动切换为倒序首集，否则保持当前集',
-    leading: Icon(MdiIcons.sort),
+    leading: const Icon(MdiIcons.sort),
     setKey: SettingBoxKey.reverseFromFirst,
-    defaultVal: true,
+    defaultVal: Pref.reverseFromFirst,
   ),
   getVideoFilterSelectModel(
     title: '双击快进/快退时长',
@@ -241,11 +240,11 @@ List<SettingsModel> get playSettings => [
     defaultValue: 10,
     isFilter: false,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '滑动快进/快退使用相对时长',
-    leading: Icon(Icons.swap_horiz_outlined),
+    leading: const Icon(Icons.swap_horiz_outlined),
     setKey: SettingBoxKey.useRelativeSlide,
-    defaultVal: false,
+    defaultVal: Pref.useRelativeSlide,
   ),
   getVideoFilterSelectModel(
     title: '滑动快进/快退时长',
@@ -270,18 +269,18 @@ List<SettingsModel> get playSettings => [
         : 'UP 主粉丝少于 ${Pref.subtitleFollowerThreshold} 时，非静音也启用 AI 字幕',
     onTap: _showSubtitleFollowerThresholdDialog,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '启用键盘控制',
-    leading: Icon(Icons.keyboard_alt_outlined),
+    leading: const Icon(Icons.keyboard_alt_outlined),
     setKey: SettingBoxKey.keyboardControl,
-    defaultVal: true,
+    defaultVal: Pref.keyboardControl,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '播放器确认键进入全屏',
     subtitle: '关闭时为播放/暂停；用于方向键或遥控器焦点操作',
-    leading: Icon(Icons.keyboard_return),
+    leading: const Icon(Icons.keyboard_return),
     setKey: SettingBoxKey.playerConfirmFullscreen,
-    defaultVal: false,
+    defaultVal: Pref.playerConfirmFullscreen,
   ),
   NormalModel(
     title: 'SuperChat (醒目留言) 显示类型',
@@ -295,12 +294,12 @@ List<SettingsModel> get playSettings => [
     leading: const Icon(Icons.open_in_full),
     onTap: (_, _) => Get.to(const FullScreenSc()),
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '竖屏扩大展示',
     subtitle: '小屏竖屏视频宽高比由16:9扩大至1:1（不支持收起）；横屏适配时，扩大至9:16',
-    leading: Icon(Icons.expand_outlined),
+    leading: const Icon(Icons.expand_outlined),
     setKey: SettingBoxKey.enableVerticalExpand,
-    defaultVal: false,
+    defaultVal: Pref.enableVerticalExpand,
   ),
   PopupModel(
     title: '自动全屏',
@@ -320,39 +319,39 @@ List<SettingsModel> get playSettings => [
         .put(SettingBoxKey.relatedAutoFullscreenMode, value.index)
         .whenComplete(setState),
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '退回上一个推荐视频时还原播放状态',
     subtitle: '离开时在播就接着播、暂停就停着；关闭则按自动播放开关',
-    leading: Icon(Icons.undo_outlined),
+    leading: const Icon(Icons.undo_outlined),
     setKey: SettingBoxKey.relatedBackRestore,
-    defaultVal: true,
+    defaultVal: Pref.relatedBackRestore,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '自动退出全屏',
     subtitle: '视频结束播放时退出全屏',
-    leading: Icon(Icons.fullscreen_exit_outlined),
+    leading: const Icon(Icons.fullscreen_exit_outlined),
     setKey: SettingBoxKey.enableAutoExit,
-    defaultVal: true,
+    defaultVal: Pref.autoExitFullscreen,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '延长播放控件显示时间',
     subtitle: '开启后延长至30秒，便于屏幕阅读器滑动切换控件焦点',
-    leading: Icon(Icons.timer_outlined),
+    leading: const Icon(Icons.timer_outlined),
     setKey: SettingBoxKey.enableLongShowControl,
-    defaultVal: false,
+    defaultVal: Pref.enableLongShowControl,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '全屏展示点赞/投币/收藏等操作按钮',
-    leading: Icon(MdiIcons.dotsHorizontalCircleOutline),
+    leading: const Icon(MdiIcons.dotsHorizontalCircleOutline),
     setKey: SettingBoxKey.showFSActionItem,
-    defaultVal: true,
+    defaultVal: Pref.showFSActionItem,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '观看人数',
     subtitle: '展示同时在看人数',
-    leading: Icon(Icons.people_outlined),
+    leading: const Icon(Icons.people_outlined),
     setKey: SettingBoxKey.enableOnlineTotal,
-    defaultVal: true,
+    defaultVal: Pref.enableOnlineTotal,
   ),
   NormalModel(
     title: '底部进度条展示',
@@ -360,20 +359,20 @@ List<SettingsModel> get playSettings => [
     getSubtitle: () => '当前展示方式：${Pref.btmProgressBehavior.label}',
     onTap: showProgressBehaviorDialog,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '进度条固定在底部（非全屏）',
     subtitle: '关闭后随控制栏上移',
-    leading: Icon(Icons.vertical_align_bottom),
+    leading: const Icon(Icons.vertical_align_bottom),
     setKey: SettingBoxKey.fixedBottomProgress,
-    defaultVal: true,
+    defaultVal: Pref.fixedBottomProgress,
     needReboot: true,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '进度条固定在底部（全屏）',
     subtitle: '关闭后随控制栏上移',
-    leading: Icon(Icons.vertical_align_bottom),
+    leading: const Icon(Icons.vertical_align_bottom),
     setKey: SettingBoxKey.fixedBottomProgressFs,
-    defaultVal: false,
+    defaultVal: Pref.fixedBottomProgressFs,
     needReboot: true,
   ),
   NormalModel(
@@ -392,12 +391,12 @@ List<SettingsModel> get playSettings => [
         .put(VideoBoxKey.playRepeat, value.index)
         .whenComplete(setState),
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '播放器设置仅对当前生效',
     subtitle: '弹幕、字幕及部分设置中没有的设置除外',
-    leading: Icon(Icons.video_settings_outlined),
+    leading: const Icon(Icons.video_settings_outlined),
     setKey: SettingBoxKey.tempPlayerConf,
-    defaultVal: true,
+    defaultVal: Pref.tempPlayerConf,
   ),
 ];
 

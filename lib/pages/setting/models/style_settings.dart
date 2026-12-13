@@ -82,36 +82,36 @@ List<SettingsModel> get styleSettings => [
     },
   ),
   if (PlatformUtils.isDesktop) ...[
-    const SwitchModel(
+    SwitchModel(
       title: '显示窗口标题栏',
-      leading: Icon(Icons.window),
+      leading: const Icon(Icons.window),
       setKey: SettingBoxKey.showWindowTitleBar,
-      defaultVal: true,
+      defaultVal: Pref.showWindowTitleBar,
       needReboot: true,
     ),
-    const SwitchModel(
+    SwitchModel(
       title: '显示托盘图标',
-      leading: Icon(Icons.donut_large_rounded),
+      leading: const Icon(Icons.donut_large_rounded),
       setKey: SettingBoxKey.showTrayIcon,
-      defaultVal: true,
+      defaultVal: Pref.showTrayIcon,
       needReboot: true,
     ),
   ],
   if (Platform.isLinux) _useSSDModel(),
-  const SwitchModel(
+  SwitchModel(
     title: '改用侧边栏',
     subtitle: '开启后底栏与顶栏被替换，且相关设置失效',
-    leading: Icon(Icons.chrome_reader_mode_outlined),
+    leading: const Icon(Icons.chrome_reader_mode_outlined),
     setKey: SettingBoxKey.useSideBar,
-    defaultVal: false,
+    defaultVal: Pref.useSideBar,
     needReboot: true,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '隐藏侧边栏文字',
     subtitle: '仅显示图标，减少侧边栏占用宽度',
-    leading: Icon(Icons.label_off_outlined),
+    leading: const Icon(Icons.label_off_outlined),
     setKey: SettingBoxKey.hideSideBarLabel,
-    defaultVal: false,
+    defaultVal: Pref.hideSideBarLabel,
     needReboot: true,
   ),
   NormalModel(
@@ -131,14 +131,14 @@ List<SettingsModel> get styleSettings => [
     subtitle: '在首页右下角显示快捷刷新按钮',
     leading: const Icon(Icons.refresh_rounded),
     setKey: SettingBoxKey.showHomeRefreshBtn,
-    defaultVal: PlatformUtils.isDesktop,
+    defaultVal: Pref.showHomeRefreshBtn,
     needReboot: true,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '首页切换页面动画',
-    leading: Icon(Icons.home_outlined),
+    leading: const Icon(Icons.home_outlined),
     setKey: SettingBoxKey.mainTabBarView,
-    defaultVal: true,
+    defaultVal: Pref.mainTabBarView,
     needReboot: true,
   ),
   NormalModel(
@@ -147,26 +147,26 @@ List<SettingsModel> get styleSettings => [
     getSubtitle: () => '当前：${Pref.pageTransition.name}',
     onTap: _showTransitionDialog,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '优化平板导航栏',
-    leading: Icon(Icons.auto_fix_high),
+    leading: const Icon(Icons.auto_fix_high),
     setKey: SettingBoxKey.optTabletNav,
-    defaultVal: true,
+    defaultVal: Pref.optTabletNav,
     needReboot: true,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: 'MD3样式底栏',
     subtitle: 'Material You设计规范底栏，关闭可变窄',
-    leading: Icon(Icons.design_services_outlined),
+    leading: const Icon(Icons.design_services_outlined),
     setKey: SettingBoxKey.enableMYBar,
-    defaultVal: true,
+    defaultVal: Pref.enableMYBar,
     needReboot: true,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '悬浮底栏',
-    leading: Icon(MdiIcons.soundbar),
+    leading: const Icon(MdiIcons.soundbar),
     setKey: SettingBoxKey.floatingNavBar,
-    defaultVal: false,
+    defaultVal: Pref.floatingNavBar,
     needReboot: true,
   ),
   PopupModel(
@@ -222,21 +222,21 @@ List<SettingsModel> get styleSettings => [
     title: '显示粉丝勋章',
     leading: const Icon(MdiIcons.medalOutline),
     setKey: SettingBoxKey.showMedal,
-    defaultVal: true,
+    defaultVal: Pref.showMedal,
     onChanged: (value) => GlobalData().showMedal = value,
   ),
   SwitchModel(
     title: '展示头像、评论、动态装饰',
     leading: const Icon(MdiIcons.stickerCircleOutline),
     setKey: SettingBoxKey.showDecorate,
-    defaultVal: true,
+    defaultVal: Pref.showDecorate,
     onChanged: (value) => PendantAvatar.showDecorate = value,
   ),
   SwitchModel(
     title: '点击表情显示 Tooltip',
     leading: const Icon(Icons.emoji_emotions_outlined),
     setKey: SettingBoxKey.enableEmoteTooltip,
-    defaultVal: false,
+    defaultVal: Pref.enableEmoteTooltip,
     onChanged: (value) => enableEmoteTooltip = value,
   ),
   NormalModel(
@@ -253,18 +253,18 @@ List<SettingsModel> get styleSettings => [
         '当前: 卡片间距${Pref.cardSpace}dp 左右边距${Pref.safeSpace}dp。数值越小封面越大，作用于主页推荐和直播页。',
     onTap: _showSpaceDialog,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '视频播放页使用深色主题',
-    leading: Icon(Icons.dark_mode_outlined),
+    leading: const Icon(Icons.dark_mode_outlined),
     setKey: SettingBoxKey.darkVideoPage,
-    defaultVal: false,
+    defaultVal: Pref.darkVideoPage,
   ),
   SwitchModel(
     title: '动态页启用瀑布流',
     subtitle: '关闭会显示为单列',
     leading: const Icon(Icons.view_array_outlined),
     setKey: SettingBoxKey.dynamicsWaterfallFlow,
-    defaultVal: Pref.horizontalScreen,
+    defaultVal: Pref.dynamicsWaterfallFlow,
     needReboot: true,
   ),
   PopupModel(
@@ -279,18 +279,18 @@ List<SettingsModel> get styleSettings => [
       SmartDialog.showToast('重启生效');
     },
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '动态页显示所有已关注UP主',
-    leading: Icon(Icons.people_alt_outlined),
+    leading: const Icon(Icons.people_alt_outlined),
     setKey: SettingBoxKey.dynamicsShowAllFollowedUp,
-    defaultVal: false,
+    defaultVal: Pref.dynamicsShowAllFollowedUp,
     needReboot: true,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '动态页展开正在直播UP列表',
-    leading: Icon(Icons.live_tv),
+    leading: const Icon(Icons.live_tv),
     setKey: SettingBoxKey.expandDynLivePanel,
-    defaultVal: false,
+    defaultVal: Pref.expandDynLivePanel,
     needReboot: true,
   ),
   PopupModel(
@@ -336,7 +336,7 @@ List<SettingsModel> get styleSettings => [
     title: '显示UP主页小店TAB',
     leading: const Icon(Icons.shop_outlined),
     setKey: SettingBoxKey.showMemberShop,
-    defaultVal: true,
+    defaultVal: Pref.showMemberShop,
     onChanged: (value) => MemberTabType.showMemberShop = value,
   ),
   SwitchModel(
@@ -344,7 +344,7 @@ List<SettingsModel> get styleSettings => [
     subtitle: '首页列表滑动时，收起顶栏',
     leading: const Icon(Icons.vertical_align_top_outlined),
     setKey: SettingBoxKey.hideTopBar,
-    defaultVal: PlatformUtils.isMobile,
+    defaultVal: Pref.hideTopBar,
     needReboot: true,
   ),
   SwitchModel(
@@ -352,7 +352,7 @@ List<SettingsModel> get styleSettings => [
     subtitle: '首页列表滑动时，收起底栏',
     leading: const Icon(Icons.vertical_align_bottom_outlined),
     setKey: SettingBoxKey.hideBottomBar,
-    defaultVal: PlatformUtils.isMobile,
+    defaultVal: Pref.hideBottomBar,
     needReboot: true,
   ),
   NormalModel(
@@ -428,7 +428,7 @@ List<SettingsModel> get styleSettings => [
     title: '纯黑主题',
     subtitle: '通常对OLED用户才稍有那么点意义',
     setKey: SettingBoxKey.isPureBlackTheme,
-    defaultVal: false,
+    defaultVal: Pref.isPureBlackTheme,
     onChanged: (value) {
       if (ThemeUtils.isDarkMode || Pref.darkVideoPage) {
         Get.updateMyAppTheme();
@@ -490,7 +490,7 @@ List<SettingsModel> get styleSettings => [
     subtitle: '开启后在主页任意tab按返回键都直接退出，关闭则先回到Navbar的第一个tab',
     leading: const Icon(Icons.exit_to_app_outlined),
     setKey: SettingBoxKey.directExitOnBack,
-    defaultVal: false,
+    defaultVal: Pref.directExitOnBack,
     onChanged: (value) => Get.find<MainController>().directExitOnBack = value,
   ),
   if (Platform.isAndroid)

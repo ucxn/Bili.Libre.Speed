@@ -34,11 +34,12 @@ List<SettingsModel> get audioSettings => [
     title: '手势、播放器区域',
     subtitle: '上下、左右滑动的分区与动作：亮度、音量、倍速、进度、全屏',
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '音视频快捷切换（听视频模式）',
     subtitle: '首页右上角可一键切换默认进入音频或视频；关闭后不构建该入口',
-    leading: Icon(Icons.headphones_outlined),
+    leading: const Icon(Icons.headphones_outlined),
     setKey: SettingBoxKey.enableAudioFirst,
+    defaultVal: Pref.enableAudioFirst,
     needReboot: true,
     onChanged: AudioFirstMode.onEnabledChanged,
   ),
@@ -47,30 +48,30 @@ List<SettingsModel> get audioSettings => [
     subtitle: '视频播放中按返回，视频缩成可拖动、可缩放的悬浮小窗，点小窗无缝回到视频页；暂停时照常退出。双指捏合或滚轮调大小，双击切换三档大小',
     leading: const Icon(Icons.picture_in_picture_alt_outlined),
     setKey: SettingBoxKey.enableInAppPip,
-    defaultVal: PlatformUtils.isDesktop,
+    defaultVal: Pref.enableInAppPip,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '音频播放条',
     subtitle: '离开听视频页后，在首页底栏上方显示一条：点主体回到听视频页，带暂停、切换为视频观看和关闭。关闭后不构建',
-    leading: Icon(Icons.call_to_action_outlined),
+    leading: const Icon(Icons.call_to_action_outlined),
     setKey: SettingBoxKey.showAudioMiniPlayer,
-    defaultVal: true,
+    defaultVal: Pref.showAudioMiniPlayer,
     needReboot: true,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '视频播放条',
     subtitle: '离开视频页后，在首页底栏上方显示一条：点主体回到该视频，点音符转为音频收听。关闭后不记录离开的视频',
-    leading: Icon(Icons.smart_display_outlined),
+    leading: const Icon(Icons.smart_display_outlined),
     setKey: SettingBoxKey.showVideoMiniPlayer,
-    defaultVal: true,
+    defaultVal: Pref.showVideoMiniPlayer,
     needReboot: true,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '启动时恢复底部播放条',
     subtitle: '重新打开软件时，按上次离开时的顺序在底栏恢复视频或音频播放条',
-    leading: Icon(Icons.restore_rounded),
+    leading: const Icon(Icons.restore_rounded),
     setKey: SettingBoxKey.restorePlaybackBarOnLaunch,
-    defaultVal: false,
+    defaultVal: Pref.restorePlaybackBarOnLaunch,
   ),
   if (PlatformUtils.isMobile)
     NormalModel(
@@ -86,7 +87,7 @@ List<SettingsModel> get audioSettings => [
       subtitle: '进入后台时以小窗形式（PiP）播放',
       leading: const Icon(Icons.picture_in_picture_outlined),
       setKey: SettingBoxKey.autoPiP,
-      defaultVal: false,
+      defaultVal: Pref.autoPiP,
       onChanged: Platform.isAndroid
           ? (val) {
               if (val && !videoPlayerServiceHandler!.enableBackgroundPlay) {
@@ -97,19 +98,19 @@ List<SettingsModel> get audioSettings => [
     ),
   // PiP on iOS only shows the video frames, without danmaku.
   if (Platform.isAndroid)
-    const SwitchModel(
+    SwitchModel(
       title: '画中画不加载弹幕',
       subtitle: '当弹幕开关开启时，小窗屏蔽弹幕以获得较好的体验',
-      leading: Icon(CustomIcons.dm_off),
+      leading: const Icon(CustomIcons.dm_off),
       setKey: SettingBoxKey.pipNoDanmaku,
-      defaultVal: true,
+      defaultVal: Pref.pipNoDanmaku,
     ),
   if (PlatformUtils.isDesktop) ...[
     SwitchModel(
       title: '最小化时暂停/还原时播放',
       leading: const Icon(Icons.pause_circle_outline),
       setKey: SettingBoxKey.pauseOnMinimize,
-      defaultVal: false,
+      defaultVal: Pref.pauseOnMinimize,
       onChanged: (value) => WindowController.instance.pauseOnMinimize = value,
     ),
     NormalModel(
@@ -121,12 +122,12 @@ List<SettingsModel> get audioSettings => [
     ),
   ],
   if (Platform.isWindows)
-    const SwitchModel(
+    SwitchModel(
       title: 'Windows 系统媒体控制（SMTC）',
       subtitle: '接入系统媒体浮窗与键盘全局媒体键；关闭后启动不初始化，重启生效',
-      leading: Icon(Icons.featured_play_list_outlined),
+      leading: const Icon(Icons.featured_play_list_outlined),
       setKey: SettingBoxKey.enableWindowsSmtc,
-      defaultVal: true,
+      defaultVal: Pref.enableWindowsSmtc,
       needReboot: true,
     ),
   if (PlatformUtils.isMobile)

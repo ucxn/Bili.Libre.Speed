@@ -1845,6 +1845,9 @@ abstract final class Pref {
   static bool get keyboardControl =>
       _setting.get(SettingBoxKey.keyboardControl, defaultValue: true);
 
+  static bool get playerConfirmFullscreen =>
+      _setting.get(SettingBoxKey.playerConfirmFullscreen, defaultValue: false);
+
   static bool get pauseOnMinimize =>
       _setting.get(SettingBoxKey.pauseOnMinimize, defaultValue: false);
 

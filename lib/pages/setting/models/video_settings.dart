@@ -23,19 +23,19 @@ import 'package:material_design_icons_flutter/material_design_icons_flutter.dart
 import 'package:material_ui/material_ui.dart';
 
 List<SettingsModel> get videoSettings => [
-  const SwitchModel(
+  SwitchModel(
     title: '硬件渲染输出（GPU 纹理）',
     subtitle: '默认开启，以低功耗原分辨率输出画面；关闭将退回 CPU 软渲染且直通硬解不可用，仅在画面异常时关闭',
-    leading: Icon(Icons.flash_on_outlined),
+    leading: const Icon(Icons.flash_on_outlined),
     setKey: SettingBoxKey.enableHA,
-    defaultVal: true,
+    defaultVal: Pref.enableHA,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '免登录1080P',
     subtitle: '免登录观看1080P视频',
-    leading: Icon(Icons.hd_outlined),
+    leading: const Icon(Icons.hd_outlined),
     setKey: SettingBoxKey.p1080,
-    defaultVal: true,
+    defaultVal: Pref.p1080,
   ),
   NormalModel(
     title: 'B站定向流量说明',
@@ -77,19 +77,19 @@ List<SettingsModel> get videoSettings => [
     getSubtitle: () => '当前使用：${Pref.liveCdnUrl ?? "默认"}',
     onTap: _showLiveCDNDialog,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: 'CDN 测速',
-    leading: Icon(Icons.speed),
+    leading: const Icon(Icons.speed),
     subtitle: '测速通过模拟加载视频实现，注意流量消耗，结果仅供参考',
     setKey: SettingBoxKey.cdnSpeedTest,
-    defaultVal: true,
+    defaultVal: Pref.cdnSpeedTest,
   ),
   SwitchModel(
     title: '音频不跟随 CDN 设置',
     subtitle: '直接采用备用 URL，可解决部分视频无声',
     leading: const Icon(MdiIcons.musicNotePlus),
     setKey: SettingBoxKey.disableAudioCDN,
-    defaultVal: false,
+    defaultVal: Pref.disableAudioCDN,
     onChanged: (value) => VideoUtils.disableAudioCDN = value,
   ),
   NormalModel(
@@ -231,12 +231,12 @@ List<SettingsModel> get videoSettings => [
         '当前：${Pref.bufferSecCellular}s。只要实机接入是真蜂窝就使用，与缓冲大小取先达到的一项',
     onTap: _showCellularBufferSecDialog,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '弱网缓冲区和宽带缓冲区同步',
     subtitle: '默认关闭。开启后弱网直接使用宽带缓冲大小和时长',
-    leading: Icon(Icons.sync_alt),
+    leading: const Icon(Icons.sync_alt),
     setKey: SettingBoxKey.bufferWeakSync,
-    defaultVal: false,
+    defaultVal: Pref.bufferWeakSync,
   ),
   NormalModel(
     title: '弱网缓冲大小',
@@ -346,15 +346,15 @@ List<SettingsModel> get videoSettings => [
                 '告诉硬解码器，让它跟上；低于这个倍速不传，照常省电。跨过时重建一次解码器，长按临时倍速不算',
       onTap: _showOperatingRateDialog,
     ),
-  const SwitchModel(
+  SwitchModel(
     title: '画面落后时在解码环节丢帧',
     subtitle:
         'mpv 的 --framedrop=decoder+vo。关：只在显示时丢，每帧仍要解完。'
         '开：画面跟不上时，落后的那几帧连非参考帧都不解，跟上了照常；1 倍时不受影响。'
         '安卓硬解需要打过丢帧补丁的 FFmpeg 才生效。下一个视频起生效',
-    leading: Icon(Icons.fast_forward_outlined),
+    leading: const Icon(Icons.fast_forward_outlined),
     setKey: SettingBoxKey.decoderFramedrop,
-    defaultVal: false,
+    defaultVal: Pref.decoderFramedrop,
   ),
   const SwitchModel(
     title: '精确拖动跳转（hr-seek）',

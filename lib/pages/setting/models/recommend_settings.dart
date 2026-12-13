@@ -85,44 +85,44 @@ List<SettingsModel> get recommendSettings => [
     leading: Icon(Icons.interests_outlined),
     onTap: _redoInterest,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '个性化推荐',
     subtitle: '关闭后 App 推荐不再按观看记录与兴趣推荐',
-    leading: Icon(Icons.person_search_outlined),
+    leading: const Icon(Icons.person_search_outlined),
     setKey: SettingBoxKey.rcmdPersonalized,
-    defaultVal: true,
+    defaultVal: Pref.rcmdPersonalized,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '匿名取推荐',
     subtitle: '推荐请求不带登录身份，看一看没有观看记录时的推荐；其他功能不受影响',
-    leading: Icon(Icons.visibility_off_outlined),
+    leading: const Icon(Icons.visibility_off_outlined),
     setKey: SettingBoxKey.rcmdAnonymous,
-    defaultVal: false,
+    defaultVal: Pref.rcmdAnonymous,
   ),
   SwitchModel(
     title: 'App 推荐屏蔽直播',
     subtitle: '网页推荐本来就只有视频',
     leading: const Icon(Icons.live_tv_outlined),
     setKey: SettingBoxKey.rcmdBlockLive,
-    defaultVal: true,
+    defaultVal: Pref.rcmdBlockLive,
     onChanged: (value) => VideoHttp.blockLive = value,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '评论区自报旧版 HD 客户端',
     subtitle:
         '评论、楼中楼、查看对话的请求自报 HD 2.0.1（与 Plus 相同），楼中楼才会显示「回复 @某人 :」；'
         '其他请求的身份不变。评论加载出错或要求验证时可以关掉试试',
-    leading: Icon(Icons.forum_outlined),
+    leading: const Icon(Icons.forum_outlined),
     setKey: SettingBoxKey.replyLegacyIdentity,
-    defaultVal: true,
+    defaultVal: Pref.replyLegacyIdentity,
     onChanged: _setReplyLegacy,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '向 B 站反馈推荐点击',
     subtitle: '从 App 推荐点开的视频，在打开和离开时按官方 App 的方式各报一次，附上它来自哪张推荐卡，让推荐更懂你的口味',
-    leading: Icon(Icons.ads_click_outlined),
+    leading: const Icon(Icons.ads_click_outlined),
     setKey: SettingBoxKey.rcmdReportClick,
-    defaultVal: false,
+    defaultVal: Pref.rcmdReportClick,
   ),
   getVideoFilterSelectModel(
     title: 'Web 推荐每批条数',
@@ -143,7 +143,7 @@ List<SettingsModel> get recommendSettings => [
     subtitle: '下拉刷新时保留上次内容',
     leading: const Icon(Icons.refresh),
     setKey: SettingBoxKey.enableSaveLastData,
-    defaultVal: true,
+    defaultVal: Pref.enableSaveLastData,
     onChanged: (value) {
       try {
         Get.find<RcmdController>()
@@ -159,7 +159,7 @@ List<SettingsModel> get recommendSettings => [
     subtitle: '保留上次推荐时，在上次刷新位置显示提示',
     leading: const Icon(Icons.tips_and_updates_outlined),
     setKey: SettingBoxKey.savedRcmdTip,
-    defaultVal: true,
+    defaultVal: Pref.savedRcmdTip,
     onChanged: (value) {
       try {
         Get.find<RcmdController>()
@@ -226,7 +226,7 @@ List<SettingsModel> get recommendSettings => [
     subtitle: '推荐中已关注用户发布的内容不会被过滤',
     leading: const Icon(Icons.favorite_border_outlined),
     setKey: SettingBoxKey.exemptFilterForFollowed,
-    defaultVal: true,
+    defaultVal: Pref.exemptFilterForFollowed,
     onChanged: (value) => RecommendFilter.exemptFilterForFollowed = value,
   ),
   PopupModel<RcmdFilterScope>(

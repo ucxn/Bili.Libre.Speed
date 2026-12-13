@@ -5,7 +5,6 @@ import 'package:PiliBro/models/common/focus_reaction.dart';
 import 'package:PiliBro/pages/setting/models/model.dart';
 import 'package:PiliBro/pages/setting/widgets/duck_volume_dialog.dart';
 import 'package:PiliBro/services/service_locator.dart';
-import 'package:PiliBro/utils/device_utils.dart';
 import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/storage_key.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
@@ -22,19 +21,19 @@ class BackgroundSettingsPage extends StatelessWidget {
       subtitle: '通知栏和锁屏上显示播放控件，画中画里也能暂停和播放',
       leading: const Icon(Icons.volume_up_outlined),
       setKey: SettingBoxKey.enableBackgroundPlay,
-      defaultVal: true,
+      defaultVal: Pref.enableBackgroundPlay,
       onChanged: (value) =>
           videoPlayerServiceHandler!.enableBackgroundPlay = value,
     ),
     if (Platform.isAndroid) ...[
-      const SwitchModel(
+      SwitchModel(
         title: '开始播放时打断其他 App',
         subtitle:
             '开：申请音频焦点，正在出声的其他 App 会停下，之后它们再出声时按下面两项处理；'
             '来电和语音助手总是暂停，结束后恢复。关：不申请焦点，和其他 App 一起响，下面两项不起作用',
-        leading: Icon(Icons.campaign_outlined),
+        leading: const Icon(Icons.campaign_outlined),
         setKey: SettingBoxKey.focusTakeover,
-        defaultVal: true,
+        defaultVal: Pref.focusTakeover,
       ),
       PopupModel<FocusReaction>(
         title: '其他 App 短暂发声时（导航、提示音）',
@@ -61,12 +60,12 @@ class BackgroundSettingsPage extends StatelessWidget {
             '原音量的 ${Pref.duckPercent}%；长期播放选了压低时，保持到你下次按播放',
         onTap: _setDuckPercent,
       ),
-      const SwitchModel(
+      SwitchModel(
         title: '拔出耳机时暂停',
         subtitle: '有线耳机拔出、蓝牙耳机断开时暂停，免得声音突然从外放出来',
-        leading: Icon(Icons.headset_off_outlined),
+        leading: const Icon(Icons.headset_off_outlined),
         setKey: SettingBoxKey.pauseOnNoisy,
-        defaultVal: true,
+        defaultVal: Pref.pauseOnNoisy,
       ),
       SwitchModel(
         title: 'vivo：媒体会话固定音量',
@@ -75,58 +74,59 @@ class BackgroundSettingsPage extends StatelessWidget {
             '低于 Android 16 时开着，音量键会被吞掉。默认按系统版本决定',
         leading: const Icon(Icons.phonelink_setup_outlined),
         setKey: SettingBoxKey.vivoFixedVolume,
-        defaultVal: DeviceUtils.sdkInt >= 36,
+        defaultVal: Pref.vivoFixedVolume,
         needReboot: true,
       ),
     ],
   ];
 
   static List<SettingsModel> get _video => [
-    const SwitchModel(
+    SwitchModel(
       title: '后台播放',
       subtitle: '回到桌面或切到其他 App 时继续播放；播放器菜单里的同名开关改的也是它',
-      leading: Icon(Icons.motion_photos_pause_outlined),
+      leading: const Icon(Icons.motion_photos_pause_outlined),
       setKey: SettingBoxKey.continuePlayInBackground,
+      defaultVal: Pref.continuePlayInBackground,
     ),
     if (Platform.isAndroid)
-      const SwitchModel(
+      SwitchModel(
         title: '锁屏播放',
         subtitle: '锁屏时继续播放；没单独设过时跟随后台播放',
-        leading: Icon(Icons.screen_lock_portrait_outlined),
+        leading: const Icon(Icons.screen_lock_portrait_outlined),
         setKey: SettingBoxKey.lockPlayVideo,
-        defaultVal: true,
+        defaultVal: Pref.lockPlayVideo,
       ),
-    const SwitchModel(
+    SwitchModel(
       title: '仅播放音频时退出转为听视频',
       subtitle: '视频页开着「仅播放音频」时退出，声音不停，交给听视频接着放',
-      leading: Icon(Icons.headphones_outlined),
+      leading: const Icon(Icons.headphones_outlined),
       setKey: SettingBoxKey.listenContinueOnExit,
-      defaultVal: true,
+      defaultVal: Pref.listenContinueOnExit,
     ),
   ];
 
   static List<SettingsModel> get _listen => [
-    const SwitchModel(
+    SwitchModel(
       title: '后台播放',
       subtitle: '回到桌面或切到其他 App 时继续播放',
-      leading: Icon(Icons.motion_photos_pause_outlined),
+      leading: const Icon(Icons.motion_photos_pause_outlined),
       setKey: SettingBoxKey.audioBackgroundPlay,
-      defaultVal: true,
+      defaultVal: Pref.audioBackgroundPlay,
     ),
     if (Platform.isAndroid)
-      const SwitchModel(
+      SwitchModel(
         title: '锁屏播放',
         subtitle: '锁屏时继续播放',
-        leading: Icon(Icons.screen_lock_portrait_outlined),
+        leading: const Icon(Icons.screen_lock_portrait_outlined),
         setKey: SettingBoxKey.audioLockPlay,
-        defaultVal: true,
+        defaultVal: Pref.audioLockPlay,
       ),
-    const SwitchModel(
+    SwitchModel(
       title: '离开听视频页后继续播放',
       subtitle: '返回首页或其他页面时声音不停，底部播放条可以点回来；关掉则离开即停',
-      leading: Icon(Icons.exit_to_app_outlined),
+      leading: const Icon(Icons.exit_to_app_outlined),
       setKey: SettingBoxKey.audioContinueOnLeave,
-      defaultVal: true,
+      defaultVal: Pref.audioContinueOnLeave,
     ),
   ];
 

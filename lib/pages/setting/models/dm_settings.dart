@@ -15,20 +15,20 @@ import 'package:material_design_icons_flutter/material_design_icons_flutter.dart
 import 'package:material_ui/material_ui.dart' hide RefreshIndicator;
 
 List<SettingsModel> get dmSettings => [
-  const SwitchModel(
+  SwitchModel(
     title: '弹幕开关',
     subtitle: '是否展示弹幕',
-    leading: Icon(CustomIcons.dm_settings),
+    leading: const Icon(CustomIcons.dm_settings),
     setKey: SettingBoxKey.enableShowDanmaku,
-    defaultVal: true,
+    defaultVal: Pref.enableShowDanmaku,
   ),
   if (PlatformUtils.isMobile)
-    const SwitchModel(
+    SwitchModel(
       title: '启用点击弹幕',
       subtitle: '点击弹幕悬停，支持点赞、复制、举报操作',
-      leading: Icon(Icons.touch_app_outlined),
+      leading: const Icon(Icons.touch_app_outlined),
       setKey: SettingBoxKey.enableTapDm,
-      defaultVal: true,
+      defaultVal: Pref.enableTapDm,
     ),
   NormalModel(
     title: '弹幕行高',
@@ -40,11 +40,11 @@ List<SettingsModel> get dmSettings => [
     ),
     onTap: _showDmHeightDialog,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '显示会员彩色弹幕',
-    leading: Icon(MdiIcons.gradientHorizontal),
+    leading: const Icon(MdiIcons.gradientHorizontal),
     setKey: SettingBoxKey.showVipDanmaku,
-    defaultVal: true,
+    defaultVal: Pref.showVipDanmaku,
   ),
   NormalModel(
     title: '合并弹幕',
