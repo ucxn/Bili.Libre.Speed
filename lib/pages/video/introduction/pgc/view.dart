@@ -402,8 +402,8 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
           introController.videoTags.value,
         ),
         behavior: HitTestBehavior.opaque,
-        child: SizedBox(
-          height: 153,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 153),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -412,11 +412,11 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
               const SizedBox(height: 5),
               if (isPortrait) ...desc(),
               const SizedBox(height: 5),
-              Expanded(
-                child: Text(
-                  '简介：${item.evaluate}',
-                  style: TextStyle(fontSize: 13, color: colorScheme.outline),
-                ),
+              Text(
+                '简介：${item.evaluate}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13, color: colorScheme.outline),
               ),
             ],
           ),

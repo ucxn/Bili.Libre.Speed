@@ -165,8 +165,7 @@ class _SectionPanelState extends State<SectionPanel> {
       child: GestureDetector(
         behavior: .translucent,
         onTap: () => _updateSection(index),
-        child: Padding(
-          padding: const .symmetric(vertical: 8),
+        child: Center(
           child: Text(
             section.title ?? (index + 1).toString(),
             style: TextStyle(
@@ -189,7 +188,7 @@ class _SectionPanelState extends State<SectionPanel> {
       children: [
         const SizedBox(height: 6),
         SizedBox(
-          height: 30,
+          height: (16 + MediaQuery.textScalerOf(context).scale(14)).ceilToDouble(),
           child: CustomScrollView(
             scrollDirection: .horizontal,
             controller: _sectionScrollController,
