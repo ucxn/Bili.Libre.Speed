@@ -24,6 +24,7 @@ import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:PiliBro/utils/utils.dart';
 import 'package:dio/dio.dart';
 import 'package:easy_debounce/easy_throttle.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -139,10 +140,17 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 src: response.face,
               ),
             ),
-            onTap: () => EasyThrottle.throttle(
-              'imagePicker',
-              const Duration(milliseconds: 500),
-              _pickImg,
+            onTap: () => showDialog(
+              context: context,
+              builder: (_) => SimpleDialog(
+                clipBehavior: Clip.hardEdge,
+                contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                children: [
+                  _avatarDialogItem(0, '相册直传'),
+                  _avatarDialogItem(1, '文件直传'),
+                  if (PlatformUtils.isMobile) _avatarDialogItem(2, '裁剪（丢透明度）'),
+                ],
+              ),
             ),
           ),
           divider,
@@ -448,23 +456,38 @@ class _EditProfilePageState extends State<EditProfilePage> {
     );
   }
 
-  Future<void> _pickImg() async {
+  Widget _avatarDialogItem(int mode, String text) {
+    return ListTile(
+      dense: true,
+      title: Padding(
+        padding: const EdgeInsets.only(left: 10),
+        child: Text(
+          text,
+          style: const TextStyle(fontSize: 14),
+        ),
+      ),
+      onTap: () {
+        Get.back();
+        EasyThrottle.throttle(
+          'imagePicker',
+          const Duration(milliseconds: 500),
+          () => _pickImg(mode),
+        );
+      },
+    );
+  }
+
+  Future<void> _pickImg(int mode) async {
     try {
-      final pickedFile = await _imagePicker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 100,
-        requestFullMetadata: false,
-      );
-      if (pickedFile != null && mounted) {
-        String? imagePath = pickedFile.path;
-        String? mimeType = (pickedFile.mimeType ?? lookupMimeType(imagePath))
-            ?.split('/')
-            .elementAtOrNull(1);
-        if (mimeType == 'gif') {
+      String? imagePath = mode == 1
+          ? (await FilePicker.pickFile())?.path
+          : (await _imagePicker.pickImage(source: ImageSource.gallery))?.path;
+      if (imagePath != null && mounted) {
+        if (lookupMimeType(imagePath) == 'image/gif') {
           SmartDialog.showToast('不能选GIF');
           return;
         }
-        if (PlatformUtils.isMobile) {
+        if (mode == 2) {
           final croppedFile = await ImageCropper.platform.cropImage(
             sourcePath: imagePath,
             uiSettings: [
@@ -516,8 +539,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 } else {
                   SmartDialog.showToast(res.data['message']);
                 }
-                if (PlatformUtils.isMobile && imagePath != null) {
-                  File(imagePath).tryDel();
+              })
+              .whenComplete(() {
+                if (PlatformUtils.isMobile && mode != 1) {
+                  File(imagePath!).tryDel();
                 }
               });
         }
