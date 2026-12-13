@@ -874,7 +874,7 @@ jobs:
           $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           if (-not $vsPath) { throw 'Visual Studio C++ tools not found.' }
           $vcvars = Join-Path $vsPath 'VC\Auxiliary\Build\vcvars64.bat'
-          $src = (Resolve-Path 'windows/packaging/exe/cpu_check_v3.brotech').Path
+          $src = (Resolve-Path 'windows/packaging/exe/cpu_check_v3.c').Path
           $dllOut = Join-Path $env:RUNNER_TEMP 'cpu_check_v3.dll'
           cmd /c "`"$vcvars`" && cl /nologo /O2 /GS- /LD /Tc`"$src`" /link /NOENTRY /NODEFAULTLIB /OUT:`"$dllOut`""
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path $dllOut)) { throw 'Failed to compile cpu_check_v3.dll' }
@@ -1272,13 +1272,13 @@ jobs:
           ax86 = asset_url("android_x86")
           parts.append(f'''[安卓版下载]({a64})【推荐】（适用于 Arm V8 的绝大多数安卓手机）
 
-          [![Android](https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)]({a64_full}) [![立即下载](https://img.shields.io/badge/立即下载-推荐版本-FF4D4F?style=for-the-badge&logoColor=white)]({a64})
+          [![Android](https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://android-developers.googleblog.com/2016/07/improvements-for-smaller-app-downloads.html) [![立即下载](https://img.shields.io/badge/立即下载-省流版本-FFDE21?style=for-the-badge&logoColor=white)]({a64}) [![全量省空间](https://img.shields.io/badge/全量省空间-推荐版本-FF4D4F?style=for-the-badge&logoColor=white)]({a64_full})
 
-          Arm V7 老安卓[手机版下载]({a7})（少见，只有远古手机才用）
+          Arm V7 老安卓手机、旧电视专用32位（少见，只有远古手机才用）
 
           [![Android](https://img.shields.io/badge/安卓-3DDC84?style=for-the-badge&logo=android&logoColor=white)]({a7}) [![ARMv7](https://img.shields.io/badge/ARMv7-0A84FF?style=for-the-badge&logo=arm&logoColor=white)]({a7}) [![下载](https://img.shields.io/badge/下载-旧设备适用-666666?style=for-the-badge&logoColor=white)]({a7})
 
-          安卓 x86 [版本下载]({ax86})（极小众、小白勿用）
+          安卓 x86 模拟器专版（极小众、小白勿用）
 
           [![Intel icon](https://img.shields.io/badge/%20-0071C5?style=for-the-badge&logo=intel&logoColor=white)]({ax86}) [![Android x86](https://img.shields.io/badge/Android-x86版本-3DDC84?style=for-the-badge&logo=android&logoColor=white)]({ax86})''')
 
@@ -1290,14 +1290,14 @@ jobs:
               # 有 32 位包：老 Windows 徽标让给 32 位那一行，64 位只留两个图标
               win_x86 = asset_url("windows_x86")
               desktop = f"https://raw.githubusercontent.com/ucxn/Bili.Libre.Speed/dev/.vscode/desktop.svg"
-              parts.append(f'''Windows 【64位】 [下载]({win_setup})（推荐、优选）
+              parts.append(f'''Windows 【64位】电脑版 [下载]({win_setup})（推荐、优选，Intel/AMD x64）
 
           [![AMD](https://img.shields.io/badge/%20-ED1C24?style=for-the-badge&logo=amd&logoColor=white&logoSize=auto)]({win_portable}) <a href="{win_setup}"><img alt="Gaming laptop" height="42" src="{laptop}" /></a>''')
               parts.append(f'''Windows x86（32 位） [下载]({win_x86})（仅在老电脑且 32位系统 才用；Win7 请看压缩包里的说明）
 
           <a href="{win_x86}"><img alt="Windows" height="28" src="{win_logo}" /></a> <a href="{win_x86}"><img alt="Old desktop" height="42" src="{desktop}" /></a>''')
           else:
-              parts.append(f'''Windows x64位 [下载]({win_setup})
+              parts.append(f'''Windows x64位（Intel/AMD电脑） [下载]({win_setup})
 
           <a href="{win_setup}"><img alt="Windows" height="28" src="{win_logo}" /></a> [![AMD](https://img.shields.io/badge/%20-ED1C24?style=for-the-badge&logo=amd&logoColor=white&logoSize=auto)]({win_portable}) <a href="{win_setup}"><img alt="Gaming laptop" height="42" src="{laptop}" /></a>
 
