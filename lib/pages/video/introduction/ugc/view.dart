@@ -63,7 +63,7 @@ class UgcIntroPanel extends StatefulWidget {
   final String heroTag;
   final Function showAiBottomSheet;
   final ShowEpisodes showEpisodes;
-  final ValueChanged<int?> onShowMemberPage;
+  final ValueChanged<int> onShowMemberPage;
   final bool isPortrait;
   final bool isHorizontal;
 
@@ -108,11 +108,12 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
           final isLoading = videoDetail.bvid == null;
           return SliverToBoxAdapter(
             child: GestureDetector(
-              onTap: () {
-                if (isLoading) return;
-                feedBack();
-                introController.expand.toggle();
-              },
+              onTap: isLoading
+                  ? null
+                  : () {
+                      feedBack();
+                      introController.expand.toggle();
+                    },
               child: TranslucentColumn(
                 crossAxisAlignment: .start,
                 children: [
@@ -877,7 +878,8 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
     return GestureDetector(
       behavior: .opaque,
       onTap: () {
-        if (item.mid == ownerMid &&
+        if (ownerMid != null &&
+            item.mid == ownerMid &&
             !isPortrait &&
             introController.horizontalMemberPage) {
           widget.onShowMemberPage(ownerMid);

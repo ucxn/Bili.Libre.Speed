@@ -767,13 +767,13 @@ class AudioController extends GetxController
               case PlayRepeat.pause:
                 break;
               case PlayRepeat.listOrder:
-                playNext(nextPart: true);
+                playNext();
                 break;
               case PlayRepeat.singleCycle:
                 onPlay();
                 break;
               case PlayRepeat.listCycle:
-                if (!playNext(nextPart: true)) {
+                if (!playNext()) {
                   if (index != null && index != 0 && playlist != null) {
                     playIndex(0);
                   } else {
@@ -1021,10 +1021,11 @@ class AudioController extends GetxController
     return player?.playOrPause();
   }
 
-  // 手动切歌先切当前稿件的分 P，到头了才换稿件
+  // 切歌先切当前稿件的分 P，到头了才换稿件
   bool _playPart(int step) {
-    final parts = audioItem.value!.parts;
-    final i = parts.indexWhere((e) => e.subId == subId.first);
+    final parts = audioItem.rawValue?.parts;
+    if (parts == null || parts.length <= 1) return false;
+    final i = parts.indexWhere((e) => e.subId == subId.firstOrNull);
     final target = i + step;
     if (i < 0 || target < 0 || target >= parts.length) return false;
     playIndex(index!, subId: [parts[target].subId]);
@@ -1048,41 +1049,21 @@ class AudioController extends GetxController
     return false;
   }
 
-  bool playNext({bool nextPart = false}) {
+  bool playNext() {
     if (_offlineEntries case final entries?) {
       final next = _offlineIndex + 1;
       if (next < entries.length) {
         playLocalIndex(next);
         return true;
       }
-      if (nextPart && playMode.value == PlayRepeat.listCycle &&
-          entries.isNotEmpty) {
+      if (playMode.value == PlayRepeat.listCycle && entries.isNotEmpty) {
         playLocalIndex(0);
         return true;
       }
       return false;
     }
-    if (nextPart) {
-      if (audioItem.value case DetailItem(:final parts)) {
-        if (parts.length > 1) {
-          final subId = this.subId.firstOrNull;
-          final nextIndex = parts.indexWhere((e) => e.subId == subId) + 1;
-          if (nextIndex != 0 && nextIndex < parts.length) {
-            final nextPart = parts[nextIndex];
-            oid = nextPart.oid;
-            this.subId = [nextPart.subId];
-            _queryPlayUrl().then((res) {
-              if (res) {
-                _videoDetailController = null;
-              }
-            });
-            return true;
-          }
-        }
-      }
-    }
     if (index != null && playlist != null && player != null) {
-      if (!nextPart && _playPart(1)) return true;
+      if (_playPart(1)) return true;
       final next = index! + 1;
       if (next < playlist!.length) {
         if (next == playlist!.length - 1 && _next != null) {
@@ -1090,6 +1071,24 @@ class AudioController extends GetxController
         }
         playIndex(next);
         return true;
+      }
+      return false;
+    }
+    if (audioItem.rawValue case DetailItem(:final parts)) {
+      if (parts.length > 1) {
+        final nextIndex =
+            parts.indexWhere((e) => e.subId == subId.firstOrNull) + 1;
+        if (nextIndex != 0 && nextIndex < parts.length) {
+          final nextPart = parts[nextIndex];
+          oid = nextPart.oid;
+          subId = [nextPart.subId];
+          _queryPlayUrl().then((res) {
+            if (res) {
+              _videoDetailController = null;
+            }
+          });
+          return true;
+        }
       }
     }
     return false;

@@ -82,16 +82,28 @@ class _VoteDecorationPainter extends BoxPainter {
     Paint paint,
     TextDirection? textDirection,
   ) {
-    if (_decoration.percentage == 1.0) {
+    if (_decoration.percentage >= 1.0) {
       canvas.drawRRect(
         _decoration.borderRadius.resolve(textDirection).toRRect(rect),
         paint,
       );
     } else {
-      canvas.drawRRect(
-        _partialBorderRadius.resolve(textDirection).toRRect(rect),
-        paint,
-      );
+      final borderRadius = _partialBorderRadius.resolve(textDirection);
+      final radius = borderRadius.topLeft.x;
+      if (rect.width < radius) {
+        canvas
+          ..save()
+          ..clipRect(rect)
+          ..drawRRect(
+            borderRadius.toRRect(
+              Rect.fromLTWH(rect.left, rect.top, radius, rect.height),
+            ),
+            paint,
+          )
+          ..restore();
+      } else {
+        canvas.drawRRect(borderRadius.toRRect(rect), paint);
+      }
     }
   }
 
@@ -132,7 +144,7 @@ class _VoteDecorationPainter extends BoxPainter {
     final Rect rect = offset & size;
     final TextDirection? textDirection = configuration.textDirection;
     if (_decoration.percentage > 0) {
-      final bgRect = _decoration.percentage == 1.0
+      final bgRect = _decoration.percentage >= 1.0
           ? rect
           : offset & Size(size.width * _decoration.percentage, size.height);
       _paintBackgroundColor(canvas, bgRect, textDirection);
