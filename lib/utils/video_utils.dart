@@ -141,6 +141,9 @@ abstract final class VideoUtils {
     final end = slash < 0 ? url.length : slash;
     final at = url.indexOf('@', start);
     final hostStart = at >= start && at < end ? at + 1 : start;
+    if (https) {
+      return 'https://${url.substring(start, hostStart)}$host${url.substring(end)}';
+    }
     final int hostEnd;
     if (hostStart < end && url.codeUnitAt(hostStart) == 91) {
       final close = url.indexOf(']', hostStart + 1);
@@ -149,9 +152,7 @@ abstract final class VideoUtils {
       final colon = url.indexOf(':', hostStart);
       hostEnd = colon > hostStart && colon < end ? colon : end;
     }
-    return https
-        ? 'https://${url.substring(start, hostStart)}$host${url.substring(end)}'
-        : '${url.substring(0, hostStart)}$host${url.substring(hostEnd)}';
+    return '${url.substring(0, hostStart)}$host${url.substring(hostEnd)}';
   }
 
   static String getLiveCdnUrl(CodecItem e, {int index = 0}) {

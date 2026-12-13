@@ -89,7 +89,23 @@ mixin TimeBatteryMixin<T extends StatefulWidget> on State<T> {
   bool get horizontalScreen;
 
   Timer? _clock;
-  RxString now = ''.obs;
+  int _h = -1;
+  int _m = 0;
+  int _s = 0;
+  final _hm = ValueNotifier<String>('');
+  final _sec = ValueNotifier<int>(60);
+
+  static const _clockStyle = TextStyle(
+    color: Colors.white,
+    fontSize: 13,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+
+  static Widget _buildHm(BuildContext _, String v, Widget? _) =>
+      Text(v, style: _clockStyle);
+
+  static Widget _buildSec(BuildContext _, int v, Widget? _) =>
+      Text(_twoDigits[v], style: _clockStyle);
 
   static const _twoDigits = [
     '00',
@@ -152,34 +168,48 @@ mixin TimeBatteryMixin<T extends StatefulWidget> on State<T> {
     '57',
     '58',
     '59',
+    '',
   ];
 
   @override
   void dispose() {
     stopClock();
+    _hm.dispose();
+    _sec.dispose();
     super.dispose();
   }
 
+  void _step() {
+    if (++_s == 60) {
+      _s = 0;
+      if (++_m == 60) {
+        _m = 0;
+        if (++_h == 24) _h = 0;
+      }
+      _hm.value = '${_twoDigits[_h]}:${_twoDigits[_m]}:';
+    }
+    _sec.value = _s;
+  }
+
+  void _onAligned() {
+    _step();
+    _clock = Timer.periodic(const Duration(seconds: 1), _tick);
+  }
+
+  void _tick(Timer _) => _step();
+
   void startClock() {
     if (!_showCurrTime || _clock != null) return;
-
-    void tick() {
-      if (!mounted || !_showCurrTime) {
-        stopClock();
-        return;
-      }
-      final time = DateTime.now();
-      now.value =
-          '${_twoDigits[time.hour]}:${_twoDigits[time.minute]}:${_twoDigits[time.second]}';
-      _clock = Timer(
-        Duration(
-          microseconds: 1000000 - time.millisecond * 1000 - time.microsecond,
-        ),
-        tick,
-      );
+    final t = DateTime.now();
+    final h = t.hour, m = t.minute;
+    if (h != _h || m != _m) {
+      _hm.value = '${_twoDigits[_h = h]}:${_twoDigits[_m = m]}:';
     }
-
-    tick();
+    _sec.value = _s = t.second;
+    _clock = Timer(
+      Duration(microseconds: 1000000 - t.microsecondsSinceEpoch % 1000000),
+      _onAligned,
+    );
   }
 
   void stopClock() {
@@ -251,13 +281,14 @@ mixin TimeBatteryMixin<T extends StatefulWidget> on State<T> {
           ),
           const SizedBox(width: 10),
         ],
-        Obx(
-          () => Text(
-            now.value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 13,
-            ),
+        ValueListenableBuilder<String>(
+          valueListenable: _hm,
+          builder: _buildHm,
+        ),
+        RepaintBoundary(
+          child: ValueListenableBuilder<int>(
+            valueListenable: _sec,
+            builder: _buildSec,
           ),
         ),
       ];
