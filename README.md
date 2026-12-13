@@ -28,6 +28,11 @@
 
 哥哥科技维护的 PiliPala 类 应用，顾名思义——“自由速率”~ 专为偏爱高倍速、高信息熵的朋友们打造：热爱博物、渴求信息、资源饥渴、节约时间……凡是想在有限的生命中了解更多信息、高效看视频的，都可以选择本软件！测试宽带真实业务速率：网络 CDN 诊断、高峰调控、弱网优化，助你流畅，护你冲浪！
 
+## 下载
+武汉移动用户貌似可以直连GitHub，尤其是5G流量。部分地区例如联通出海较为顺畅的可以尝试SourceForge或者继续使用GitHub。电信非高峰时段可以使用GitHub或者自己想办法解决网络问题。**GitHub始终是下载体验最省心且内容最新的**。蓝奏云更新可能会很缓慢，*需要在安装以后*，约几天内自动收到更新推送（**应用内更新是自带加速功能的**）
+***[GitHub（始终最新）](https://github.com/ucxn/Bili.Libre.Speed/releases/latest)***&ensp; **[SourceForge](https://sourceforge.net/projects/bilibili/files)**&emsp;
+[蓝奏云（国内IP）](https://github.com/ucxn/Bro-Stat/blob/main/.github/Install.md#安卓客户端)
+
 ## 💻 适配平台与架构支持矩阵
 
 本项目支持多平台硬件加速直通。以下为各操作系统与 CPU 架构的适配及测试情况：
@@ -145,7 +150,7 @@ iOS、Android JIT Debug版
 
 ## 下载
 
-可从下方 Releases区 下载，也可拉取 `dev` 分支本地编译。Android 使用 `org.BroTech.Gege.piliBro`，可与三方应用并存；本分支 Release 使用固定签名，同签名的后续构建可直接覆盖升级，Apk内部版本号随时间单调递增到至多 10000次 提交。
+可从[下方 Releases区 下载](https://github.com/ucxn/Bili.Libre.Speed/releases)，也可拉取 `dev` 分支本地编译。Android 使用 `org.BroTech.Gege.piliBro`，可与三方应用并存；本分支 Release 使用固定签名，同签名的后续构建可直接覆盖升级，Apk内部版本号随时间单调递增到至多 10000次 提交。
 
 ## 声明与致谢
 
