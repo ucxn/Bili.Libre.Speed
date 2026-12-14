@@ -3,8 +3,8 @@ import 'dart:io' show Platform;
 import 'package:PiliBro/common/widgets/flutter/list_tile.dart';
 import 'package:PiliBro/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliBro/common/widgets/view_safe_area.dart';
-import 'package:PiliBro/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliBro/pages/setting/pages/gravity_sensor_settings.dart';
+import 'package:PiliBro/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliBro/pages/setting/widgets/switch_item.dart';
 import 'package:PiliBro/plugin/pl_player/models/fullscreen_mode.dart';
 import 'package:PiliBro/plugin/pl_player/models/orientation_mode.dart';
@@ -1180,7 +1180,7 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
         '架构设定：哥哥科技，底层&数学：Chat模式GPT6，文案定版：Opus姐姐，安卓底层理解&知识：Gemini氩喵。',
       ),
     ),
-    if (Platform.isAndroid) _gravityAdvancedTile('三个生命周期共用（全局生效）'),
+    _gravityAdvancedTile('三个页面类型共用（全局生效）'),
     _selectTile(
       title: '生命周期',
       subtitle: _brotherPhase.desc,
@@ -1541,7 +1541,7 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
               subtitle: _overlayLabel(Pref.orientationOverlay),
               onTap: _selectOrientationOverlay,
             ),
-            if (PlatformUtils.isMobile) ...[
+            ...[
               SetSwitchItem(
                 title: '播放器控件锁同时锁定方向',
                 subtitle: '关闭后，锁定播放器控件不会禁止屏幕继续旋转',

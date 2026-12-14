@@ -140,7 +140,7 @@ class _GravityNumberDialogState extends State<_GravityNumberDialog> {
               decimal: !widget.integer,
             ),
             decoration: InputDecoration(
-              labelText: '手动输入（不做范围校验）',
+              labelText: '设定',
               suffixText: widget.suffix.isEmpty ? null : widget.suffix,
               isDense: true,
             ),
@@ -260,7 +260,7 @@ class _GravitySensorSettingsPageState extends State<GravitySensorSettingsPage> {
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
               child: Text(
-                '全局共用（含简单、高级及哥哥科技模式的三个生命周期），不随预设槽位切换；保存时直接换算为底层单位落盘。仅在启用 APP 重力监听时读取并生效。',
+                '全局共用（含三个模式），不随预设槽位切换；手动输入均不做任何范围限制；保存时直接换算为底层单位落盘。仅在启用 APP 重力监听时读取并生效。',
               ),
             ),
             _tile(
