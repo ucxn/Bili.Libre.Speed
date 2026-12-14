@@ -233,9 +233,9 @@ class UserInfoCard extends StatelessWidget {
           if (mid == 501430041 || mid == 544253177)
             Container(
               padding: const .symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
+              decoration: const BoxDecoration(
                 borderRadius: Style.mdRadius,
-                color: colorScheme.secondaryContainer,
+                color: Color(0xFF7C3AED),
               ),
               child: Text(
                 const ['哥哥科技的朋友', '明明不远的朋友'][(501430041 ^ 544253177 ^ mid) >> 5 & 1],
@@ -245,10 +245,10 @@ class UserInfoCard extends StatelessWidget {
                   fontSize: 10,
                   fontWeight: .bold,
                 ),
-                style: TextStyle(
+                style: const TextStyle(
                   height: 1,
                   fontSize: 10,
-                  color: colorScheme.onSecondaryContainer,
+                  color: Color(0xFFFDE047),
                   fontWeight: .bold,
                 ),
               ),

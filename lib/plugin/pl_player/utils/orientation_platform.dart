@@ -2,6 +2,7 @@ import 'dart:async' show Stream;
 import 'dart:io' show Platform;
 
 import 'package:PiliBro/utils/bed_overlay.dart';
+import 'package:PiliBro/utils/gravity_sensor_config.dart';
 import 'package:flutter/services.dart';
 
 abstract final class OrientationPlatform {
@@ -9,10 +10,49 @@ abstract final class OrientationPlatform {
   static const _proposedRotationChannel =
       EventChannel('pilibro/orientation_proposed');
 
+  static const _gravityRotationChannel =
+      EventChannel('pilibro/orientation_gravity');
+  static int? _gravityAngle;
+  static bool _gravityListening = false;
+
   static final Stream<int> proposedRotations = _proposedRotationChannel
       .receiveBroadcastStream()
       .where((value) => value is int)
       .map((value) => BedOverlay.shiftRotation(value as int));
+
+  static Stream<int> gravityRotations(int angleDegrees) {
+    _gravityAngle = angleDegrees;
+    _gravityListening = true;
+    return _gravityRotationChannel
+        .receiveBroadcastStream(
+          Platform.isAndroid ? GravitySensorConfig.payload(angleDegrees) : null,
+        )
+        .map((value) => BedOverlay.shiftRotation(value as int));
+  }
+
+  static void setGravityAngle(int angleDegrees) {
+    if (!Platform.isAndroid || !_gravityListening || _gravityAngle == angleDegrees) {
+      return;
+    }
+    _gravityAngle = angleDegrees;
+    _channel.invokeMethod<void>(
+      'updateGravityConfig',
+      GravitySensorConfig.payload(angleDegrees),
+    );
+  }
+
+  static void clearGravityListening() {
+    _gravityListening = false;
+  }
+
+  static void syncLiveGravityConfig() {
+    final angle = _gravityAngle;
+    if (!Platform.isAndroid || !_gravityListening || angle == null) return;
+    _channel.invokeMethod<void>(
+      'updateGravityConfig',
+      GravitySensorConfig.payload(angle),
+    );
+  }
 
   // 被窝模式生效时为 true：系统旋转锁一律当作开着
   static bool virtualLock = false;

@@ -73,7 +73,6 @@ import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
-import 'package:native_device_orientation/native_device_orientation.dart';
 import 'package:nativeapi/nativeapi.dart' as nativeapi show Size, Rectangle;
 import 'package:path/path.dart' as path;
 import 'package:screen_brightness_platform_interface/screen_brightness_platform_interface.dart';
@@ -764,7 +763,7 @@ class PlPlayerController
   int _manualExitRemaining = 0;
   bool? _manualExitTargetMatched;
   FullscreenEntryCause _fullScreenEntryCause = FullscreenEntryCause.manual;
-  StreamSubscription<OrientationParams>? _orientationListener;
+  StreamSubscription<int>? _orientationListener;
   StreamSubscription<int>? _proposedRotationListener;
   OrientationPlan get _orientationPlan => OrientationPolicy.plan;
   bool get _brotherMode => OrientationPolicy.isBrotherTech;
@@ -951,19 +950,18 @@ class PlPlayerController
       _stopProposedRotationListener();
     }
 
-    final needsGravity = _needsGravityOrientation;
-    if (needsGravity && _orientationListener == null) {
-      _orientationListener = NativeDeviceOrientationPlatform.instance
-          .onOrientationChanged(
-            checkIsAutoRotate: false,
-            angleDegrees: Platform.isAndroid
-                ? (_brotherMode
-                      ? _brotherCurrentPhase.angleDegrees
-                      : _orientationPlan.angleDegrees)
-                : null,
-          )
-          .listen(_onOrientationChanged);
-    } else if (!needsGravity) {
+    if (_needsGravityOrientation) {
+      final angle = _brotherMode
+          ? _brotherCurrentPhase.angleDegrees
+          : _orientationPlan.angleDegrees;
+      if (_orientationListener == null) {
+        _orientationListener = OrientationPlatform.gravityRotations(
+          angle,
+        ).listen(_onOrientationChanged);
+      } else {
+        OrientationPlatform.setGravityAngle(angle);
+      }
+    } else {
       _stopOrientationListener();
     }
   }
@@ -976,8 +974,10 @@ class PlPlayerController
   }
 
   void _stopOrientationListener() {
-    _orientationListener?.cancel();
+    if (_orientationListener == null) return;
+    _orientationListener!.cancel();
     _orientationListener = null;
+    OrientationPlatform.clearGravityListening();
   }
 
   @override
@@ -1102,14 +1102,12 @@ class PlPlayerController
   }
 
 
-  void _onOrientationChanged(OrientationParams param) {
-    final orientation = BedOverlay.shiftDeviceOrientation(param.orientation);
+  void _onOrientationChanged(int rotation) {
+    final orientation = DeviceOrientation.values[rotation];
     _orientation = orientation;
     if (Platform.isIOS && !visible) return;
     final previousLandscape = _gravityLandscape;
-    _gravityLandscape =
-        orientation == DeviceOrientation.landscapeLeft ||
-        orientation == DeviceOrientation.landscapeRight;
+    _gravityLandscape = rotation == 1 || rotation == 3;
 
     if (_brotherMode) {
       final phase = _brotherCurrentPhase;

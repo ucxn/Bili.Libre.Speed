@@ -4,7 +4,7 @@ import 'package:PiliBro/common/widgets/flutter/list_tile.dart';
 import 'package:PiliBro/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliBro/common/widgets/view_safe_area.dart';
 import 'package:PiliBro/pages/setting/widgets/select_dialog.dart';
-import 'package:PiliBro/pages/setting/widgets/slider_dialog.dart';
+import 'package:PiliBro/pages/setting/pages/gravity_sensor_settings.dart';
 import 'package:PiliBro/pages/setting/widgets/switch_item.dart';
 import 'package:PiliBro/plugin/pl_player/models/fullscreen_mode.dart';
 import 'package:PiliBro/plugin/pl_player/models/orientation_mode.dart';
@@ -199,17 +199,16 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
     required String key,
     required int value,
   }) async {
-    final res = await showDialog<double>(
-      context: context,
-      builder: (context) => SliderDialog(
-        title: const Text('APP 重力判定横竖的倾斜角度'),
-        min: 10,
-        max: 90,
-        divisions: 80,
-        precise: 0,
-        value: value.toDouble(),
-        suffix: '°',
-      ),
+    final res = await showGravityNumberDialog(
+      context,
+      title: 'APP 重力判定横竖的倾斜角度',
+      value: value.toDouble(),
+      sliderMin: 0,
+      sliderMax: 90,
+      divisions: 90,
+      integer: true,
+      suffix: '°',
+      hint: '建议 10°–90°（离水平面的抬起角）。≤ 0° 等价于永不判平放，> 90° 等价于始终视为平放。',
     );
     if (res == null) return;
     await GStorage.setting.put(key, res.toInt());
@@ -614,17 +613,16 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
 
   Future<void> _editBrotherAngle() async {
     final phase = _brotherPhaseConfig;
-    final res = await showDialog<double>(
-      context: context,
-      builder: (context) => SliderDialog(
-        title: const Text('APP 重力判定横竖的倾斜角度'),
-        min: 10,
-        max: 90,
-        divisions: 80,
-        precise: 0,
-        value: phase.angleDegrees.toDouble(),
-        suffix: '°',
-      ),
+    final res = await showGravityNumberDialog(
+      context,
+      title: 'APP 重力判定横竖的倾斜角度',
+      value: phase.angleDegrees.toDouble(),
+      sliderMin: 0,
+      sliderMax: 90,
+      divisions: 90,
+      integer: true,
+      suffix: '°',
+      hint: '建议 10°–90°（离水平面的抬起角）。≤ 0° 等价于永不判平放，> 90° 等价于始终视为平放。',
     );
     if (res != null) {
       await _writeBrotherPhase(phase.copyWith(angleDegrees: res.toInt()));
@@ -1149,6 +1147,23 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
     ];
   }
 
+  bool get _advancedUsesGravity =>
+      Pref.advancedEnterTriggerSource != OrientationTriggerSource.system ||
+      Pref.advancedExitTriggerSource != OrientationTriggerSource.system ||
+      Pref.advancedFullScreenRotationSource ==
+          FullScreenRotationSource.appGravity;
+
+  Widget _gravityAdvancedTile(String subtitle) => _selectTile(
+    title: 'APP 重力传感器高级参数',
+    subtitle: subtitle,
+    onTap: () => Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => const GravitySensorSettingsPage(),
+      ),
+    ),
+  );
+
   List<Widget> _brotherSettings() => [
     _section('哥哥科技模式'),
     const Padding(
@@ -1160,6 +1175,7 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
         '架构设定：哥哥科技，底层&数学：Chat模式GPT6，文案定版：Opus姐姐，安卓底层理解&知识：Gemini氩喵。',
       ),
     ),
+    if (Platform.isAndroid) _gravityAdvancedTile('三个生命周期共用（全局生效）'),
     _selectTile(
       title: '生命周期',
       subtitle: _brotherPhase.desc,
@@ -1458,6 +1474,8 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
           value: Pref.advancedAngleDegrees,
         ),
       ),
+    if (Platform.isAndroid && _advancedUsesGravity)
+      _gravityAdvancedTile('滞回、捕获半角、平放融合传感器、采样与延迟等（全局生效）'),
     _selectTile(
       title: '竖置自动退出对哪些全屏生效',
       subtitle: _autoExitCausesLabel(Pref.advancedAutoExitCauses),

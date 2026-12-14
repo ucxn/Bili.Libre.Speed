@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart' show DeviceOrientation;
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
@@ -55,15 +54,5 @@ abstract final class BedOverlay {
   static int shiftRotation(int rotation) {
     final shift = mapShift;
     return shift == 0 ? rotation : (rotation + shift) & 3;
-  }
-
-  /// 底层方向映射启用时，对应用重力传感器方向做纯角度平移
-  static DeviceOrientation shiftDeviceOrientation(
-    DeviceOrientation orientation,
-  ) {
-    final shift = mapShift;
-    return shift == 0
-        ? orientation
-        : DeviceOrientation.values[(orientation.index + shift) & 3];
   }
 }
