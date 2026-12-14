@@ -43,6 +43,7 @@ abstract final class OrientationPlatform {
 
   static void clearGravityListening() {
     _gravityListening = false;
+    _gravityAngle = null;
   }
 
   static void syncLiveGravityConfig() {

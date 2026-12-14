@@ -197,6 +197,7 @@ void main() async {
   });
   ScaledWidgetsFlutterBinding.instance.scaleFactor = Pref.uiScale;
   CrossIspIpv6.compile();
+  if (!PlatformUtils.isMobile) BedOverlay.sync(Pref.orientationOverlay);
 
   var showFirstRunDeviceSetup = false;
   if (Platform.isAndroid && due != null && due < 1) {
@@ -420,11 +421,9 @@ class MyApp extends StatelessWidget {
       initialRoute: '/',
       getPages: Routes.getPages,
       defaultTransition: Pref.pageTransition,
-      builder: PlatformUtils.isMobile
-          ? (context, child) => BedOverlay.canvasTurns == 0
-                ? smartDialog(context, child)
-                : BedOverlay.wrap(context, smartDialog, child)
-          : smartDialog,
+      builder: (context, child) => BedOverlay.canvasTurns == 0
+          ? smartDialog(context, child)
+          : BedOverlay.wrap(context, smartDialog, child),
       navigatorObservers: [
         routeObserver,
         PlaybackStatsService.pageRouteObserver,

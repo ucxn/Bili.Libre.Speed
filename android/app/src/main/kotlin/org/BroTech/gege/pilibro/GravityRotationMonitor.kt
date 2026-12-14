@@ -10,16 +10,14 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.sin
 
-internal class GravityRotationMonitor(
-    private val context: Context,
+internal class GravityRotationMonitor private constructor(
+    private val sensorManager: SensorManager,
+    private val accelSensor: Sensor,
+    private val sink: EventChannel.EventSink,
     private val readOffset: () -> Int,
     private val readRawDisplayRotation: () -> Int,
-) {
-    private var sink: EventChannel.EventSink? = null
-    private var sensorManager: SensorManager? = null
-    private var accelSensor: Sensor? = null
+) : SensorEventListener {
     private var gameRotSensor: Sensor? = null
-    private var listener: SensorEventListener? = null
     private var rotMatrix: FloatArray? = null
 
     private var exitFlatSin2 = 0.25f
@@ -35,7 +33,7 @@ internal class GravityRotationMonitor(
     private var confirmDurationNs = 0L
     private var batchLatencyUs = 0
 
-    private var offset = 0
+    private var offset = readOffset()
     private var gravityRaw = -1
     private var lastEmitted = -1
     private var pendingRaw = -1
@@ -52,6 +50,22 @@ internal class GravityRotationMonitor(
         private const val HALF_PI_F = 1.5707964f
         private const val PI_F = 3.1415927f
         private const val TWO_PI_F = 6.2831855f
+
+        fun start(
+            context: Context,
+            args: List<*>,
+            events: EventChannel.EventSink,
+            readOffset: () -> Int,
+            readRawDisplayRotation: () -> Int,
+        ): GravityRotationMonitor? {
+            val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+            val accel = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return null
+            return GravityRotationMonitor(sm, accel, events, readOffset, readRawDisplayRotation).apply {
+                applyFields(args)
+                sm.registerListener(this, accel, accelPeriodUs, batchLatencyUs)
+                if (flatMode == 2) registerGameRot()
+            }
+        }
 
         private fun tiltSin2(rad: Double): Float = when {
             rad <= 0.0 -> 0f
@@ -86,58 +100,33 @@ internal class GravityRotationMonitor(
         if (confirmDurationNs <= 0L) pendingRaw = -1
     }
 
-    fun start(args: Any?, events: EventChannel.EventSink) {
-        stop()
-        val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        val accel = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
-        applyFields(args as List<*>)
-        sensorManager = sm
-        accelSensor = accel
-        sink = events
-        offset = readOffset()
-        gravityRaw = -1
-        lastEmitted = -1
-        pendingRaw = -1
-        paused = false
-        val l = object : SensorEventListener {
-            override fun onSensorChanged(event: SensorEvent) = handleEvent(event)
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
-        }
-        listener = l
-        sm.registerListener(l, accel, accelPeriodUs, batchLatencyUs)
-        if (flatMode == 2) registerGameRot(sm, l)
-    }
-
     fun updateConfig(args: List<*>) {
         val oldAccel = accelPeriodUs
         val oldGame = gameRotPeriodUs
         val oldBatch = batchLatencyUs
         applyFields(args)
-        val sm = sensorManager ?: return
-        val l = listener ?: return
         if (paused) return
-        val accel = accelSensor
-        if (accel != null && (accelPeriodUs != oldAccel || batchLatencyUs != oldBatch)) {
-            sm.unregisterListener(l, accel)
-            sm.registerListener(l, accel, accelPeriodUs, batchLatencyUs)
+        if (accelPeriodUs != oldAccel || batchLatencyUs != oldBatch) {
+            sensorManager.unregisterListener(this, accelSensor)
+            sensorManager.registerListener(this, accelSensor, accelPeriodUs, batchLatencyUs)
         }
         val wantGame = flatMode == 2 || (flatMode == 1 && flat)
         if (!wantGame) {
-            unregisterGameRot(sm, l)
+            unregisterGameRot()
         } else if (!gameRegistered || gameRotPeriodUs != oldGame || batchLatencyUs != oldBatch) {
-            if (gameRegistered) unregisterGameRot(sm, l)
-            registerGameRot(sm, l)
+            if (gameRegistered) unregisterGameRot()
+            registerGameRot()
         }
     }
 
     fun onConfigurationChanged() {
-        if (sink != null) offset = readOffset()
+        offset = readOffset()
     }
 
     fun onActivityStop() {
-        if (sink == null || !pauseInBackground || paused) return
+        if (!pauseInBackground || paused) return
         paused = true
-        listener?.let { sensorManager?.unregisterListener(it) }
+        sensorManager.unregisterListener(this)
         gameRegistered = false
         flat = false
         refYaw = Float.NaN
@@ -145,41 +134,29 @@ internal class GravityRotationMonitor(
     }
 
     fun onActivityStart() {
-        if (sink == null || !paused) return
-        val sm = sensorManager ?: return
-        val l = listener ?: return
-        val accel = accelSensor ?: return
+        if (!paused) return
         paused = false
         offset = readOffset()
         refYaw = Float.NaN
         pendingRaw = -1
-        sm.registerListener(l, accel, accelPeriodUs, batchLatencyUs)
-        if (flatMode == 2) registerGameRot(sm, l)
+        sensorManager.registerListener(this, accelSensor, accelPeriodUs, batchLatencyUs)
+        if (flatMode == 2) registerGameRot()
     }
 
     fun stop() {
-        listener?.let { sensorManager?.unregisterListener(it) }
-        listener = null
-        sensorManager = null
-        accelSensor = null
-        sink = null
-        flat = false
-        gameRegistered = false
-        paused = false
-        refYaw = Float.NaN
-        pendingRaw = -1
+        if (!paused) sensorManager.unregisterListener(this)
     }
 
-    private fun registerGameRot(sm: SensorManager, l: SensorEventListener) {
+    private fun registerGameRot() {
         val game = gameRotSensor
-            ?: sm.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR).also { gameRotSensor = it }
+            ?: sensorManager.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR).also { gameRotSensor = it }
             ?: return
-        gameRegistered = sm.registerListener(l, game, gameRotPeriodUs, batchLatencyUs)
+        gameRegistered = sensorManager.registerListener(this, game, gameRotPeriodUs, batchLatencyUs)
     }
 
-    private fun unregisterGameRot(sm: SensorManager, l: SensorEventListener) {
+    private fun unregisterGameRot() {
         if (!gameRegistered) return
-        gameRotSensor?.let { sm.unregisterListener(l, it) }
+        sensorManager.unregisterListener(this, gameRotSensor!!)
         gameRegistered = false
         refYaw = Float.NaN
     }
@@ -202,12 +179,14 @@ internal class GravityRotationMonitor(
         val normalized = (raw + offset) and 3
         if (normalized != lastEmitted) {
             lastEmitted = normalized
-            sink?.success(normalized)
+            sink.success(normalized)
         }
         return true
     }
 
-    private fun handleEvent(event: SensorEvent) {
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+
+    override fun onSensorChanged(event: SensorEvent) {
         val v = event.values
         if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) {
             val x = v[0]
@@ -221,21 +200,13 @@ internal class GravityRotationMonitor(
                 flat = false
                 refYaw = Float.NaN
                 pendingRaw = -1
-                if (flatMode == 1) {
-                    val sm = sensorManager
-                    val l = listener
-                    if (sm != null && l != null) unregisterGameRot(sm, l)
-                }
+                if (flatMode == 1) unregisterGameRot()
             } else if (xy2 < total2 * enterFlatSin2) {
                 flat = true
                 refYaw = Float.NaN
                 pendingRaw = -1
                 if (gravityRaw < 0) gravityRaw = readRawDisplayRotation()
-                if (flatMode == 1) {
-                    val sm = sensorManager
-                    val l = listener
-                    if (sm != null && l != null) registerGameRot(sm, l)
-                }
+                if (flatMode == 1) registerGameRot()
                 return
             }
             val ax = abs(x)

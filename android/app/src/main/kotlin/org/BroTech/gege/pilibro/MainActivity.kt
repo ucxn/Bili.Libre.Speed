@@ -102,16 +102,18 @@ class MainActivity : AudioServiceActivity() {
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, "pilibro/orientation_gravity")
             .setStreamHandler(object : EventChannel.StreamHandler {
                 override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
-                    val monitor = gravityRotation ?: GravityRotationMonitor(
+                    stopGravityRotation()
+                    gravityRotation = GravityRotationMonitor.start(
                         this@MainActivity,
+                        arguments as List<*>,
+                        events,
                         { portraitRotationOffset(rawDisplayRotation()) },
                         ::rawDisplayRotation,
-                    ).also { gravityRotation = it }
-                    monitor.start(arguments, events)
+                    )
                 }
 
                 override fun onCancel(arguments: Any?) {
-                    gravityRotation?.stop()
+                    stopGravityRotation()
                 }
             })
 
@@ -365,9 +367,15 @@ class MainActivity : AudioServiceActivity() {
         super.onStop()
     }
 
+    private fun stopGravityRotation() {
+        val monitor = gravityRotation ?: return
+        gravityRotation = null
+        monitor.stop()
+    }
+
     override fun onDestroy() {
         stopProposedRotation()
-        gravityRotation?.stop()
+        stopGravityRotation()
         stopDefaultDataSub()
         stopService(Intent(this, com.ryanheise.audioservice.AudioService::class.java))
         super.onDestroy()

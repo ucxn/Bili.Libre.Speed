@@ -8,6 +8,7 @@ import 'package:PiliBro/pages/setting/pages/gravity_sensor_settings.dart';
 import 'package:PiliBro/pages/setting/widgets/switch_item.dart';
 import 'package:PiliBro/plugin/pl_player/models/fullscreen_mode.dart';
 import 'package:PiliBro/plugin/pl_player/models/orientation_mode.dart';
+import 'package:PiliBro/utils/bed_overlay.dart';
 import 'package:PiliBro/utils/orientation_diagnostics.dart';
 import 'package:PiliBro/utils/orientation_policy.dart';
 import 'package:PiliBro/utils/platform_utils.dart';
@@ -96,8 +97,12 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
     );
     if (res == null || res == Pref.orientationOverlay) return;
     await GStorage.setting.put(SettingBoxKey.orientationOverlay, res);
-    await OrientationPolicy.compile();
-    await OrientationPolicy.restoreApp();
+    if (PlatformUtils.isMobile) {
+      await OrientationPolicy.compile();
+      await OrientationPolicy.restoreApp();
+    } else {
+      BedOverlay.sync(res);
+    }
     if (mounted) setState(() {});
   }
 
@@ -1531,6 +1536,11 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
               setKey: SettingBoxKey.removeSafeAreaLandscape,
               defaultVal: Pref.removeSafeAreaLandscape,
             ),
+            _selectTile(
+              title: '方向叠加层（画布旋转 / 底层映射）',
+              subtitle: _overlayLabel(Pref.orientationOverlay),
+              onTap: _selectOrientationOverlay,
+            ),
             if (PlatformUtils.isMobile) ...[
               SetSwitchItem(
                 title: '播放器控件锁同时锁定方向',
@@ -1552,11 +1562,6 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
                 setKey: SettingBoxKey.hideNavBar,
                 defaultVal: Pref.hideNavBar,
                 onChanged: (_) => OrientationPolicy.compile(),
-              ),
-              _selectTile(
-                title: '方向叠加层（画布旋转 / 底层映射）',
-                subtitle: _overlayLabel(Pref.orientationOverlay),
-                onTap: _selectOrientationOverlay,
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
