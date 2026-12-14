@@ -166,7 +166,10 @@ abstract final class RequestUtils {
       }
 
       if (context.mounted) {
-        bool isSpecialFollowed = followStatus!.special == 1;
+        final status = followStatus!;
+        final curAttr = status.attribute;
+        final mutualAttr = curAttr == 4 || curAttr == 6 ? curAttr : null;
+        bool isSpecialFollowed = status.special == 1;
         String text = isSpecialFollowed ? '移除特别关注' : '加入特别关注';
         showDialog(
           context: context,
@@ -177,13 +180,15 @@ abstract final class RequestUtils {
               DialogOption(
                 onPressed: () async {
                   Get.back();
+                  final nextSpecial = !isSpecialFollowed;
                   final res = await MemberHttp.specialAction(
                     fid: mid,
-                    isAdd: !isSpecialFollowed,
+                    isAdd: nextSpecial,
                   );
                   if (res.isSuccess) {
+                    status.special = nextSpecial ? 1 : 0;
                     SmartDialog.showToast('$text成功');
-                    afterMod?.call(isSpecialFollowed ? 2 : -10);
+                    afterMod?.call(mutualAttr ?? (nextSpecial ? -10 : 2));
                   } else {
                     res.toast();
                   }
@@ -216,7 +221,7 @@ abstract final class RequestUtils {
                         builder: (context, scrollController) {
                           return GroupPanel(
                             mid: mid,
-                            tags: followStatus!.tag,
+                            tags: status.tag,
                             scrollController: scrollController,
                           );
                         },
@@ -224,8 +229,11 @@ abstract final class RequestUtils {
                     },
                   );
                   if (result != null) {
-                    followStatus!.tag = result.toList();
-                    afterMod?.call(result.contains(-10) ? -10 : 2);
+                    final hasSpecial = result.contains(-10);
+                    status
+                      ..tag = result.toList()
+                      ..special = hasSpecial ? 1 : 0;
+                    afterMod?.call(mutualAttr ?? (hasSpecial ? -10 : 2));
                   }
                 },
                 child: const Text('设置分组', style: TextStyle(fontSize: 14)),

@@ -374,7 +374,9 @@ class UserInfoCard extends StatelessWidget {
             (item) {
               final hasUri = item.uri?.isNotEmpty ?? false;
               final child = Text(
-                item.title ?? '',
+                mid == 501430041 && item.type == 'location'
+                    ? 'IP属地：漢口特別市独立城域網'
+                    : item.title ?? '',
                 style: hasUri
                     ? TextStyle(fontSize: 12, color: colorScheme.secondary)
                     : style,

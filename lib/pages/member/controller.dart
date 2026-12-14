@@ -113,8 +113,8 @@ class MemberController extends CommonDataController<SpaceData, SpaceData?>
       default:
         final status = card?.relation?.status;
         relation.value = card?.relation?.isFollow == 1
-            ? status == 4 || status == 6
-                  ? status!
+            ? isFollowed == 1 || status == 4 || status == 6
+                  ? 4
                   : data.relSpecial == 1
                   ? -10
                   : status ?? 2
@@ -273,7 +273,8 @@ class MemberController extends CommonDataController<SpaceData, SpaceData?>
         mid: mid,
         isFollow: isFollow,
         afterMod: (attribute) => relation.value =
-            isFollowed == 1 && (attribute == 2 || attribute == -10)
+            (isFollowed == 1 || relation.value == 4 || relation.value == 6) &&
+                (attribute == 2 || attribute == -10)
             ? 4
             : attribute,
       );
@@ -290,7 +291,7 @@ class MemberController extends CommonDataController<SpaceData, SpaceData?>
     final res = await VideoHttp.relationMod(mid: mid, act: 7, reSrc: 11);
     if (res.isSuccess) {
       isFollowed = null;
-      if (relation.value == 4) {
+      if (relation.value == 4 || relation.value == 6) {
         relation.value = 2;
       }
       SmartDialog.showToast('移除成功');
