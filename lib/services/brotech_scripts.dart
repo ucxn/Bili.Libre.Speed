@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:PiliBro/utils/android/android_helper.dart';
 import 'package:PiliBro/utils/path_utils.dart';
 import 'package:PiliBro/utils/storage.dart';
@@ -125,7 +126,8 @@ abstract final class BroTechScripts {
       start.microsecondsSinceEpoch,
     );
     final target = file(index);
-    if (await target.exists() && await target.length() == bytes.length) {
+    final stat = target.statSync();
+    if (stat.type == FileSystemEntityType.file && stat.size == bytes.length) {
       final local = await target.readAsBytes();
       var same = true;
       for (var i = 0; i < bytes.length; i++) {
@@ -151,7 +153,7 @@ abstract final class BroTechScripts {
   }) async {
     final target = file(index);
     String? url;
-    if (await target.exists()) {
+    if (target.existsSync()) {
       final meta = UserScriptMeta.parse(await target.readAsString());
       final fromMeta = meta.first('downloadURL') ?? meta.first('updateURL');
       if (fromMeta != null &&
@@ -236,7 +238,7 @@ abstract final class BroTechScripts {
   /// versions arrive through the launch rotation.
   static Future<String?> load(int index) async {
     final target = file(index);
-    if (await target.exists()) return target.readAsString();
+    if (target.existsSync()) return target.readAsString();
     final bytes = await refresh(index);
     return bytes == null ? null : utf8.decode(bytes);
   }
@@ -529,4 +531,4 @@ document.addEventListener('change',e=>{const p=e.target;if(p instanceof HTMLInpu
 if(P&&!fill(false)){const o=new MutationObserver(()=>{if(fill(false))o.disconnect();});o.observe(document,{childList:true,subtree:true});setTimeout(()=>o.disconnect(),60000);}
 })();
 ''',
-    );
+);

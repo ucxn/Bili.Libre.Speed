@@ -42,14 +42,16 @@ class _BroTechPageState extends State<BroTechPage> {
     orElse: () => BroTechRunAt.body,
   );
   List<BroTechPreset> _presets = const [];
-  late Future<List<FileStat?>> _cached = _stat();
+  late List<FileStat?> _cached = _stat();
 
-  static Future<List<FileStat?>> _stat() => Future.wait([
-    for (var i = 0; i < BroTechScripts.list.length; i++)
-      BroTechScripts.file(i)
-          .stat()
-          .then((s) => s.type == FileSystemEntityType.notFound ? null : s),
-  ]);
+  static List<FileStat?> _stat() => List<FileStat?>.generate(
+    BroTechScripts.list.length,
+    (i) {
+      final s = BroTechScripts.file(i).statSync();
+      return s.type == FileSystemEntityType.notFound ? null : s;
+    },
+    growable: false,
+  );
 
   static String _pad(int v, [int w = 2]) => v.toString().padLeft(w, '0');
 
@@ -478,28 +480,25 @@ class _BroTechPageState extends State<BroTechPage> {
               },
             ),
           ),
-          FutureBuilder<List<FileStat?>>(
-            future: _cached,
-            builder: (context, snapshot) => Column(
-              children: [
-                for (final (index, script) in BroTechScripts.list.indexed)
-                  ListTile(
-                    title: Text(script.name),
-                    subtitle: Text(
-                      '脚本猫 ${script.id} · ${_status(index, snapshot.data?[index])}'
-                      '${BroTechScripts.lastError[index] == null ? '' : '\n上次下载失败：${BroTechScripts.lastError[index]}'}',
-                    ),
-                    onTap: () => _launch(
-                      BroTechPreset(
-                        id: script.id,
-                        host: _host.text.trim(),
-                        runAt: _runAt,
-                      ),
-                      isNew: true,
-                    ),
+          Column(
+            children: [
+              for (final (index, script) in BroTechScripts.list.indexed)
+                ListTile(
+                  title: Text(script.name),
+                  subtitle: Text(
+                    '脚本猫 ${script.id} · ${_status(index, _cached[index])}'
+                    '${BroTechScripts.lastError[index] == null ? '' : '\n上次下载失败：${BroTechScripts.lastError[index]}'}',
                   ),
-              ],
-            ),
+                  onTap: () => _launch(
+                    BroTechPreset(
+                      id: script.id,
+                      host: _host.text.trim(),
+                      runAt: _runAt,
+                    ),
+                    isNew: true,
+                  ),
+                ),
+            ],
           ),
         ],
       ),

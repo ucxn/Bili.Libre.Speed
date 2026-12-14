@@ -331,17 +331,17 @@ final class TrafficStatsService with WidgetsBindingObserver {
       await flush();
       await currentBox.close();
       _box = null;
-      if (await previous.exists()) await previous.delete();
-      if (await target.exists()) await target.rename(previous.path);
+      if (previous.existsSync()) await previous.delete();
+      if (target.existsSync()) await target.rename(previous.path);
       await source.copy(target.path);
       _box = await _openBox();
       _reloadBoxData();
-      if (await previous.exists()) await previous.delete();
+      if (previous.existsSync()) await previous.delete();
     } catch (_) {
       await _box?.close();
       _box = null;
-      if (await target.exists()) await target.delete();
-      if (await previous.exists()) await previous.rename(target.path);
+      if (target.existsSync()) await target.delete();
+      if (previous.existsSync()) await previous.rename(target.path);
       _box = await _openBox();
       _reloadBoxData();
       rethrow;
@@ -403,7 +403,7 @@ final class TrafficStatsService with WidgetsBindingObserver {
   Future<File?> copyHiveSnapshot(File destination) async {
     await initialize();
     final source = hiveFile;
-    if (source == null || !await source.exists()) return null;
+    if (source == null || !source.existsSync()) return null;
     await _sample();
     _restoring = true;
     try {

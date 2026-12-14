@@ -334,7 +334,7 @@ class _LocalIntroPanelState extends State<LocalIntroPanel>
                     TextButton.icon(
                       onPressed: () async {
                         final log = File(decoderLabLogPath);
-                        if (!await log.exists()) {
+                        if (!log.existsSync()) {
                           setState(() => _labMessage = '还没有 mpv 日志：先切换一次解码模式');
                           return;
                         }

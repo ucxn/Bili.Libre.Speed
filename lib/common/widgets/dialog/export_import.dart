@@ -147,7 +147,7 @@ class _QrExportDialogState extends State<_QrExportDialog> {
   static const _decoration = PrettyQrDecoration(
     shape: PrettyQrSquaresSymbol(),
     background: Colors.white,
-    quietZone: PrettyQrQuietZone.modules(4),
+    quietZone: PrettyQrQuietZone.standard,
   );
   static const _autoPlayInterval = Duration(milliseconds: 1500);
 

@@ -30,7 +30,7 @@ Future<void> showQrDialog(
               decoration: const PrettyQrDecoration(
                 shape: PrettyQrSquaresSymbol(),
                 background: Colors.white,
-                quietZone: PrettyQrQuietZone.modules(4),
+                quietZone: PrettyQrQuietZone.standard,
               ),
             ),
           ),

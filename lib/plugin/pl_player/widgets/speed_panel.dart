@@ -287,7 +287,7 @@ class _SpeedPanelState extends State<SpeedPanel> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            for (var v = min; v < max + 1; v += _labelStep)
+            for (var v = min; v <= max; v += _labelStep)
               SizedBox(
                 width: 32,
                 child: Text(

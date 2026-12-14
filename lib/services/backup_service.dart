@@ -169,7 +169,7 @@ abstract final class BackupService {
         await GStorage.reply?.flush();
         final reply = GStorage.replyHiveFile;
         return [
-          if (await reply.exists()) await reply.copy(to('reply.hive').path),
+          if (reply.existsSync()) await reply.copy(to('reply.hive').path),
         ];
       case BackupPart.commentHelper:
         await GStorage.commentHelper.flush();
@@ -189,7 +189,7 @@ abstract final class BackupService {
             GStorage.cdnDiagnosticsFile,
             GStorage.cdnDiagnosticsHistoryFile,
           ])
-            if (await source.exists())
+            if (source.existsSync())
               await source.copy(to(path.basename(source.path)).path),
         ];
       case BackupPart.scriptValues:
@@ -413,7 +413,7 @@ abstract final class BackupService {
           GStorage.cdnDiagnosticsFile,
           GStorage.cdnDiagnosticsHistoryFile,
         ]) {
-          if (await target.exists()) await target.delete();
+          if (target.existsSync()) await target.delete();
           final name = path.basename(target.path);
           for (final file in files) {
             if (path.basename(file.path) == name) await file.copy(target.path);

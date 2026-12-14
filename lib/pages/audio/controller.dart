@@ -324,7 +324,7 @@ class AudioController extends GetxController
       entry.typeTag!,
       PathUtils.audioNameType2,
     ));
-    if (!await file.exists()) {
+    if (!file.existsSync()) {
       SmartDialog.showToast('本地音频文件不存在');
       return;
     }

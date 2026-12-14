@@ -92,14 +92,14 @@ abstract final class GStorage {
   static Future<void> rotatePlaybackStats() async {
     final target = playbackStatsHiveFile;
     final pending = playbackStatsPendingHiveFile;
-    if (await pending.exists()) {
+    if (pending.existsSync()) {
       throw StateError('Previous playback archive remains unfinished');
     }
     await playbackStats.flush();
     await playbackStats.close();
     _playbackStats = null;
     try {
-      if (await target.exists()) await target.rename(pending.path);
+      if (target.existsSync()) await target.rename(pending.path);
       _playbackStats = await Hive.openBox(
         'playbackStats',
         compactionStrategy: _compactWhenHalfStale,
@@ -197,7 +197,7 @@ abstract final class GStorage {
   );
 
   static Future<void> _deleteFileIfExists(File file) async {
-    if (await file.exists()) await file.delete();
+    if (file.existsSync()) await file.delete();
   }
 
   // One CDN diagnostics document: the records of a run, stamped with the
@@ -246,7 +246,7 @@ abstract final class GStorage {
   /// The diagnostics dialog: read off the UI thread, parse in an isolate.
   static Future<List<Map<String, dynamic>>> readCdnDiagnosticsHistory() async {
     final file = cdnDiagnosticsHistoryFile;
-    if (!await file.exists()) return [];
+    if (!file.existsSync()) return [];
     try {
       final lines = await file.readAsLines();
       return await Isolate.run(
@@ -504,14 +504,14 @@ abstract final class GStorage {
     await target.parent.create(recursive: true);
     final previous = File('${target.path}.previous');
     await _deleteFileIfExists(previous);
-    if (await target.exists()) await target.rename(previous.path);
+    if (target.existsSync()) await target.rename(previous.path);
     await source.copy(target.path);
   }
 
   static Future<void> _rollbackHiveFile(File target) async {
     final previous = File('${target.path}.previous');
     await _deleteFileIfExists(target);
-    if (await previous.exists()) await previous.rename(target.path);
+    if (previous.existsSync()) await previous.rename(target.path);
   }
 
   static void regAdapter() {

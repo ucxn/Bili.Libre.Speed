@@ -85,7 +85,7 @@ mixin BlockMixin on GetxController {
       if (_blockListener case final listener?) {
         removeBlockPositionListener(listener);
       }
-      final listener = (Duration position) {
+      void listener(Duration position) {
         int currentPos = position.inSeconds;
         if (currentPos != _lastBlockPos) {
           _lastBlockPos = currentPos;
@@ -116,7 +116,7 @@ mixin BlockMixin on GetxController {
             }
           }
         }
-      };
+      }
       _blockListener = listener;
       addBlockPositionListener(listener);
     }

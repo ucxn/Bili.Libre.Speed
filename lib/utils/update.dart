@@ -792,7 +792,7 @@ abstract final class Update {
     if (Platform.isAndroid) {
       final tmp = await getTemporaryDirectory();
       final dir = Directory('${tmp.path}/installer');
-      if (!await dir.exists()) await dir.create(recursive: true);
+      if (!dir.existsSync()) await dir.create(recursive: true);
       return '${dir.path}/update.apk';
     }
     final isExeInstaller = Platform.isWindows && fileName.endsWith('.exe');
@@ -802,7 +802,7 @@ abstract final class Update {
     final dir = isExeInstaller || Platform.isIOS
         ? Directory('${baseDir.path}/installer')
         : baseDir;
-    if (!await dir.exists()) await dir.create(recursive: true);
+    if (!dir.existsSync()) await dir.create(recursive: true);
     return '${dir.path}${Platform.pathSeparator}$fileName';
   }
 
@@ -845,7 +845,7 @@ abstract final class Update {
   }) async {
     final savePath = await _resolveSavePath(fileName);
     final file = File(savePath);
-    if (await file.exists()) {
+    if (file.existsSync()) {
       await file.delete();
     }
 
@@ -928,7 +928,7 @@ abstract final class Update {
         );
         final actual = await _computeFileSha256(savePath);
         if (actual != expectedSha256) {
-          if (await file.exists()) await file.delete();
+          if (file.existsSync()) await file.delete();
           throw StateError('SHA-256 mismatch');
         }
         final cache = GStorage.localCache;

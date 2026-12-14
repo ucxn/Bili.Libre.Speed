@@ -29,7 +29,7 @@ abstract final class WatchLogService {
   static Future<void> _init() async {
     await dir.create(recursive: true);
     _ac = null;
-    if (await _hot.exists()) {
+    if (_hot.existsSync()) {
       try {
         final chunk = await _hot
             .openRead(0, 1024)
@@ -42,7 +42,7 @@ abstract final class WatchLogService {
         _from = head['from'] as int? ?? 0;
       } catch (_) {}
     }
-    if (await _open.exists()) {
+    if (_open.existsSync()) {
       try {
         final rec = jsonDecode(await _open.readAsString()) as Map;
         rec['x'] = 1;
@@ -72,7 +72,7 @@ abstract final class WatchLogService {
   static void append(Map<String, Object> rec, int viewer) => _run(() async {
     await _line(_encode(rec, viewer));
     _lastCheckpoint = null;
-    if (await _open.exists()) await _open.delete();
+    if (_open.existsSync()) await _open.delete();
   });
 
   // Last checkpoint body without 't1' (the only field that changes every tick).
@@ -99,12 +99,12 @@ abstract final class WatchLogService {
   }
 
   static Future<void> rotate(int cutoffMs) => _run(() async {
-    if (await _hot.exists() && _from < cutoffMs) {
+    if (_from < cutoffMs && _hot.existsSync()) {
       final now = DateTime.now().millisecondsSinceEpoch;
       var segment = File(
         path.join(dir.path, 'watchlog-${_ymd(_from)}-${_ymd(now)}.jsonl'),
       );
-      if (await segment.exists() || await File('${segment.path}.gz').exists()) {
+      if (segment.existsSync() || File('${segment.path}.gz').existsSync()) {
         segment = File(
           path.join(dir.path, 'watchlog-${_ymd(_from)}-${_ymd(now)}-$now.jsonl'),
         );
@@ -127,7 +127,7 @@ abstract final class WatchLogService {
 
   static Future<List<File>> files() async {
     await _chain;
-    if (!await dir.exists()) return const [];
+    if (!dir.existsSync()) return const [];
     return [
       for (final e in await dir.list().toList())
         if (e is File &&

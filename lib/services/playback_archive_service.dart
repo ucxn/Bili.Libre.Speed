@@ -24,12 +24,12 @@ abstract final class PlaybackArchiveService {
     _explicitLock = lock;
     try {
       await waitForMaintenance();
-      if (await GStorage.playbackStatsPendingHiveFile.exists()) {
+      if (GStorage.playbackStatsPendingHiveFile.existsSync()) {
         await archiveIfDue();
       }
       _explicitAccess++;
       await waitForMaintenance();
-      if (await GStorage.playbackStatsPendingHiveFile.exists()) {
+      if (GStorage.playbackStatsPendingHiveFile.existsSync()) {
         _explicitAccess--;
         throw StateError('Playback archive remains unfinished');
       }
@@ -64,7 +64,7 @@ abstract final class PlaybackArchiveService {
     }
     await GStorage.initializePlaybackStats();
     if (_explicitAccess > 0) return;
-    final pending = await GStorage.playbackStatsPendingHiveFile.exists();
+    final pending = GStorage.playbackStatsPendingHiveFile.existsSync();
     if (!pending) await GStorage.discardOrphanPlaybackArchiveId();
     if (!pending && !GStorage.playbackArchiveDue) return;
     if (!pending) {
@@ -158,13 +158,13 @@ abstract final class PlaybackArchiveService {
 
   /// The only full archive traversal, used by an explicit user action.
   static Future<Map<String, dynamic>> loadRawArchive() async {
-    if (await GStorage.playbackStatsPendingHiveFile.exists()) {
+    if (GStorage.playbackStatsPendingHiveFile.existsSync()) {
       if (_explicitAccess > 0) throw StateError('Playback archive pending during export');
       await archiveIfDue();
     }
     await waitForMaintenance();
     final historical = <String, dynamic>{};
-    if (!await GStorage.playbackArchiveHiveFile.exists()) return historical;
+    if (!GStorage.playbackArchiveHiveFile.existsSync()) return historical;
     // Every value is needed here, so one sequential read of the whole file
     // beats a per-key round trip through a LazyBox. Callers hold the explicit
     // lock, so no rollover has the box open meanwhile.
@@ -201,17 +201,17 @@ abstract final class PlaybackArchiveService {
   /// A user-triggered snapshot; null while nothing has been archived yet.
   static Future<File?> copyArchiveSnapshot(File destination) async {
     await waitForMaintenance();
-    if (!await GStorage.playbackArchiveHiveFile.exists()) return null;
+    if (!GStorage.playbackArchiveHiveFile.existsSync()) return null;
     return GStorage.playbackArchiveHiveFile.copy(destination.path);
   }
 
   static Future<void> resetArchive() async {
     await beginExplicitAccess();
     try {
-      if (await GStorage.playbackArchiveHiveFile.exists()) {
+      if (GStorage.playbackArchiveHiveFile.existsSync()) {
         await Hive.deleteBoxFromDisk('playbackArchive');
       }
-      if (await GStorage.playbackStatsPendingHiveFile.exists()) {
+      if (GStorage.playbackStatsPendingHiveFile.existsSync()) {
         await Hive.deleteBoxFromDisk('playbackStatsPending');
       }
       await GStorage.markPlaybackArchiveReset();

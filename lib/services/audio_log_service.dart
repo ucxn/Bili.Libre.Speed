@@ -88,18 +88,18 @@ abstract final class AudioLogService {
   /// does not exist. Seals hot file by rename (no compression), then compresses
   /// oldest sealed files beyond [Pref.audioLogKeepCycles] into archive/.
   static Future<void> rotate(int cutoffMs) => _run(() async {
-    if (!await dir.exists()) return;
+    if (!dir.existsSync()) return;
     _dirReady = true;
 
-    if (await _hot.exists()) {
+    if (_hot.existsSync()) {
       final from = await _firstTs(_hot);
       if (from != null && from < cutoffMs) {
         final now = DateTime.now().millisecondsSinceEpoch;
         var segment = File(
           path.join(dir.path, 'audiolog-${_ymd(from)}-${_ymd(now)}.jsonl'),
         );
-        if (await segment.exists() ||
-            await File(path.join(archiveDir.path, '${path.basename(segment.path)}.gz')).exists()) {
+        if (segment.existsSync() ||
+            File(path.join(archiveDir.path, '${path.basename(segment.path)}.gz')).existsSync()) {
           segment = File(
             path.join(dir.path, 'audiolog-${_ymd(from)}-${_ymd(now)}-$now.jsonl'),
           );
@@ -134,7 +134,7 @@ abstract final class AudioLogService {
   /// Returns entries ordered newest-first, collapsed by oid to show latest progress.
   static Future<List<LastAudio>> loadHotEntries() async {
     await _chain;
-    if (!await dir.exists()) return const [];
+    if (!dir.existsSync()) return const [];
     final files = <File>[];
     await for (final e in dir.list()) {
       if (e is File && e.path.endsWith('.jsonl')) {
@@ -165,14 +165,14 @@ abstract final class AudioLogService {
   static Future<List<File>> files() async {
     await _chain;
     final out = <File>[];
-    if (await dir.exists()) {
+    if (dir.existsSync()) {
       await for (final e in dir.list()) {
         if (e is File && e.path.endsWith('.jsonl')) {
           out.add(e);
         }
       }
     }
-    if (await archiveDir.exists()) {
+    if (archiveDir.existsSync()) {
       await for (final e in archiveDir.list()) {
         if (e is File && e.path.endsWith('.jsonl.gz')) {
           out.add(e);
@@ -184,14 +184,14 @@ abstract final class AudioLogService {
   }
 
   static Future<void> restore(Iterable<File> sources) => _run(() async {
-    if (await dir.exists()) {
+    if (dir.existsSync()) {
       await for (final e in dir.list()) {
         if (e is File && e.path.endsWith('.jsonl')) {
           await e.delete();
         }
       }
     }
-    if (await archiveDir.exists()) {
+    if (archiveDir.existsSync()) {
       await for (final e in archiveDir.list()) {
         if (e is File && e.path.endsWith('.jsonl.gz')) {
           await e.delete();
