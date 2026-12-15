@@ -15,8 +15,8 @@ import 'package:PiliBro/utils/permission_handler.dart';
 import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/storage_key.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
-import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
+import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart' hide ListTile;
 
@@ -172,7 +172,7 @@ class _NetworkPolicyPageState extends State<NetworkPolicyPage> {
     final value = await showDialog<int>(
       context: context,
       builder: (context) => SelectDialog<int>(
-        title: '蜂窝当做优质网络',
+        title: '蜂窝当做优质网络', // 刻意与未点开时的「当作」区分：点开弹窗是配置过程，勿死板统一
         value: cellularMode,
         values: const [
           (0, '关闭'),
@@ -326,7 +326,7 @@ class _NetworkPolicyPageState extends State<NetworkPolicyPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SimpleScaffold(
-      appBar: AppBar(title: const Text('PC 网络状态联动判断')),
+      appBar: AppBar(title: const Text('网络流量状态联动判断')),
       body: ViewSafeArea(
         child: ListView(
           padding: .only(bottom: MediaQuery.viewPaddingOf(context).bottom + 40),
@@ -498,7 +498,7 @@ class _NetworkPolicyPageState extends State<NetworkPolicyPage> {
             const Divider(),
             ListTile(
               leading: const Icon(Icons.signal_cellular_alt),
-              title: const Text('蜂窝当做优质网络'),
+              title: const Text('蜂窝当作优质网络'),
               subtitle: Text(
                 const [
                   '关闭：真蜂窝固定使用蜂窝播放偏好',

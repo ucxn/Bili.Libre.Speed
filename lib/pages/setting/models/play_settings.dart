@@ -146,7 +146,7 @@ List<SettingsModel> get playSettings => [
   ),
   SwitchModel(
     title: '显示高能进度条',
-    subtitle: '高能进度条反应了在时域上，单位时间内弹幕发送量的变化趋势',
+    subtitle: '高能进度条反映了在时域上，单位时间内弹幕发送量的变化趋势',
     leading: const Icon(Icons.show_chart),
     setKey: SettingBoxKey.showDmChart,
     defaultVal: Pref.showDmChart,

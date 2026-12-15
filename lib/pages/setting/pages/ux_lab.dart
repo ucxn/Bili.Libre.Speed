@@ -119,7 +119,7 @@ class _UxLabPageState extends State<UxLabPage> {
     final options = <(int, String)>[
       (0, '关闭'),
       if (Platform.isAndroid && DeviceUtils.sdkInt > 33) (1, '节省性能方案（原生系统回调高性能）'),
-      (2, '兼容性方案（适用广，商业APP最爱'),
+      (2, '兼容性方案 — 适用广，商业APP最爱'),
     ];
     final idx = await showDialog<int>(
       context: context,

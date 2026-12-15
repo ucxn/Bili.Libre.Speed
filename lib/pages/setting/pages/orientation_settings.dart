@@ -70,7 +70,7 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
 
   String _overlayLabel(int mode) => switch (mode) {
     1 => '画面旋转（阳奉阴违）顺时针 90°',
-    2 => '画面旋转（阳奉阴违）180°',
+    2 => '画面旋转（系统逻辑方向不变）180°',
     3 => '画面旋转（阳奉阴违）逆时针 90°',
     5 => '底层方向映射 +90°（右侧躺）',
     6 => '底层方向映射 +180°',
@@ -546,7 +546,7 @@ class _OrientationSettingsPageState extends State<OrientationSettingsPage> {
   Future<void> _editBrotherAllowedBasis() async {
     final phase = _brotherPhaseConfig;
     final res = await _pickEnum(
-      title: '允许方向的确定样子',
+      title: '允许方向的确定样式',
       value: phase.allowedBasis,
       values: BrotherAllowedBasis.values,
       label: (e) => e.desc,

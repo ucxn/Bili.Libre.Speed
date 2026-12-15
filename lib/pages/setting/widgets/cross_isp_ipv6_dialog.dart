@@ -931,7 +931,7 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
                         colorScheme: colorScheme,
                         title: '缓存后台复核',
                         subtitle:
-                            '开启后命中缓存依然零等待起播，同时在后台静默复测直连名单与页内拦截名单，仅在直连翻脸 302 或页内误杀时弹出紫色提示',
+                            '开启后命中缓存依然零等待起播，同时在后台静默复测直连名单与页内拦截名单，仅在直连翻脸 302 或页内误杀（拦截缓存误判）时弹出紫色提示',
                         value: _cacheAudit,
                         onLabel: '复核',
                         onChanged: (v) {
