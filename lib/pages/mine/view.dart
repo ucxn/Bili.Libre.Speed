@@ -692,6 +692,7 @@ class _MediaPageState extends CommonPageState<MinePage>
   void _openInternalWeb(String url) => Get.toNamed(
     '/webview',
     parameters: {'url': url},
+    arguments: const {'keepScheme': true},
   );
 
   int? get _ownerMid {
@@ -764,37 +765,56 @@ class _MediaPageState extends CommonPageState<MinePage>
 
   Future<void> _showBrowserDialog() async {
     final controller = TextEditingController();
+    var scheme = 'https://';
     final input = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('浏览器'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: TextInputType.url,
-          decoration: const InputDecoration(
-            hintText: 'https://space.bilibili.com/501430041',
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: const Text('浏览器'),
+          content: Row(
+            children: [
+              DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: scheme,
+                  isDense: true,
+                  items: const [
+                    DropdownMenuItem(value: 'https://', child: Text('https://')),
+                    DropdownMenuItem(value: 'http://', child: Text('http://')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setState(() => scheme = v);
+                  },
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  autofocus: true,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(
+                    hintText: 'space.bilibili.com/501430041',
+                  ),
+                  onSubmitted: (value) => Get.back(result: value.trim()),
+                ),
+              ),
+            ],
           ),
-          onSubmitted: (value) => Get.back(result: value.trim()),
+          actions: [
+            TextButton(onPressed: Get.back, child: const Text('取消')),
+            TextButton(
+              onPressed: () => Get.back(result: controller.text.trim()),
+              child: const Text('打开'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: Get.back, child: const Text('取消')),
-          TextButton(
-            onPressed: () => Get.back(result: controller.text.trim()),
-            child: const Text('打开'),
-          ),
-        ],
       ),
     );
     controller.dispose();
     if (input == null || input.isEmpty) return;
-    final url =
-        RegExp(
-          r'^https?://',
-          caseSensitive: false,
-        ).hasMatch(input)
+    final url = RegExp(r'^https?://', caseSensitive: false).hasMatch(input)
         ? input
-        : 'https://$input';
+        : '$scheme$input';
     _openInternalWeb(url);
   }
 

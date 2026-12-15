@@ -10,7 +10,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import androidx.core.content.FileProvider
 import java.io.File
-import android.content.pm.ActivityInfo
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.content.pm.PackageManager
@@ -22,20 +21,14 @@ import android.os.Build
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import android.os.Bundle
-import android.provider.Settings
-import android.view.Surface
 import android.view.WindowManager.LayoutParams
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.security.MessageDigest
-import java.util.function.IntConsumer
 
 class MainActivity : AudioServiceActivity() {
-    private var proposedRotationSink: EventChannel.EventSink? = null
-    private var proposedRotationListener: IntConsumer? = null
-    private var gravityRotation: GravityRotationMonitor? = null
     private var defaultDataSubReceiver: BroadcastReceiver? = null
     private var lastDefaultDataSubId = -1
     private var localNetworkResult: MethodChannel.Result? = null
@@ -65,57 +58,6 @@ class MainActivity : AudioServiceActivity() {
                 }
             }
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "pilibro/orientation")
-            .setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "systemAutoRotate" -> result.success(
-                        Settings.System.getInt(
-                            contentResolver,
-                            Settings.System.ACCELEROMETER_ROTATION,
-                            0
-                        ) == 1
-                    )
-                    "setRequestedOrientation" -> {
-                        requestedOrientation = call.arguments as Int
-                        result.success(null)
-                    }
-                    "currentOrientation" -> result.success(currentOrientationRequest())
-                    "updateGravityConfig" -> {
-                        gravityRotation?.updateConfig(call.arguments as List<*>)
-                        result.success(null)
-                    }
-                    else -> result.notImplemented()
-                }
-            }
-
-        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "pilibro/orientation_proposed")
-            .setStreamHandler(object : EventChannel.StreamHandler {
-                override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
-                    startProposedRotation(events)
-                }
-
-                override fun onCancel(arguments: Any?) {
-                    stopProposedRotation()
-                }
-            })
-
-        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "pilibro/orientation_gravity")
-            .setStreamHandler(object : EventChannel.StreamHandler {
-                override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
-                    stopGravityRotation()
-                    gravityRotation = GravityRotationMonitor.start(
-                        this@MainActivity,
-                        arguments as List<*>,
-                        events,
-                        { portraitRotationOffset(rawDisplayRotation()) },
-                        ::rawDisplayRotation,
-                    )
-                }
-
-                override fun onCancel(arguments: Any?) {
-                    stopGravityRotation()
-                }
-            })
 
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, "pilibro/default_data_sub")
             .setStreamHandler(object : EventChannel.StreamHandler {
@@ -242,38 +184,6 @@ class MainActivity : AudioServiceActivity() {
         localNetworkResult = null
     }
 
-    private fun startProposedRotation(events: EventChannel.EventSink) {
-        stopProposedRotation()
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
-        proposedRotationSink = events
-
-        // Resolve the natural display orientation once per subscription. Dart
-        // receives portraitUp / landscapeLeft / portraitDown / landscapeRight.
-        val rotationOffset = portraitRotationOffset(display?.rotation ?: Surface.ROTATION_0)
-        val listener = IntConsumer { rotation ->
-            proposedRotationSink?.success((rotation + rotationOffset) and 3)
-        }
-        proposedRotationListener = listener
-        try {
-            windowManager.addProposedRotationListener(mainExecutor, listener)
-        } catch (_: Throwable) {
-            stopProposedRotation()
-        }
-    }
-
-    private fun stopProposedRotation() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            proposedRotationListener?.let { listener ->
-                try {
-                    windowManager.removeProposedRotationListener(listener)
-                } catch (_: Throwable) {
-                }
-            }
-        }
-        proposedRotationListener = null
-        proposedRotationSink = null
-    }
-
     private fun stopDefaultDataSub() {
         defaultDataSubReceiver?.let { unregisterReceiver(it) }
         defaultDataSubReceiver = null
@@ -313,37 +223,9 @@ class MainActivity : AudioServiceActivity() {
         )
     }
 
-    @Suppress("DEPRECATION")
-    private fun rawDisplayRotation(): Int =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            display?.rotation ?: Surface.ROTATION_0
-        } else {
-            windowManager.defaultDisplay.rotation
-        }
-
-    private fun currentOrientationRequest(): Int {
-        val rotation = rawDisplayRotation()
-        return when ((rotation + portraitRotationOffset(rotation)) and 3) {
-            Surface.ROTATION_0 -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            Surface.ROTATION_90 -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-            Surface.ROTATION_180 -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
-            else -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
-        }
-    }
-
-    private fun portraitRotationOffset(rotation: Int): Int {
-        val naturalLandscape =
-            ((rotation == Surface.ROTATION_0 || rotation == Surface.ROTATION_180) &&
-                resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) ||
-            ((rotation == Surface.ROTATION_90 || rotation == Surface.ROTATION_270) &&
-                resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT)
-
-        return if (naturalLandscape) 1 else 0
-    }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        gravityRotation?.onConfigurationChanged()
         if (AndroidHelper.isFoldable) {
             AndroidHelper.ToDart.onConfigurationChanged?.run()
         }
@@ -357,25 +239,7 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
-    override fun onStart() {
-        super.onStart()
-        gravityRotation?.onActivityStart()
-    }
-
-    override fun onStop() {
-        gravityRotation?.onActivityStop()
-        super.onStop()
-    }
-
-    private fun stopGravityRotation() {
-        val monitor = gravityRotation ?: return
-        gravityRotation = null
-        monitor.stop()
-    }
-
     override fun onDestroy() {
-        stopProposedRotation()
-        stopGravityRotation()
         stopDefaultDataSub()
         stopService(Intent(this, com.ryanheise.audioservice.AudioService::class.java))
         super.onDestroy()

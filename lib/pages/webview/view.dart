@@ -65,17 +65,20 @@ class _WebviewPageState extends State<WebviewPage> with RouteAware {
   void initState() {
     super.initState();
     final parameters = Get.parameters;
-    _currentUrl = (widget.url ?? parameters['url']!).http2https;
+    final rawUrl = widget.url ?? parameters['url']!;
+    if (Get.arguments case final Map map) {
+      _inApp = map['inApp'] ?? false;
+      _off = map['off'] ?? false;
+      _currentUrl = map['keepScheme'] == true ? rawUrl : rawUrl.http2https;
+    } else {
+      _currentUrl = rawUrl.http2https;
+    }
     _title = _currentUrl.obs;
     userAgent = switch (parameters['uaType']) {
       'pc' => BrowserUa.pc,
       'mob' => BrowserUa.mob,
       _ => BrowserUa.platform,
     };
-    if (Get.arguments case final Map map) {
-      _inApp = map['inApp'] ?? false;
-      _off = map['off'] ?? false;
-    }
 
     if (Platform.isAndroid) {
       routeObserver.subscribe(this, Get.routing.route as GetPageRoute);

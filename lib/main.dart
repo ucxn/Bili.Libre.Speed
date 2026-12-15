@@ -11,7 +11,6 @@ import 'package:PiliBro/common/widgets/scroll_behavior.dart';
 import 'package:PiliBro/http/init.dart';
 import 'package:PiliBro/models/common/theme/theme_color_type.dart';
 import 'package:PiliBro/pages/setting/first_run_device_setup.dart';
-import 'package:PiliBro/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliBro/router/app_pages.dart';
 import 'package:PiliBro/services/account_service.dart';
 import 'package:PiliBro/services/download/download_service.dart';
@@ -20,7 +19,6 @@ import 'package:PiliBro/services/playback_archive_service.dart';
 import 'package:PiliBro/services/playback_stats_service.dart';
 import 'package:PiliBro/services/service_locator.dart';
 import 'package:PiliBro/services/traffic_stats_service.dart';
-import 'package:PiliBro/utils/bed_overlay.dart';
 import 'package:PiliBro/utils/bili_session.dart';
 import 'package:PiliBro/utils/cache_manager.dart';
 import 'package:PiliBro/utils/connectivity_utils.dart';
@@ -35,7 +33,6 @@ import 'package:PiliBro/utils/ios/pip_helper.dart';
 import 'package:PiliBro/utils/json_file_handler.dart';
 import 'package:PiliBro/utils/login_utils.dart';
 import 'package:PiliBro/utils/max_screen_size.dart';
-import 'package:PiliBro/utils/orientation_policy.dart';
 import 'package:PiliBro/utils/path_utils.dart';
 import 'package:PiliBro/utils/platform_utils.dart';
 import 'package:PiliBro/utils/request_utils.dart';
@@ -45,6 +42,7 @@ import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:PiliBro/utils/theme_utils.dart';
 import 'package:PiliBro/utils/update.dart';
 import 'package:PiliBro/utils/utils.dart';
+import 'package:brother_orientation/brother_orientation.dart';
 import 'package:catcher_2/catcher_2.dart';
 import 'package:collection/collection.dart';
 import 'package:dynamic_color/dynamic_color.dart' show DynamicColorPlugin;
@@ -197,6 +195,22 @@ void main() async {
   });
   ScaledWidgetsFlutterBinding.instance.scaleFactor = Pref.uiScale;
   CrossIspIpv6.compile();
+  BrotherOrientationConfig.configure(
+    storage: BrotherOrientationStorage(
+      read: (key, {defaultValue}) =>
+          GStorage.setting.get(key, defaultValue: defaultValue),
+      write: (key, value) => GStorage.setting.put(key, value),
+      delete: (key) => GStorage.setting.delete(key),
+      containsKey: GStorage.setting.containsKey,
+      writeAll: GStorage.setting.putAll,
+      deleteAll: GStorage.setting.deleteAll,
+    ),
+    androidSdkInt: () => DeviceUtils.sdkInt,
+    isTablet: () => DeviceUtils.isTablet,
+    onAppUpdate: () {
+      if (Get.context != null) Get.appUpdate();
+    },
+  );
   if (!PlatformUtils.isMobile) BedOverlay.sync(Pref.orientationOverlay);
 
   var showFirstRunDeviceSetup = false;
