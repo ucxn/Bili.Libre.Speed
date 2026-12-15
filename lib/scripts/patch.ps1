@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$platform = ""
 )
 
@@ -259,7 +259,7 @@ try {
 } catch {
 }
 
-flutter pub get
+flutter pub upgrade brother_orientation
 
 $MaterialUiDir = Get-ChildItem "$PubCacheDir/hosted/pub.dev" -Directory |
     Where-Object { $_.Name -like "material_ui-*" } |

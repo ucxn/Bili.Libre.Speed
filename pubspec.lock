@@ -176,7 +176,7 @@ packages:
     description:
       path: "."
       ref: Bro-Tech
-      resolved-ref: be0afa4d288a58ae25c52a9743459d4e4b94e1916d9ff0e90f39ca5200e45215
+      resolved-ref: "8576666fd2440195f6385c7eae07327bc237478a33932fbae92285411465ec27"
       url: "https://github.com/ucxn/flutter-rotate.git"
     source: git
     version: "0.1.0"

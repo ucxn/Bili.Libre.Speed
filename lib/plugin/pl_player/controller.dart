@@ -758,7 +758,7 @@ class PlPlayerController
   DeviceOrientation? _gravityRuntimeBaseline;
   int _manualExitRemaining = 0;
   bool? _manualExitTargetMatched;
-  bool _manualExitLandscapeVeto = false;
+  int _manualExitLandscapeVeto = 0;
   FullscreenEntryCause _fullScreenEntryCause = FullscreenEntryCause.manual;
   StreamSubscription<int>? _orientationListener;
   StreamSubscription<int>? _proposedRotationListener;
@@ -1199,66 +1199,73 @@ class PlPlayerController
     }
   }
 
-  bool? _sameAxis(bool? value, bool landscape) =>
-      value == null ? null : value == landscape;
-
   bool? _triggerSourceMatch(
     OrientationTriggerSource source,
     bool landscape, {
     bool proposedSystem = false,
   }) {
-    final system = _sameAxis(
-      proposedSystem ? _proposedLandscape : _systemLandscape,
-      landscape,
-    );
-    final gravity = _sameAxis(_gravityLandscape, landscape);
-    return switch (source) {
-      OrientationTriggerSource.system => system,
-      OrientationTriggerSource.appGravity => gravity,
-      OrientationTriggerSource.any =>
-        system == true || gravity == true
-            ? true
-            : system == false && gravity == false
-            ? false
-            : null,
-      OrientationTriggerSource.both =>
-        system == false || gravity == false
-            ? false
-            : system == true && gravity == true
-            ? true
-            : null,
-    };
+    switch (source) {
+      case OrientationTriggerSource.system:
+        final s = proposedSystem ? _proposedLandscape : _systemLandscape;
+        return s == null ? null : s == landscape;
+      case OrientationTriggerSource.appGravity:
+        final g = _gravityLandscape;
+        return g == null ? null : g == landscape;
+      case OrientationTriggerSource.any:
+        final s = proposedSystem ? _proposedLandscape : _systemLandscape;
+        if (s == landscape) return true;
+        final g = _gravityLandscape;
+        if (g == landscape) return true;
+        return s != null && g != null ? false : null;
+      case OrientationTriggerSource.both:
+        final s = proposedSystem ? _proposedLandscape : _systemLandscape;
+        if (s == !landscape) return false;
+        final g = _gravityLandscape;
+        if (g == !landscape) return false;
+        return s != null && g != null ? true : null;
+    }
   }
-
 
   bool? _brotherSignalMatch(
     int mask,
     int requiredCount,
     bool landscape,
   ) {
-    final values = <bool?>[
-      if (mask & BrotherOrientationSignalMask.window != 0)
-        _sameAxis(_systemLandscape, landscape),
-      if (mask & BrotherOrientationSignalMask.proposedSystem != 0)
-        _sameAxis(_proposedLandscape, landscape),
-      if (mask & BrotherOrientationSignalMask.appGravity != 0)
-        _sameAxis(_gravityLandscape, landscape),
-    ];
-    final need = requiredCount < 0 ? 0 : requiredCount;
-    if (need == 0) return true;
-    if (values.isEmpty || need > values.length) return false;
+    if (requiredCount <= 0) return true;
+    if (mask == 0) return false;
+    var total = 0;
     var matched = 0;
     var unknown = 0;
-    for (final value in values) {
-      if (value == true) {
-        matched++;
-      } else if (value == null) {
+    if (mask & BrotherOrientationSignalMask.window != 0) {
+      total++;
+      final v = _systemLandscape;
+      if (v == null) {
         unknown++;
+      } else if (v == landscape) {
+        matched++;
       }
     }
-    if (matched >= need) return true;
-    if (matched + unknown < need) return false;
-    return null;
+    if (mask & BrotherOrientationSignalMask.proposedSystem != 0) {
+      total++;
+      final v = _proposedLandscape;
+      if (v == null) {
+        unknown++;
+      } else if (v == landscape) {
+        matched++;
+      }
+    }
+    if (mask & BrotherOrientationSignalMask.appGravity != 0) {
+      total++;
+      final v = _gravityLandscape;
+      if (v == null) {
+        unknown++;
+      } else if (v == landscape) {
+        matched++;
+      }
+    }
+    if (total == 0 || requiredCount > total) return false;
+    if (matched >= requiredCount) return true;
+    return matched + unknown < requiredCount ? false : null;
   }
 
 
@@ -1271,13 +1278,23 @@ class PlPlayerController
       if (!isFullScreen.value) {
         if (_brotherPlan.landscapeEnter &&
             _brotherPlan.enterContentAllows(_isVertical)) {
+          if (_manualExitLandscapeVeto == 2 &&
+              OrientationPolicy.manualExitVetoUnlockMask &
+                      ManualExitVetoUnlockMask.leaveLandscape ==
+                  0) {
+            return;
+          }
           final match = _brotherSignalMatch(
             _brotherPlan.enterSignalMask,
             _brotherPlan.enterSignalRequired,
             true,
           );
-          if (_manualExitLandscapeVeto) {
-            if (match == false) _manualExitLandscapeVeto = false;
+          if (_manualExitLandscapeVeto != 0) {
+            if (_manualExitLandscapeVeto == 2) {
+              if (match == false) _manualExitLandscapeVeto = 0;
+            } else if (match != null) {
+              _manualExitLandscapeVeto = match ? 2 : 0;
+            }
             return;
           }
           if (match == true) {
@@ -1334,13 +1351,22 @@ class PlPlayerController
       return;
     }
 
-    if (_fsProcessing || controlsLock.value) return;
     final plan = _orientationPlan;
     if (!isFullScreen.value) {
       if (plan.triggerEnter && plan.contentAllows(_isVertical)) {
+        if (_manualExitLandscapeVeto == 2 &&
+            OrientationPolicy.manualExitVetoUnlockMask &
+                    ManualExitVetoUnlockMask.leaveLandscape ==
+                0) {
+          return;
+        }
         final match = _triggerSourceMatch(plan.enterTriggerSource, true);
-        if (_manualExitLandscapeVeto) {
-          if (match == false) _manualExitLandscapeVeto = false;
+        if (_manualExitLandscapeVeto != 0) {
+          if (_manualExitLandscapeVeto == 2) {
+            if (match == false) _manualExitLandscapeVeto = 0;
+          } else if (match != null) {
+            _manualExitLandscapeVeto = match ? 2 : 0;
+          }
           return;
         }
         if (match == true) {
@@ -1545,7 +1571,13 @@ class PlPlayerController
           );
         }
       }
-      if (cid != this.cid || bvid != _bvid) _manualExitLandscapeVeto = false;
+      if (_manualExitLandscapeVeto != 0 &&
+          (cid != this.cid || bvid != _bvid) &&
+          OrientationPolicy.manualExitVetoUnlockMask &
+                  ManualExitVetoUnlockMask.videoChange !=
+              0) {
+        _manualExitLandscapeVeto = 0;
+      }
       _aid = aid;
       _bvid = bvid;
       this.cid = cid;
@@ -2728,7 +2760,13 @@ class PlPlayerController
     );
     updateSubtitleStyle();
     if (val) {
-      _manualExitLandscapeVeto = false;
+      if (_manualExitLandscapeVeto != 0 &&
+          isManualFS &&
+          OrientationPolicy.manualExitVetoUnlockMask &
+                  ManualExitVetoUnlockMask.manualFullscreen !=
+              0) {
+        _manualExitLandscapeVeto = 0;
+      }
       _manualExitRemaining = _manualExitConfirmationActive
           ? (_brotherMode
                 ? _brotherPlan.manualExitConfirmations
@@ -2742,16 +2780,26 @@ class PlPlayerController
     } else {
       _manualExitRemaining = 0;
       _manualExitTargetMatched = null;
-      _manualExitLandscapeVeto = isManualFS &&
-          (_brotherMode
-              ? _brotherSignalMatch(
-                    _brotherPlan.enterSignalMask,
-                    _brotherPlan.enterSignalRequired,
-                    true,
-                  ) !=
-                  false
-              : _triggerSourceMatch(_orientationPlan.enterTriggerSource, true) !=
-                  false);
+      _manualExitLandscapeVeto = !isManualFS
+          ? 0
+          : OrientationPolicy.manualExitVetoUnlockMask &
+                    ManualExitVetoUnlockMask.lockOnAnyExit !=
+                0
+          ? 2
+          : switch (_brotherMode
+                ? _brotherSignalMatch(
+                      _brotherPlan.enterSignalMask,
+                      _brotherPlan.enterSignalRequired,
+                      true,
+                    )
+                : _triggerSourceMatch(
+                      _orientationPlan.enterTriggerSource,
+                      true,
+                    )) {
+              true => 2,
+              null => 1,
+              false => 0,
+            };
       _systemRuntimePending = false;
       _systemRuntimeActivating = false;
       _systemRuntimeBaselineRotation = null;
