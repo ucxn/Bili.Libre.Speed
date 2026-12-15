@@ -61,7 +61,6 @@ import 'package:PiliBro/pages/video/widgets/player_focus.dart';
 import 'package:PiliBro/plugin/pl_player/controller.dart';
 import 'package:PiliBro/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliBro/plugin/pl_player/models/play_status.dart';
-import 'package:PiliBro/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliBro/plugin/pl_player/view/view.dart';
 import 'package:PiliBro/services/pip_overlay_service.dart';
 import 'package:PiliBro/services/playback_stats_service.dart';

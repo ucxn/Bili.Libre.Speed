@@ -171,6 +171,15 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.2"
+  brother_orientation:
+    dependency: "direct main"
+    description:
+      path: "."
+      ref: Bro-Tech
+      resolved-ref: be0afa4d288a58ae25c52a9743459d4e4b94e1916d9ff0e90f39ca5200e45215
+      url: "https://github.com/ucxn/flutter-rotate.git"
+    source: git
+    version: "0.1.0"
   brotli:
     dependency: "direct main"
     description:

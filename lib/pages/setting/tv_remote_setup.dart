@@ -5,7 +5,6 @@ import 'package:PiliBro/common/widgets/dialog/export_import.dart';
 import 'package:PiliBro/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliBro/pages/login/view.dart';
 import 'package:PiliBro/plugin/pl_player/models/hwdec_type.dart';
-import 'package:PiliBro/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliBro/services/backup_service.dart';
 import 'package:PiliBro/utils/device_presets.dart';
 import 'package:PiliBro/utils/storage.dart';

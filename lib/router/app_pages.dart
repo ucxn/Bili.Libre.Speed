@@ -78,7 +78,9 @@ import 'package:PiliBro/pages/webview/view.dart';
 import 'package:PiliBro/pages/whisper/view.dart';
 import 'package:PiliBro/pages/whisper_detail/view.dart';
 import 'package:brother_orientation/brother_orientation.dart';
+import 'package:flutter/material.dart' as fm;
 import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart' show BuildContext, StatelessWidget, Theme, Widget;
 
 class Routes {
   static final List<GetPage<dynamic>> getPages = [
@@ -132,7 +134,10 @@ class Routes {
     GetPage(name: '/playSpeedSet', page: () => const PlaySpeedPage()),
     GetPage(name: '/gestureSettings', page: () => const GestureSettingsPage()),
     GetPage(name: '/networkPolicy', page: () => const NetworkPolicyPage()),
-    GetPage(name: '/orientationSettings', page: () => const OrientationSettingsPage()),
+    GetPage(
+      name: '/orientationSettings',
+      page: () => const _OrientationSettingsBridge(),
+    ),
     GetPage(name: '/playbackStats', page: () => const PlaybackStatsPage()),
     GetPage(name: '/watchLog', page: () => const WatchLogPage()),
     GetPage(name: '/audioSettings', page: () => const AudioSettingsPage()),
@@ -201,4 +206,41 @@ class Routes {
     GetPage(name: '/memberGuard', page: () => const MemberGuard()),
     GetPage(name: '/bubble', page: () => const BubblePage()),
   ];
+}
+
+class _OrientationSettingsBridge extends StatelessWidget {
+  const _OrientationSettingsBridge();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return fm.Theme(
+      data: fm.ThemeData(
+        useMaterial3: true,
+        fontFamily: theme.textTheme.bodyMedium?.fontFamily,
+        colorScheme: fm.ColorScheme.fromSeed(
+          seedColor: cs.primary,
+          brightness: cs.brightness,
+        ).copyWith(
+          surface: cs.surface,
+          onSurface: cs.onSurface,
+          primary: cs.primary,
+          onPrimary: cs.onPrimary,
+          secondaryContainer: cs.secondaryContainer,
+          onSecondaryContainer: cs.onSecondaryContainer,
+        ),
+        appBarTheme: fm.AppBarTheme(
+          scrolledUnderElevation: 0,
+          backgroundColor: cs.surface,
+          titleTextStyle: fm.TextStyle(
+            fontSize: 16,
+            fontFamily: theme.textTheme.bodyMedium?.fontFamily,
+            color: cs.onSurface,
+          ),
+        ),
+      ),
+      child: const OrientationSettingsPage(),
+    );
+  }
 }
