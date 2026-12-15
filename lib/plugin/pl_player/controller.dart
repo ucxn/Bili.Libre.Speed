@@ -758,6 +758,7 @@ class PlPlayerController
   DeviceOrientation? _gravityRuntimeBaseline;
   int _manualExitRemaining = 0;
   bool? _manualExitTargetMatched;
+  bool _manualExitLandscapeVeto = false;
   FullscreenEntryCause _fullScreenEntryCause = FullscreenEntryCause.manual;
   StreamSubscription<int>? _orientationListener;
   StreamSubscription<int>? _proposedRotationListener;
@@ -1269,19 +1270,24 @@ class PlPlayerController
     if (_brotherMode) {
       if (!isFullScreen.value) {
         if (_brotherPlan.landscapeEnter &&
-            _brotherPlan.enterContentAllows(_isVertical) &&
-            _brotherSignalMatch(
-                  _brotherPlan.enterSignalMask,
-                  _brotherPlan.enterSignalRequired,
-                  true,
-                ) ==
-                true) {
-          triggerFullScreen(
-            cause: FullscreenEntryCause.orientation,
-            triggerOrientation: _brotherPlan.enterSignalMask & signal != 0
-                ? triggerOrientation
-                : null,
+            _brotherPlan.enterContentAllows(_isVertical)) {
+          final match = _brotherSignalMatch(
+            _brotherPlan.enterSignalMask,
+            _brotherPlan.enterSignalRequired,
+            true,
           );
+          if (_manualExitLandscapeVeto) {
+            if (match == false) _manualExitLandscapeVeto = false;
+            return;
+          }
+          if (match == true) {
+            triggerFullScreen(
+              cause: FullscreenEntryCause.orientation,
+              triggerOrientation: _brotherPlan.enterSignalMask & signal != 0
+                  ? triggerOrientation
+                  : null,
+            );
+          }
         }
         return;
       }
@@ -1331,10 +1337,15 @@ class PlPlayerController
     if (_fsProcessing || controlsLock.value) return;
     final plan = _orientationPlan;
     if (!isFullScreen.value) {
-      if (plan.triggerEnter &&
-          plan.contentAllows(_isVertical) &&
-          _triggerSourceMatch(plan.enterTriggerSource, true) == true) {
-        triggerFullScreen(cause: FullscreenEntryCause.orientation);
+      if (plan.triggerEnter && plan.contentAllows(_isVertical)) {
+        final match = _triggerSourceMatch(plan.enterTriggerSource, true);
+        if (_manualExitLandscapeVeto) {
+          if (match == false) _manualExitLandscapeVeto = false;
+          return;
+        }
+        if (match == true) {
+          triggerFullScreen(cause: FullscreenEntryCause.orientation);
+        }
       }
       return;
     }
@@ -1534,6 +1545,7 @@ class PlPlayerController
           );
         }
       }
+      if (cid != this.cid || bvid != _bvid) _manualExitLandscapeVeto = false;
       _aid = aid;
       _bvid = bvid;
       this.cid = cid;
@@ -2716,6 +2728,7 @@ class PlPlayerController
     );
     updateSubtitleStyle();
     if (val) {
+      _manualExitLandscapeVeto = false;
       _manualExitRemaining = _manualExitConfirmationActive
           ? (_brotherMode
                 ? _brotherPlan.manualExitConfirmations
@@ -2729,6 +2742,16 @@ class PlPlayerController
     } else {
       _manualExitRemaining = 0;
       _manualExitTargetMatched = null;
+      _manualExitLandscapeVeto = isManualFS &&
+          (_brotherMode
+              ? _brotherSignalMatch(
+                    _brotherPlan.enterSignalMask,
+                    _brotherPlan.enterSignalRequired,
+                    true,
+                  ) !=
+                  false
+              : _triggerSourceMatch(_orientationPlan.enterTriggerSource, true) !=
+                  false);
       _systemRuntimePending = false;
       _systemRuntimeActivating = false;
       _systemRuntimeBaselineRotation = null;
