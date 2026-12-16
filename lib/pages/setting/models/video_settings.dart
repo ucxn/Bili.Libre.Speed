@@ -363,7 +363,18 @@ List<SettingsModel> get videoSettings => [
         '关（--hr-seek=no）：直接吸附到最近的关键帧秒出画，省去中间帧解码、拖动更快，但落点可能前后偏移几秒。重启或重建播放器后生效',
     leading: Icon(Icons.bolt_outlined),
     setKey: SettingBoxKey.hrSeek,
-    defaultVal: true,
+    defaultVal: true, // 顾艺这么写的
+  ),
+  NormalModel(
+    title: '非精准跳转防反退策略',
+    leading: const Icon(Icons.tune_outlined),
+    getSubtitle: () => switch (Pref.hrSeekFallbackMode) {
+      1 =>
+        '按跨度大小：关闭精准跳转时，移动距离 ≤ ${_formatSeekSpanSec(Pref.hrSeekFallbackSpanMs)} 秒破例精准定位',
+      2 => '按实际情况严格：关闭精准跳转时，检测到快进不进反退自动补一次精准定位',
+      _ => '关闭（始终按关键帧吸附）',
+    },
+    onTap: _showHrSeekFallbackDialog,
   ),
   NormalModel(
     title: '硬解状态检查',
@@ -1099,6 +1110,112 @@ class _HwdecWatchDialogState extends State<_HwdecWatchDialog> {
               int.tryParse(_seconds.text) ?? Pref.hwdecWatchSeconds,
             ),
           ),
+          child: const Text('确定'),
+        ),
+      ],
+    );
+  }
+}
+
+String _formatSeekSpanSec(int ms) {
+  final s = (ms * 0.001).toStringAsFixed(3);
+  return s.replaceFirst(RegExp(r'\.?0+$'), '');
+}
+
+Future<void> _showHrSeekFallbackDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  final res = await showDialog<(int, int)>(
+    context: context,
+    builder: (context) => _HrSeekFallbackDialog(
+      initialMode: Pref.hrSeekFallbackMode,
+      initialSpanMs: Pref.hrSeekFallbackSpanMs,
+    ),
+  );
+  if (res == null) return;
+  await GStorage.setting.putAll({
+    SettingBoxKey.hrSeekFallbackMode: res.$1,
+    SettingBoxKey.hrSeekFallbackSpanMs: res.$2,
+  });
+  setState();
+}
+
+class _HrSeekFallbackDialog extends StatefulWidget {
+  const _HrSeekFallbackDialog({
+    required this.initialMode,
+    required this.initialSpanMs,
+  });
+
+  final int initialMode;
+  final int initialSpanMs;
+
+  @override
+  State<_HrSeekFallbackDialog> createState() => _HrSeekFallbackDialogState();
+}
+
+class _HrSeekFallbackDialogState extends State<_HrSeekFallbackDialog> {
+  late int _mode = widget.initialMode;
+  late final TextEditingController _span = TextEditingController(
+    text: _formatSeekSpanSec(widget.initialSpanMs),
+  );
+
+  @override
+  void dispose() {
+    _span.dispose();
+    super.dispose();
+  }
+
+  Widget _modeTile(int value, String title, String subtitle) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    title: Text(title),
+    subtitle: Text(subtitle),
+    trailing: _mode == value ? const Icon(Icons.check) : null,
+    onTap: () => setState(() => _mode = value),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('非精准跳转防反退策略'),
+      content: Column(
+        mainAxisSize: .min,
+        children: [
+          _modeTile(0, '关闭', '始终按关键帧吸附，不做额外处理'),
+          _modeTile(1, '按跨度大小', '移动距离不超过设定秒数时，单次破例精准定位'),
+          _modeTile(2, '按实际情况严格', '先走关键帧跳转；检测到快进不进反退时，自动补发一次精准定位'),
+          if (_mode == 1)
+            TextField(
+              controller: _span,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
+              ],
+              decoration: const InputDecoration(
+                labelText: '破例精准定位的最大跨度（支持小数）',
+                suffixText: '秒',
+              ),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: Get.back,
+          child: Text(
+            '取消',
+            style: TextStyle(color: ColorScheme.of(context).outline),
+          ),
+        ),
+        TextButton(
+          onPressed: () {
+            final parsed = double.tryParse(_span.text);
+            Get.back(
+              result: (
+                _mode,
+                parsed == null ? widget.initialSpanMs : (parsed * 1000).round(),
+              ),
+            );
+          },
           child: const Text('确定'),
         ),
       ],

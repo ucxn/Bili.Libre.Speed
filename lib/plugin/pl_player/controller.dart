@@ -1822,6 +1822,7 @@ class PlPlayerController
   ) async {
     _weakWifiBufferTimer?.cancel();
     _weakWifiBufferTimer = null;
+    _strictSeekTargetMs = -1;
     isBuffering.value = false;
     _heartDuration = 0;
     danmakuController?.clear();
@@ -2060,6 +2061,23 @@ class PlPlayerController
 
       /// position
       stream.position.listen((Duration position) {
+        if (_strictSeekTargetMs >= 0) {
+          final posMs = position.inMilliseconds;
+          if (posMs <= _strictSeekFromMs) {
+            final targetMs = _strictSeekTargetMs;
+            _strictSeekTargetMs = -1;
+            unawaited(
+              player.command([
+                'seek',
+                (targetMs * 0.001).toStringAsFixed(3),
+                'absolute+exact',
+              ]),
+            );
+          } else if (posMs >= _strictSeekTargetMs ||
+              posMs > _strictSeekFromMs + 500) {
+            _strictSeekTargetMs = -1;
+          }
+        }
         final ticks = _positionClock.elapsedTicks;
         if (ticks >= _nextStatsSampleTick) {
           _nextStatsSampleTick = ticks + _statsSampleTicks;
@@ -2290,6 +2308,9 @@ class PlPlayerController
     _subscriptions = null;
   }
 
+  int _strictSeekTargetMs = -1;
+  int _strictSeekFromMs = 0;
+
   void _cancelSubForSeek() {
     if (_subForSeek != null) {
       _subForSeek!.cancel();
@@ -2298,13 +2319,36 @@ class PlPlayerController
   }
 
   Future<void> seek(Duration position, {bool isSeek = false}) async {
+    _strictSeekTargetMs = -1;
+    final player = _videoPlayerController;
     if (isSeek) {
       /// 拖动进度条调节时，不等待第一帧，防止抖动
-      await _videoPlayerController?.stream.buffer.first;
+      await player?.stream.buffer.first;
     }
     danmakuController?.clear();
+    if (player == null) return;
     try {
-      await _videoPlayerController?.seek(position);
+      if (!Pref.hrSeek && !player.state.completed) {
+        final targetMs = position.inMilliseconds;
+        final fromMs = player.state.position.inMilliseconds;
+        final mode = Pref.hrSeekFallbackMode;
+        if (mode == 1) {
+          final d = targetMs - fromMs;
+          if (d != 0 && (d < 0 ? -d : d) <= Pref.hrSeekFallbackSpanMs) {
+            await player.command([
+              'seek',
+              (targetMs * 0.001).toStringAsFixed(3),
+              'absolute+exact',
+            ]);
+            _updateIOSPip(position);
+            return;
+          }
+        } else if (mode == 2 && targetMs > fromMs) {
+          _strictSeekFromMs = fromMs;
+          _strictSeekTargetMs = targetMs;
+        }
+      }
+      await player.seek(position);
       _updateIOSPip(position);
     } catch (e) {
       if (kDebugMode) debugPrint('seek failed: $e');
@@ -3501,6 +3545,7 @@ class PlPlayerController
     _timer?.cancel();
     _weakWifiBufferTimer?.cancel();
     _weakWifiBufferTimer = null;
+    _strictSeekTargetMs = -1;
     onWeakWifiReload = null;
     onCdnFallback = null;
     onRefreshPlayUrl = null;

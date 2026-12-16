@@ -300,12 +300,6 @@ abstract final class Pref {
   static int get orientationOverlay =>
       _setting.get(SettingBoxKey.orientationOverlay, defaultValue: 0);
 
-  static bool get hideStatusBar =>
-      _setting.get(SettingBoxKey.hideStatusBar, defaultValue: false);
-
-  static bool get hideNavBar =>
-      _setting.get(SettingBoxKey.hideNavBar, defaultValue: false);
-
   static bool get gravityFollowSystemLock =>
       _setting.get(SettingBoxKey.gravityFollowSystemLock, defaultValue: true);
 
@@ -753,6 +747,12 @@ abstract final class Pref {
 
   static bool get hrSeek =>
       _setting.get(SettingBoxKey.hrSeek, defaultValue: false);
+
+  static int get hrSeekFallbackMode =>
+      _setting.get(SettingBoxKey.hrSeekFallbackMode, defaultValue: 1);
+
+  static int get hrSeekFallbackSpanMs =>
+      _setting.get(SettingBoxKey.hrSeekFallbackSpanMs, defaultValue: 5500);
 
   static String get autosync => _setting.get(
     SettingBoxKey.autosync,

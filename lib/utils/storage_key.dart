@@ -37,6 +37,8 @@ abstract final class SettingBoxKey {
       operatingRateFromSpeed = 'operatingRateFromSpeed',
       decoderFramedrop = 'decoderFramedrop',
       hrSeek = 'hrSeek',
+      hrSeekFallbackMode = 'hrSeekFallbackMode',
+      hrSeekFallbackSpanMs = 'hrSeekFallbackSpanMs',
       muteAboveSpeed = 'muteAboveSpeed',
       hwdecWatchWords = 'hwdecWatchWords',
       hwdecWatchWhitelist = 'hwdecWatchWhitelist',

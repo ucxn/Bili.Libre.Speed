@@ -174,11 +174,9 @@ packages:
   brother_orientation:
     dependency: "direct main"
     description:
-      path: "."
-      ref: Bro-Tech
-      resolved-ref: "8576666fd2440195f6385c7eae07327bc237478a33932fbae92285411465ec27"
-      url: "https://github.com/ucxn/flutter-rotate.git"
-    source: git
+      path: "../flutter-rotate"
+      relative: true
+    source: path
     version: "0.1.0"
   brotli:
     dependency: "direct main"
