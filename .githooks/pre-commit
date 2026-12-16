@@ -1,0 +1,35 @@
+#!/usr/bin/perl
+use strict;
+use warnings;
+
+open my $diff_fh, '-|', 'git', 'diff', '--cached', '--numstat', '--no-renames', '--diff-filter=ACM', '-z'
+  or die "pre-commit: failed to run git diff: $!\n";
+binmode $diff_fh;
+local $/ = "\0";
+
+my @to_add;
+while (my $entry = <$diff_fh>) {
+  chomp $entry;
+  my ($added, $deleted, $path) = split /\t/, $entry, 3;
+  next unless defined $path && length $path;
+  next if $added eq '-' && $deleted eq '-';
+  next if $path =~ /\.(?:patch|diff)$/i;
+  next if !-f $path || -l $path;
+
+  open my $in, '<:raw', $path or next;
+  local $/;
+  my $data = <$in>;
+  close $in;
+  next unless defined $data && $data =~ s/[\r\n]+\z//;
+
+  open my $out, '>:raw', $path or die "pre-commit: failed to write $path: $!\n";
+  print {$out} $data;
+  close $out;
+  push @to_add, $path;
+}
+close $diff_fh;
+
+if (@to_add) {
+  system('git', 'add', '--', @to_add) == 0
+    or die "pre-commit: failed to re-stage cleaned files\n";
+}

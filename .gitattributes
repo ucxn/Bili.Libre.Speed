@@ -1,1 +1,3 @@
 *.patch text eol=lf
+.githooks/* text eol=lf
+.githooks/* text eol=lf
