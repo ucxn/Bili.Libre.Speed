@@ -261,11 +261,12 @@ void main() async {
   if (PlatformUtils.isMobile) {
     applyStartupSystemBar();
     SystemChrome.setSystemUIOverlayStyle(
-      const SystemUiOverlayStyle(
+      SystemUiOverlayStyle(
         systemNavigationBarColor: Colors.transparent,
         systemNavigationBarDividerColor: Colors.transparent,
         statusBarColor: Colors.transparent,
-        systemNavigationBarContrastEnforced: false,
+        systemNavigationBarContrastEnforced:
+            OrientationPref.androidNavBarContrast == 1,
       ),
     );
     if (Platform.isAndroid) {

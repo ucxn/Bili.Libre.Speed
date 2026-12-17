@@ -424,13 +424,18 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
       if (exitFlag) {
         if (autoExitFullscreen) {
-          plPlayerController!.triggerFullScreen(
-            status: false,
-            exitCause: FullscreenExitCause.playbackAuto,
-          );
-          if (plPlayerController!.controlsLock.value) {
-            plPlayerController!.onLockControl(false);
-          }
+          final ctrl = plPlayerController!;
+          final wasLocked = ctrl.controlsLock.value;
+          ctrl
+              .triggerFullScreen(
+                status: false,
+                exitCause: FullscreenExitCause.playbackAuto,
+              )
+              .whenComplete(() {
+                if (wasLocked && ctrl.controlsLock.value) {
+                  ctrl.onLockControl(false);
+                }
+              });
         } else {
           if (plPlayerController!.controlsLock.value &&
               (!Platform.isAndroid || !AndroidHelper.isPipMode)) {
@@ -470,7 +475,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       ..addPositionListener(positionListener);
     if (plPlayerController.preInitPlayer) {
       if (plPlayerController.allowsAutoFullScreen(Pref.autoFullscreenMode)) {
-        plPlayerController.triggerFullScreen();
+        plPlayerController.triggerFullScreen(
+          cause: FullscreenEntryCause.playbackAuto,
+        );
       }
       return plPlayerController.play();
     } else {

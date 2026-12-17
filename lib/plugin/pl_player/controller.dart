@@ -3339,13 +3339,13 @@ class PlPlayerController
         }
       } else {
         if (PlatformUtils.isMobile) {
-          if (!removeSafeAreaFor(portrait: !_currentSystemLandscape)) {
-            showSystemBar();
-          }
           await resetScreenRotation(
             exitCause: exitCause,
             triggerOrientation: triggerOrientation,
           );
+          if (!removeSafeAreaFor(portrait: !_currentSystemLandscape)) {
+            showSystemBar();
+          }
         } else {
           exitDesktopFullScreen();
         }
@@ -3547,7 +3547,7 @@ class PlPlayerController
     }
 
     _playerCount = 0;
-    if (anyRemoveSafeArea) {
+    if (anyRemoveSafeArea || isFullScreen.value) {
       showSystemBar();
     }
     danmakuController = null;

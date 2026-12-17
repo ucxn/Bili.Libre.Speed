@@ -69,7 +69,6 @@ abstract final class SettingBoxKey {
       bedNightSlot = 'bedNightSlot',
       orientationOverlay = 'orientationOverlay',
       hideStatusBar = 'hideStatusBar',
-      hideNavBar = 'hideNavBar',
       orientationFullscreenTrigger = 'orientationFullscreenTrigger',
       orientationTriggerSource = 'orientationTriggerSource',
       exitOrientationMode = 'exitOrientationMode',

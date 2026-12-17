@@ -1,4 +1,6 @@
 import 'package:PiliBro/utils/extension/theme_ext.dart';
+import 'package:brother_orientation/brother_orientation.dart'
+    show OrientationPref;
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 
@@ -25,7 +27,8 @@ class SimpleAppBar extends StatelessWidget {
         statusBarBrightness: statusBarBrightness,
         statusBarIconBrightness: statusBarIconBrightness,
         statusBarColor: Colors.transparent,
-        systemStatusBarContrastEnforced: false,
+        systemStatusBarContrastEnforced:
+            OrientationPref.androidStatusBarContrast == 1,
         systemNavigationBarColor: Colors.transparent,
         systemNavigationBarIconBrightness: brightness.reverse,
       ),

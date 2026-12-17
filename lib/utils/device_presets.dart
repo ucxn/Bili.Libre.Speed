@@ -113,6 +113,8 @@ abstract final class DevicePresets {
       SettingBoxKey.angleDegrees: 30,
       SettingBoxKey.exitOrientationMode: ExitOrientationMode.lockPlayer.index,
       SettingBoxKey.finalDirectionMask: 0,
+      SettingBoxKey.advancedAppInitialOrientation:
+          AppInitialOrientation.system.index,
       SettingBoxKey.advancedAppRotationMode:
           AppRotationMode.followSystem.index,
       SettingBoxKey.advancedWindowedPlayerRotationMode:
