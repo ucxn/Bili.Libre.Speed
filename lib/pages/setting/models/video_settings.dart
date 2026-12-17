@@ -218,6 +218,13 @@ List<SettingsModel> get videoSettings => [
     onTap: _showBufferSecDialog,
   ),
   NormalModel(
+    title: '缓冲补水间隔',
+    leading: const Icon(Icons.hourglass_bottom_outlined),
+    getSubtitle: () =>
+        '当前：${Pref.bufferHysteresisSec}s。满缓冲后掉够此时长再重新拉取（此选项即mpv的--demuxer-hysteresis-secs），实际不超过当前缓冲时长的一半；填0关闭休眠、随播随补',
+    onTap: _showBufferHysteresisSecDialog,
+  ),
+  NormalModel(
     title: '真蜂窝缓冲大小',
     leading: const Icon(Icons.signal_cellular_alt),
     getSubtitle: () =>
@@ -844,6 +851,18 @@ void _showBufferSecDialog(BuildContext context, VoidCallback setState) =>
       title: '缓冲时长',
       suffix: 's',
     );
+
+void _showBufferHysteresisSecDialog(
+  BuildContext context,
+  VoidCallback setState,
+) => _showDecimalDialog(
+  context,
+  setState,
+  key: SettingBoxKey.bufferHysteresisSec,
+  defVal: Pref.bufferHysteresisSec,
+  title: '缓冲补料间隔',
+  suffix: 's',
+);
 
 void _showCellularBufferSizeDialog(
   BuildContext context,

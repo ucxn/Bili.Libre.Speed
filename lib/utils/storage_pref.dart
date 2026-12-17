@@ -1481,6 +1481,9 @@ abstract final class Pref {
   static double get bufferSec =>
       _setting.get(SettingBoxKey.bufferSec, defaultValue: 1008.0);
 
+  static double get bufferHysteresisSec =>
+      _setting.get(SettingBoxKey.bufferHysteresisSec, defaultValue: 54.0);
+
   // 真蜂窝专用：即使蜂窝被质量策略判为“等效宽带”，仍使用这里的
   // 缓冲参数，以免高质量蜂窝因为大缓存额外消耗流量。
   static double get bufferSizeCellular =>
@@ -1517,10 +1520,12 @@ abstract final class Pref {
       _ => (bufferSize, bufferSec),
     };
     final bufSiz = (sizeMiB * 0x100000).round().toString();
+    final half = secs * 0.5;
+    final hyst = bufferHysteresisSec;
     return {
       'cache': 'yes',
       'cache-secs': '$secs',
-      'demuxer-hysteresis-secs': '${secs * 0.6666666666666666}',
+      'demuxer-hysteresis-secs': '${hyst < half ? hyst : half}',
       'demuxer-max-bytes': bufSiz,
       'demuxer-max-back-bytes': bufSiz,
     };

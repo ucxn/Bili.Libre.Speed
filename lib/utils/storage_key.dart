@@ -23,6 +23,7 @@ abstract final class SettingBoxKey {
       audioOutput = 'audioOutput',
       bufferSize = 'bufferSize',
       bufferSec = 'bufferSec',
+      bufferHysteresisSec = 'bufferHysteresisSec',
       bufferSizeCellular = 'bufferSizeCellular',
       bufferSecCellular = 'bufferSecCellular',
       bufferSizeWeak = 'bufferSizeWeak',
