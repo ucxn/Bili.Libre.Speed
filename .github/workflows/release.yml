@@ -455,11 +455,95 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  ios:
-    name: iOS
+  ios_arm:
+    name: iOS (ARM preferred)
     needs: validate
     if: ${{ inputs.build_ios }}
     runs-on: macos-26
+    continue-on-error: true
+    outputs:
+      runner_started: ${{ steps.runner_marker.outputs.started }}
+      build_succeeded: ${{ steps.build_success.outputs.succeeded }}
+    steps:
+      - name: Mark ARM runner started
+        id: runner_marker
+        shell: bash
+        run: echo "started=true" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Sync BroTech companion files
+        if: ${{ inputs.tag != '' }}
+        shell: bash
+        run: tool/sync_brotech.sh
+
+      - name: Read Flutter version
+        id: flutter_ver
+        shell: bash
+        run: |
+          ver=$(sed -nE "s/^[[:space:]]*flutter:[[:space:]]*['\"]?([^'\"#[:space:]]+).*/\1/p" pubspec.yaml | head -n 1)
+          [ -n "$ver" ] || { echo "Flutter version not found in pubspec.yaml"; exit 1; }
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ steps.flutter_ver.outputs.version }}
+          cache: ${{ inputs.tag == '' }}
+
+      - name: Set and Extract version
+        shell: pwsh
+        env:
+          BUILD_NUMBER_OVERRIDE: ${{ inputs.build_number }}
+          RELEASE_TAG_OVERRIDE: ${{ inputs.tag }}
+          WORKFLOW_START_IOS: ${{ needs.validate.outputs.ios_ts }}
+        run: lib/scripts/build.ps1 ios
+
+      - name: Apply Patch
+        shell: pwsh
+        run: lib/scripts/patch.ps1 iOS
+
+      - name: Build iOS
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter build ios --release --no-codesign --dart-define-from-file=pili_release.json --no-pub
+          SEVENZIP=$(command -v 7zz || command -v 7z || true)
+          if [ -z "$SEVENZIP" ]; then
+            HOMEBREW_NO_AUTO_UPDATE=1 brew install sevenzip
+            SEVENZIP=$(command -v 7zz || command -v 7z)
+          fi
+          rm -rf ipa_stage
+          mkdir -p ipa_stage/Payload
+          cp -a build/ios/iphoneos/Runner.app ipa_stage/Payload/
+          find ipa_stage/Payload/Runner.app/Frameworks -type d -name "*.framework" -exec codesign --force --sign - --preserve-metadata=identifier,entitlements {} \;
+          (cd ipa_stage && "$SEVENZIP" a -tzip -mx=9 -mfb=258 -mpass=15 -mmt=on "../PiliBro_ios_${{ env.artifact_version }}.ipa" Payload/Runner.app)
+
+      - name: Upload iOS
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-ios
+          path: PiliBro_ios_*.ipa
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Mark iOS build succeeded
+        id: build_success
+        if: ${{ success() }}
+        shell: bash
+        run: echo "succeeded=true" >> "$GITHUB_OUTPUT"
+
+  ios_intel_fallback:
+    name: iOS (Intel fallback)
+    needs: [validate, ios_arm]
+    if: ${{ !cancelled() && inputs.build_ios && needs.validate.result == 'success' && needs.ios_arm.outputs.runner_started != 'true' }}
+    runs-on: macos-26-intel
+    outputs:
+      build_succeeded: ${{ steps.build_success.outputs.succeeded }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -521,6 +605,31 @@ jobs:
           path: PiliBro_ios_*.ipa
           if-no-files-found: error
           retention-days: 7
+
+      - name: Mark iOS build succeeded
+        id: build_success
+        if: ${{ success() }}
+        shell: bash
+        run: echo "succeeded=true" >> "$GITHUB_OUTPUT"
+
+  ios:
+    name: iOS
+    needs: [validate, ios_arm, ios_intel_fallback]
+    if: ${{ !cancelled() && inputs.build_ios && needs.validate.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm an iOS build succeeded
+        shell: bash
+        env:
+          ARM_BUILD_SUCCEEDED: ${{ needs.ios_arm.outputs.build_succeeded }}
+          INTEL_BUILD_SUCCEEDED: ${{ needs.ios_intel_fallback.outputs.build_succeeded }}
+        run: |
+          if [[ "$ARM_BUILD_SUCCEEDED" == "true" || "$INTEL_BUILD_SUCCEEDED" == "true" ]]; then
+            echo "iOS build succeeded."
+          else
+            echo "::error::The ARM runner started but the build failed, or the Intel fallback failed."
+            exit 1
+          fi
 
   mac:
     name: macOS
