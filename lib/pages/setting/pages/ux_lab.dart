@@ -7,7 +7,6 @@ import 'package:PiliBro/pages/setting/models/play_settings.dart';
 import 'package:PiliBro/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliBro/pages/video/controller.dart';
 import 'package:PiliBro/plugin/pl_player/models/hwdec_type.dart';
-import 'package:PiliBro/utils/device_utils.dart';
 import 'package:PiliBro/utils/platform_utils.dart';
 import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/storage_key.dart';
@@ -117,7 +116,7 @@ class _UxLabPageState extends State<UxLabPage> {
   Future<void> _pickAutoFullscreen() async {
     final options = <(int, String)>[
       (0, '关闭'),
-      if (Platform.isAndroid && DeviceUtils.sdkInt > 33) (1, '节省性能方案（原生系统回调高性能）'),
+      if (OrientationPolicy.supportsProposedRotation) (1, '节省性能方案（原生系统回调高性能）'),
       (2, '兼容性方案 — 适用广，商业APP最爱'),
     ];
     final idx = await showDialog<int>(

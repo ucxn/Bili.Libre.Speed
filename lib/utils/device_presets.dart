@@ -3,7 +3,6 @@ import 'dart:io' show Platform;
 import 'package:PiliBro/plugin/pl_player/models/audio_output_type.dart';
 import 'package:PiliBro/plugin/pl_player/models/auto_fullscreen_mode.dart';
 import 'package:PiliBro/plugin/pl_player/models/hwdec_type.dart';
-import 'package:PiliBro/utils/device_utils.dart';
 import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/storage_key.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
@@ -56,7 +55,7 @@ abstract final class DevicePresets {
     ]);
     await _apply(
     {
-      if (Platform.isAndroid && DeviceUtils.sdkInt > 33) ...{
+      if (OrientationPolicy.supportsProposedRotation) ...{
         SettingBoxKey.orientationPolicyMode:
             OrientationPolicyMode.brotherTech.index,
         SettingBoxKey.autoPlayEnable: true,
@@ -76,7 +75,7 @@ abstract final class DevicePresets {
           WindowedPlayerRotationMode.followSystem.index,
       SettingBoxKey.fullScreenMode: FullScreenMode.auto.index,
       SettingBoxKey.fullScreenRotationSource:
-          FullScreenRotationSource.followSystem.index,
+          FullScreenRotationSource.followWindowed.index,
       SettingBoxKey.fullScreenAllowedOrientation:
           FullScreenAllowedOrientation.all.index,
       SettingBoxKey.gravityFollowSystemLock: false,
@@ -146,7 +145,7 @@ abstract final class DevicePresets {
   );
 
   static Future<void> applyFoldable({bool applyNow = true}) {
-    final signal = Platform.isAndroid && DeviceUtils.sdkInt > 33
+    final signal = OrientationPolicy.supportsProposedRotation
         ? BrotherOrientationSignalMask.proposedSystem
         : BrotherOrientationSignalMask.window;
     return _apply(
@@ -164,7 +163,7 @@ abstract final class DevicePresets {
             WindowedPlayerRotationMode.followSystem.index,
         SettingBoxKey.fullScreenMode: FullScreenMode.ratio.index,
         SettingBoxKey.fullScreenRotationSource:
-            FullScreenRotationSource.followSystem.index,
+            FullScreenRotationSource.followWindowed.index,
         SettingBoxKey.fullScreenAllowedOrientation:
             FullScreenAllowedOrientation.all.index,
         SettingBoxKey.gravityFollowSystemLock: true,
@@ -247,7 +246,7 @@ abstract final class DevicePresets {
             WindowedPlayerRotationMode.keepCurrent.index,
         SettingBoxKey.fullScreenMode: FullScreenMode.none.index,
         SettingBoxKey.fullScreenRotationSource:
-            FullScreenRotationSource.keepCurrent.index,
+            FullScreenRotationSource.followWindowed.index,
         SettingBoxKey.fullScreenAllowedOrientation:
             FullScreenAllowedOrientation.entryExact.index,
         SettingBoxKey.gravityFollowSystemLock: false,

@@ -807,7 +807,7 @@ class PlPlayerController
           : _orientationPlan.manualExitConfirmationEnabled);
 
   bool get _supportsProposedRotation =>
-      Platform.isAndroid && DeviceUtils.sdkInt > 33;
+      OrientationPolicy.supportsProposedRotation;
 
   bool get _manualConfirmationUsesProposedSystem =>
       _supportsProposedRotation &&
@@ -3328,6 +3328,7 @@ class PlPlayerController
 
     switch (plan.fullScreenRotationSource) {
       case FullScreenRotationSource.keepCurrent:
+      case FullScreenRotationSource.followWindowed:
         if (!_entryDirectionApplied) await lockedMode();
         return;
       case FullScreenRotationSource.appGravity:

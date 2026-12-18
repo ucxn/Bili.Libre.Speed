@@ -271,7 +271,7 @@ abstract final class Pref {
   static FullScreenRotationSource get fullScreenRotationSource =>
       FullScreenRotationSource.values[_setting.get(
         SettingBoxKey.fullScreenRotationSource,
-        defaultValue: FullScreenRotationSource.followSystem.index,
+        defaultValue: FullScreenRotationSource.followWindowed.index,
       )];
 
   static FullScreenAllowedOrientation get fullScreenAllowedOrientation =>
