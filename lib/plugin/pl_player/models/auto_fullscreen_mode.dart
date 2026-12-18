@@ -25,7 +25,8 @@ enum AutoFullscreenMode implements EnumWithLabel {
     landscape => screenLandscape,
     sameAxis => screenLandscape != videoVertical,
     always => true,
-    physicalLandscape => physicalLandscape ?? screenLandscape,
+    AutoFullscreenMode.physicalLandscape =>
+      physicalLandscape ?? screenLandscape,
     physicalMismatchLandscape =>
       !screenLandscape && (physicalLandscape ?? false),
     physicalSameAxis => (physicalLandscape ?? screenLandscape) != videoVertical,
