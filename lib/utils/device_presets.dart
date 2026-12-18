@@ -77,6 +77,11 @@ abstract final class DevicePresets {
             OrientationPolicyMode.advanced.index,
         SettingBoxKey.advancedAppInitialOrientation:
             AppInitialOrientation.portraitUp.index,
+        if (Platform.isIOS) ...{
+          SettingBoxKey.advancedGravityFollowSystemLock: false,
+          SettingBoxKey.advancedFullScreenRotationSource:
+              FullScreenRotationSource.appGravity.index,
+        },
       },
       SettingBoxKey.horizontalScreen: false,
       SettingBoxKey.keyboardControl: true,

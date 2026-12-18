@@ -25,6 +25,7 @@ import 'package:PiliBro/utils/connectivity_utils.dart';
 import 'package:PiliBro/utils/cross_isp_ipv6.dart';
 import 'package:PiliBro/utils/date_utils.dart';
 import 'package:PiliBro/utils/desktop/calc_window_position.dart';
+import 'package:PiliBro/utils/device_presets.dart';
 import 'package:PiliBro/utils/device_utils.dart';
 import 'package:PiliBro/utils/extension/core_palettes_ext.dart';
 import 'package:PiliBro/utils/extension/theme_ext.dart';
@@ -216,8 +217,14 @@ void main() async {
   if (!PlatformUtils.isMobile) BedOverlay.sync(Pref.orientationOverlay);
 
   var showFirstRunDeviceSetup = false;
-  if (Platform.isAndroid && due != null && due < 1) {
-    showFirstRunDeviceSetup = await FirstRunDeviceSetup.prepare();
+  if (due != null && due < 1) {
+    if (Platform.isAndroid) {
+      showFirstRunDeviceSetup = await FirstRunDeviceSetup.prepare();
+    } else if (Platform.isIOS) {
+      await (DeviceUtils.isTablet
+          ? DevicePresets.applyTablet(applyNow: false)
+          : DevicePresets.applyPhone(applyNow: false));
+    }
   }
 
   await Future.wait([

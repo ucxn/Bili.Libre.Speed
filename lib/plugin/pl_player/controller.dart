@@ -745,6 +745,7 @@ class PlPlayerController
   bool? _systemLandscape;
   bool? _proposedLandscape;
   bool? _gravityLandscape;
+  bool _gravitySeen = false;
   bool _observingSystemOrientation = false;
   int _fullScreenAllowedMask = OrientationMask.all;
   bool _entryDirectionApplied = false;
@@ -998,6 +999,7 @@ class PlPlayerController
     _orientationListener = null;
     _orientation = null;
     _gravityLandscape = null;
+    _gravitySeen = false;
     OrientationPlatform.clearGravityListening();
   }
 
@@ -1139,9 +1141,15 @@ class PlPlayerController
 
 
   void _onOrientationChanged(int rotation) {
+    if (rotation < 0) {
+      _gravitySeen = true;
+      return;
+    }
     final orientation = DeviceOrientation.values[rotation];
     _orientation = orientation;
-    if (Platform.isIOS && !visible) return;
+    if (!visible && Platform.isIOS) return;
+    final initial = !_gravitySeen;
+    _gravitySeen = true;
     final previousLandscape = _gravityLandscape;
     _gravityLandscape = rotation == 1 || rotation == 3;
 
@@ -1180,7 +1188,7 @@ class PlPlayerController
         _evaluateOrientationTrigger(
           signal: BrotherOrientationSignalMask.appGravity,
           triggerOrientation: orientation,
-          initial: previousLandscape == null,
+          initial: initial,
         );
       }
       if (applyRuntime && !_fsProcessing) {
@@ -1210,7 +1218,7 @@ class PlPlayerController
     if (previousLandscape != _gravityLandscape) {
       _evaluateOrientationTrigger(
         signal: BrotherOrientationSignalMask.appGravity,
-        initial: previousLandscape == null,
+        initial: initial,
       );
     }
     if (applyRuntime && !_fsProcessing && isFullScreen.value) {

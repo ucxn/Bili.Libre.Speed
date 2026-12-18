@@ -26,8 +26,8 @@ abstract final class LoginHttp {
     'content-type': 'application/x-www-form-urlencoded; charset=utf-8',
   };
 
-  static const _deviceName = '${BiliDevice.brand}${BiliDevice.model}';
-  static const _devicePlatform =
+  static String get _deviceName => '${BiliDevice.brand}${BiliDevice.model}';
+  static String get _devicePlatform =>
       'Android${BiliDevice.osVer}${BiliDevice.brand}${BiliDevice.model}';
 
   @pragma('vm:notify-debugger-on-exception')

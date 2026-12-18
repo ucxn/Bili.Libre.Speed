@@ -225,10 +225,15 @@ class _LiveRoomPageState extends State<LiveRoomPage>
         _liveRoomController
           ..refreshMsgIfNeeded()
           ..startLiveTimer();
+        if (plPlayerController.playerStatus.isPlaying) {
+          _liveRoomController.startLiveMsg();
+        }
         plPlayerController.showDanmaku = true;
       }
     } else if (state == .paused) {
-      _liveRoomController.cancelLiveTimer();
+      _liveRoomController
+        ..cancelLiveTimer()
+        ..closeLiveMsg();
       plPlayerController
         ..showDanmaku = false
         ..danmakuController?.clear();

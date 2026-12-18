@@ -641,7 +641,7 @@ class AudioController extends GetxController
 
   Future<void> _onOpenMedia(
     String url, {
-    String ua = phoneUserAgent,
+    String? ua,
     String? referer,
     http_model.Volume? volume,
     bool autoplay = true,
@@ -653,7 +653,7 @@ class AudioController extends GetxController
     if (player != null) {
       if (!isOffline) {
         player.setMediaHeader(
-          userAgent: ua,
+          userAgent: ua ?? phoneUserAgent,
           // mpv cannot clear referer option
           headers: {'Referer': ?referer},
         );

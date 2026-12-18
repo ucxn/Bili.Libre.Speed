@@ -456,7 +456,16 @@ final class TrafficStatsService with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
+      if (Platform.isAndroid) {
+        _timer?.cancel();
+        _timer = null;
+      }
       _sample().then((_) => flush());
+    } else if (state == AppLifecycleState.resumed) {
+      if (Platform.isAndroid && _box != null && _timer == null) {
+        unawaited(_sample());
+        _startTimer();
+      }
     }
   }
 

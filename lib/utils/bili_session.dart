@@ -149,19 +149,19 @@ abstract final class BiliSession {
             '${BiliDevice.screenWidth},${BiliDevice.screenHeight},'
             '${BiliDevice.densityDpi}',
           )
-          ..string(19, 'Qualcomm Technologies, Inc KALAMA')
+          ..string(19, BiliDevice.soc)
           ..int64(21, 259200000 + _uptime.elapsedMilliseconds)
           ..string(22, '000')
           ..string(23, '46000')
           ..string(24, 'WIFI')
           ..int64(25, totalMem)
           ..int64(27, 3187200)
-          ..string(28, 'Qualcomm')
+          ..string(28, BiliDevice.socVendor)
           ..int64(30, 128)
           ..map(31, {
             'ro.product.device': BiliDevice.device,
             'ro.build.fingerprint': BiliDevice.fingerprint,
-            'ro.product.manufacturer': BiliDevice.brand,
+            'ro.product.manufacturer': BiliDevice.manufacturer,
             'ro.build.display.id': BiliDevice.displayId,
           })
           ..string(35, 'android')
@@ -194,7 +194,7 @@ abstract final class BiliSession {
           ..int64(95, 1)
           ..string(96, 'touchid')
           ..int64(97, now)
-          ..string(108, 'OS3.0.308.0')
+          ..string(108, BiliDevice.romVer)
           ..boolean(112, true)
           ..string(113, 'Li-poly')
           ..int64(114, 300)

@@ -191,7 +191,18 @@ abstract final class PlaybackStatsService {
         _settlePageDwell(now);
         _settleCommentPanel(now);
         _appForeground = state == .resumed;
-        if (!_appForeground) unawaited(flush());
+        if (_appForeground) {
+          _flushTimer ??= Timer.periodic(
+            _flushInterval,
+            (_) => unawaited(flush()),
+          );
+        } else {
+          if (state == .paused || state == .detached) {
+            _flushTimer?.cancel();
+            _flushTimer = null;
+          }
+          unawaited(flush());
+        }
       },
     );
   }

@@ -241,7 +241,9 @@ class MainActivity : AudioServiceActivity() {
 
     override fun onDestroy() {
         stopDefaultDataSub()
-        stopService(Intent(this, com.ryanheise.audioservice.AudioService::class.java))
+        if (isFinishing) {
+            stopService(Intent(this, com.ryanheise.audioservice.AudioService::class.java))
+        }
         super.onDestroy()
     }
 

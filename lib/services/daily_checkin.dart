@@ -16,7 +16,7 @@ abstract final class DailyCheckin {
 
   static Options _form([Map<String, String>? headers]) => Options(
     contentType: Headers.formUrlEncodedContentType,
-    headers: headers,
+    headers: {'user-agent': BrowserUa.mob, ...?headers},
     extra: {'account': Accounts.main},);
 
   static Future<void> _playUrl(String bvid, int cid) async {
@@ -141,11 +141,12 @@ abstract final class DailyCheckin {
   }
 
   static final _done = RegExp(
-    '已签|重复|duplicate|already|余额不足',
+    '已签|重复|duplicate|already|余额不足|最多能兑换',
     caseSensitive: false,);
 
   // 返回 null 表示成功或今天已做过，否则是给人看的失败原因
   static String? _check(String name, Response res, [int? doneCode]) {
+    if ((res.statusCode ?? -1) < 0) throw '';
     final data = res.data;
     final code = data is Map ? data['code'] : null;
     final msg = data is Map ? '${data['message'] ?? data['msg'] ?? ''}' : '';
@@ -160,12 +161,13 @@ abstract final class DailyCheckin {
   // 漫画是 Twirp 接口：出错时 body 是 {"code":"字符串","msg":"..."}，成功时 body 为空或非对象。
   // 放行所有状态码让 body 原样回来，按协议判断
   static String? _mangaCheck(String name, Response res) {
+    final status = res.statusCode ?? -1;
+    if (status < 0) throw '';
     final data = res.data;
     if (data is Map && data['code'] is String) {
       final msg = '${data['msg'] ?? ''}';
       return msg.contains(_done) ? null : '$name失败：${data['code']} $msg';
     }
-    final status = res.statusCode ?? 0;
     return status > 199 && status < 300 ? null : '$name失败：$status';
   }
 
