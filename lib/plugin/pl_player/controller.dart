@@ -2922,23 +2922,37 @@ class PlPlayerController
   Future<void>? _applyAxisOrientation(int mask) {
     final filtered = _orientationPlan.filterMask(mask);
     if (filtered == 0) return null;
-    _entryDirectionApplied = true;
-    if (mask == OrientationMask.portrait) {
-      if (_orientation == DeviceOrientation.portraitDown &&
-          filtered & OrientationMask.portraitDown != 0) {
-        return portraitDownMode();
+    return _applyAxisOrientationAsync(mask, filtered);
+  }
+
+  Future<void> _applyAxisOrientationAsync(int mask, int filtered) async {
+    final physical = _orientation;
+    final physicalBit =
+        physical == null ? 0 : OrientationPolicy.orientationBit(physical);
+    final windowBit = await OrientationPlatform.currentOrientationBit();
+    if (windowBit != null && filtered & windowBit != 0) {
+      if (physicalBit != 0 &&
+          physicalBit != windowBit &&
+          filtered & physicalBit != 0) {
+        _entryDirectionApplied = true;
+        await _applyConcreteOrientation(physical!);
       }
-      return filtered == OrientationMask.portraitDown
+      return;
+    }
+    _entryDirectionApplied = true;
+    if (physicalBit != 0 && filtered & physicalBit != 0) {
+      await _applyConcreteOrientation(physical!);
+      return;
+    }
+    if (mask == OrientationMask.portrait) {
+      await (filtered == OrientationMask.portraitDown
           ? portraitDownMode()
-          : portraitUpMode();
+          : portraitUpMode());
+      return;
     }
-    if (_orientation == DeviceOrientation.landscapeRight &&
-        filtered & OrientationMask.landscapeRight != 0) {
-      return landscapeRightMode();
-    }
-    return filtered == OrientationMask.landscapeRight
+    await (filtered == OrientationMask.landscapeRight
         ? landscapeRightMode()
-        : landscapeLeftMode();
+        : landscapeLeftMode());
   }
 
   Future<void>? _applyConcreteOrientation(DeviceOrientation orientation) {
@@ -3517,13 +3531,28 @@ class PlPlayerController
       );
       return;
     }
-    await switch (_orientationPlan.exitMode) {
-      ExitOrientationMode.restoreApp => OrientationPolicy.restoreApp(),
-      ExitOrientationMode.keepPlayer => OrientationPolicy.applyWindowedRuntime(
+    switch (_orientationPlan.exitMode) {
+      case ExitOrientationMode.restoreApp:
+        await OrientationPolicy.restoreApp();
+        if (_orientationPlan.windowedRotation ==
+                WindowedPlayerRotationMode.followSystem ||
+            _orientationPlan.windowedRotation ==
+                WindowedPlayerRotationMode.alwaysAuto) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!isFullScreen.value && _playerCount > 0) {
+              OrientationPolicy.applyWindowedRuntime(
+                _orientationPlan.windowedRotation,
+              );
+            }
+          });
+        }
+      case ExitOrientationMode.keepPlayer:
+        await OrientationPolicy.applyWindowedRuntime(
           _orientationPlan.windowedRotation,
-        ),
-      ExitOrientationMode.lockPlayer => lockedMode() ?? Future<void>.value(),
-    };
+        );
+      case ExitOrientationMode.lockPlayer:
+        await lockedMode();
+    }
   }
 
   void onCloseAll() {

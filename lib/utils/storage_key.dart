@@ -57,6 +57,7 @@ abstract final class SettingBoxKey {
       controlsLockOrientation = 'controlsLockOrientation',
       appInitialOrientation = 'appInitialOrientation',
       appRotationMode = 'appRotationMode',
+      windowedPlayerRotationMode = 'windowedPlayerRotationMode',
       fullScreenRotationSource = 'fullScreenRotationSource',
       fullScreenAllowedOrientation = 'fullScreenAllowedOrientation',
       gravityFollowSystemLock = 'gravityFollowSystemLock',

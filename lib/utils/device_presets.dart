@@ -70,8 +70,10 @@ abstract final class DevicePresets {
       SettingBoxKey.horizontalScreen: false,
       SettingBoxKey.keyboardControl: true,
       SettingBoxKey.autoFullscreenMode: AutoFullscreenMode.off.index,
-      SettingBoxKey.appInitialOrientation: AppInitialOrientation.system.index,
-      SettingBoxKey.appRotationMode: AppRotationMode.followSystem.index,
+      SettingBoxKey.appInitialOrientation: AppInitialOrientation.portraitUp.index,
+      SettingBoxKey.appRotationMode: AppRotationMode.lockInitial.index,
+      SettingBoxKey.windowedPlayerRotationMode:
+          WindowedPlayerRotationMode.followSystem.index,
       SettingBoxKey.fullScreenMode: FullScreenMode.auto.index,
       SettingBoxKey.fullScreenRotationSource:
           FullScreenRotationSource.keepCurrent.index,
@@ -199,6 +201,8 @@ abstract final class DevicePresets {
         SettingBoxKey.appInitialOrientation:
             AppInitialOrientation.landscape.index,
         SettingBoxKey.appRotationMode: AppRotationMode.lockInitial.index,
+        SettingBoxKey.windowedPlayerRotationMode:
+            WindowedPlayerRotationMode.keepCurrent.index,
         SettingBoxKey.fullScreenMode: FullScreenMode.none.index,
         SettingBoxKey.fullScreenRotationSource:
             FullScreenRotationSource.keepCurrent.index,
