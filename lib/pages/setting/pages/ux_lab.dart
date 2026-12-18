@@ -7,6 +7,7 @@ import 'package:PiliBro/pages/setting/models/play_settings.dart';
 import 'package:PiliBro/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliBro/pages/video/controller.dart';
 import 'package:PiliBro/plugin/pl_player/models/hwdec_type.dart';
+import 'package:PiliBro/utils/device_presets.dart';
 import 'package:PiliBro/utils/platform_utils.dart';
 import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/storage_key.dart';
@@ -47,8 +48,18 @@ class UxLabPage extends StatefulWidget {
 }
 
 class _UxLabPageState extends State<UxLabPage> {
+  String? _reapplyLabel;
   String? _forceDirLabel;
   String? _autoFsLabel;
+
+  Future<void> _openReapplyOrientation() async {
+    final result = await Get.to<String>(
+      () => const _ReapplyOrientationPresetPage(),
+    );
+    if (result != null && mounted) {
+      setState(() => _reapplyLabel = result);
+    }
+  }
 
   Future<void> _pickForceDirection() async {
     final idx = await showDialog<int>(
@@ -141,6 +152,9 @@ class _UxLabPageState extends State<UxLabPage> {
         SettingBoxKey.brotherEnterSignalMask:
             BrotherOrientationSignalMask.proposedSystem,
         SettingBoxKey.brotherEnterSignalRequired: 1,
+        SettingBoxKey.brotherExitSignalMask:
+            BrotherOrientationSignalMask.proposedSystem,
+        SettingBoxKey.brotherExitSignalRequired: 1,
       } else if (idx == 2) ...{
         SettingBoxKey.brotherEnterSignalMask:
             BrotherOrientationSignalMask.appGravity,
@@ -214,9 +228,29 @@ class _UxLabPageState extends State<UxLabPage> {
               },
             ),
           if (PlatformUtils.isMobile) ...[
+            Divider(
+              height: 12,
+              thickness: 0.5,
+              indent: 16,
+              endIndent: 16,
+              color: Theme.of(
+                context,
+              ).colorScheme.outlineVariant.withValues(alpha: 0.4),
+            ),
+            ListTile(
+              leading: const Icon(Icons.settings_backup_restore_outlined),
+              title: const Text('0. 重新应用旋转配置'),
+              subtitle: Text(
+                _reapplyLabel == null
+                    ? '恢复出厂设备旋转预设或清空槽位 4'
+                    : '本次已写入：$_reapplyLabel',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _openReapplyOrientation,
+            ),
             ListTile(
               leading: const Icon(Icons.screen_lock_rotation_outlined),
-              title: const Text('强制屏幕方向'),
+              title: const Text('1: 强制屏幕方向'),
               subtitle: Text(
                 _forceDirLabel == null
                     ? '写入哥哥科技模式槽位 4（不回显当前状态）'
@@ -226,13 +260,22 @@ class _UxLabPageState extends State<UxLabPage> {
             ),
             ListTile(
               leading: const Icon(Icons.screen_rotation_outlined),
-              title: const Text('根据重力旋转自动全屏'),
+              title: const Text('2: 根据重力旋转自动全屏'),
               subtitle: Text(
                 _autoFsLabel == null
                     ? '先设「强制屏幕方向」再按需开启；写入槽位 4'
                     : '本次已写入：$_autoFsLabel',
               ),
               onTap: _pickAutoFullscreen,
+            ),
+            Divider(
+              height: 12,
+              thickness: 0.5,
+              indent: 16,
+              endIndent: 16,
+              color: Theme.of(
+                context,
+              ).colorScheme.outlineVariant.withValues(alpha: 0.4),
             ),
           ],
           if (isAndroid)
@@ -285,6 +328,247 @@ class _UxLabPageState extends State<UxLabPage> {
             subtitle: const Text('包含预发布版本'),
             trailing: const Text(BuildConfig.displayVersionName),
             onTap: () => Update.checkUpdate(false, true),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReapplyOrientationPresetPage extends StatefulWidget {
+  const _ReapplyOrientationPresetPage();
+
+  @override
+  State<_ReapplyOrientationPresetPage> createState() =>
+      _ReapplyOrientationPresetPageState();
+}
+
+class _ReapplyOrientationPresetPageState
+    extends State<_ReapplyOrientationPresetPage> {
+  static const int _targetSlot = 3;
+  bool _busy = false;
+
+  Future<void> _applyPreset(
+    String label,
+    Future<void> Function() action,
+  ) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await action();
+      SmartDialog.showToast('已将$label写入槽位 4 并生效');
+      if (mounted) Get.back(result: '$label（槽位 4）');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _clearAllToDefaults() async {
+    if (_busy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        final errorColor = Theme.of(ctx).colorScheme.error;
+        return AlertDialog(
+          title: const Text('清空旋转的所有预设'),
+          content: const Text(
+            '不会覆盖您当前正在使用的其他槽位，也不会复制当前配置到槽位 4。\n\n'
+            '确认后将直接删除槽位 4 下的全部旋转配置键并切换过去，恢复为纯代码缺省值（非手机、平板等任何设备预设）。',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: errorColor),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('确认清空'),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await OrientationPolicy.resetPresetSlotToDefaults(_targetSlot);
+      SmartDialog.showToast('已清空槽位 4 为纯缺省值并切换过去');
+      if (mounted) Get.back(result: '纯缺省值（槽位 4）');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
+    return SimpleScaffold(
+      appBar: AppBar(title: const Text('重新应用旋转配置')),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          12,
+          16,
+          MediaQuery.viewPaddingOf(context).bottom + 36,
+        ),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: colorScheme.outlineVariant.withValues(alpha: 0.45),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '这是符合绝大多数人习惯的旋转配置，但是在这种配置下，会根据重力感应自动决定是否横竖屏。您可以在这里恢复出厂的旋转设置。',
+                  style: textTheme.bodyMedium?.copyWith(height: 1.5),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '提示：以下操作均写入预设槽位 4 并自动切换过去，不会覆盖您当前正在使用的其他槽位。',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Card(
+            margin: EdgeInsets.zero,
+            elevation: 0,
+            color: colorScheme.surfaceContainerLowest,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(
+                color: colorScheme.outlineVariant.withValues(alpha: 0.45),
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                ListTile(
+                  enabled: !_busy,
+                  leading: const Icon(Icons.smartphone_outlined),
+                  title: const Text('应用手机预设'),
+                  subtitle: const Text('将手机出厂旋转预设写入槽位 4'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _applyPreset(
+                    '手机预设',
+                    () => DevicePresets.applyPhone(slot: _targetSlot),
+                  ),
+                ),
+                Divider(
+                  height: 1,
+                  thickness: 0.5,
+                  indent: 16,
+                  endIndent: 16,
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+                ),
+                ListTile(
+                  enabled: !_busy,
+                  leading: const Icon(Icons.tablet_outlined),
+                  title: const Text('应用平板预设'),
+                  subtitle: const Text('将平板出厂旋转预设写入槽位 4'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _applyPreset(
+                    '平板预设',
+                    () => DevicePresets.applyTablet(slot: _targetSlot),
+                  ),
+                ),
+                Divider(
+                  height: 1,
+                  thickness: 0.5,
+                  indent: 16,
+                  endIndent: 16,
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+                ),
+                ListTile(
+                  enabled: !_busy,
+                  leading: const Icon(Icons.devices_outlined),
+                  title: const Text('应用折叠屏预设'),
+                  subtitle: const Text('将折叠屏出厂旋转预设写入槽位 4'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _applyPreset(
+                    '折叠屏预设',
+                    () => DevicePresets.applyFoldable(slot: _targetSlot),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 28),
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            child: Text(
+              '危险操作区',
+              style: textTheme.titleSmall?.copyWith(
+                color: colorScheme.error,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: colorScheme.error.withValues(alpha: 0.55),
+              ),
+            ),
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '清空旋转的所有预设',
+                        style: textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '不复制当前配置，直接删除槽位 4 下的全部旋转配置键并切换过去，恢复为纯缺省值（非任何设备预设）。',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: colorScheme.error,
+                    side: BorderSide(
+                      color: colorScheme.error.withValues(alpha: 0.65),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  onPressed: _busy ? null : _clearAllToDefaults,
+                  child: const Text('清空预设'),
+                ),
+              ],
+            ),
           ),
         ],
       ),

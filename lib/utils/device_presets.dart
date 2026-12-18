@@ -9,8 +9,17 @@ import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:brother_orientation/brother_orientation.dart';
 
 abstract final class DevicePresets {
-  static Future<void> applyPhone({bool applyNow = true}) async {
-    await GStorage.setting.deleteAll(const [
+  static const _nonRotationKeys = <String>{
+    SettingBoxKey.autoPlayEnable,
+    SettingBoxKey.audioOutput,
+    SettingBoxKey.keyboardControl,
+    SettingBoxKey.autoFullscreenMode,
+    SettingBoxKey.hardwareDecoding,
+  };
+
+  static Future<void> applyPhone({bool applyNow = true, int? slot}) async {
+    if (slot == null) {
+      await GStorage.setting.deleteAll(const [
       SettingBoxKey.advancedAppInitialOrientation,
       SettingBoxKey.advancedAppRotationMode,
       SettingBoxKey.advancedWindowedPlayerRotationMode,
@@ -52,10 +61,13 @@ abstract final class DevicePresets {
       SettingBoxKey.brotherExitTriggerContent,
       SettingBoxKey.brotherAutoExitCauses,
       SettingBoxKey.brotherManualExitConfirmations,
-    ]);
+      ]);
+    }
+    // 首次安装引导跑在策略初始化之前，这里本来就是低频冷路径，直接读配置真值最稳，
+    // 免得刚装机就被还没初始化的静态默认值坑进低版本预设。
     await _apply(
     {
-      if (OrientationPolicy.supportsProposedRotation) ...{
+      if (OrientationPref.android14Plus) ...{
         SettingBoxKey.orientationPolicyMode:
             OrientationPolicyMode.brotherTech.index,
         SettingBoxKey.autoPlayEnable: true,
@@ -90,10 +102,11 @@ abstract final class DevicePresets {
 
     },
     applyNow: applyNow,
+    slot: slot,
     );
   }
 
-  static Future<void> applyTablet({bool applyNow = true}) => _apply(
+  static Future<void> applyTablet({bool applyNow = true, int? slot}) => _apply(
     {
       SettingBoxKey.orientationPolicyMode: OrientationPolicyMode.advanced.index,
       SettingBoxKey.horizontalScreen: true,
@@ -142,10 +155,11 @@ abstract final class DevicePresets {
         SettingBoxKey.hardwareDecoding: HwDecType.embedWithFallback,
     },
     applyNow: applyNow,
+    slot: slot,
   );
 
-  static Future<void> applyFoldable({bool applyNow = true}) {
-    final signal = OrientationPolicy.supportsProposedRotation
+  static Future<void> applyFoldable({bool applyNow = true, int? slot}) {
+    final signal = OrientationPref.android14Plus
         ? BrotherOrientationSignalMask.proposedSystem
         : BrotherOrientationSignalMask.window;
     return _apply(
@@ -225,6 +239,7 @@ abstract final class DevicePresets {
         SettingBoxKey.brotherAutoExitCauses: FullscreenEntryCauseMask.all,
       },
       applyNow: applyNow,
+      slot: slot,
     );
   }
 
@@ -275,8 +290,17 @@ abstract final class DevicePresets {
   static Future<void> _apply(
     Map<String, Object> values, {
     required bool applyNow,
+    int? slot,
   }) async {
-    await GStorage.setting.putAll(values);
+    if (slot != null) {
+      await OrientationPolicy.prepareCleanPresetSlot(slot);
+      await GStorage.setting.putAll({
+        for (final e in values.entries)
+          if (!_nonRotationKeys.contains(e.key)) e.key: e.value,
+      });
+    } else {
+      await GStorage.setting.putAll(values);
+    }
     await OrientationPolicy.compile();
     if (applyNow) await OrientationPolicy.applyStartup();
   }

@@ -841,6 +841,9 @@ class PlPlayerController
           !plan.sourceUsesSystem(plan.exitTriggerSource)) {
         return false;
       }
+      // 别手痒改成只拦 Android 14+：14+ 走系统建议方向，再叠窗口监听会双触发；
+      // 13 及以下既没系统建议方向，咱们也绝不偷偷给用户开重力传感器——要是把窗口监听放开，
+      // 竖着拿手机点横屏全屏直接横不过去、秒弹回竖屏，比竖置退不出严重十倍。
       if (_manualExitConfirmationActive && Platform.isAndroid) return false;
       return true;
     }
@@ -1321,7 +1324,13 @@ class PlPlayerController
     DeviceOrientation? triggerOrientation,
     bool initial = false,
   }) {
-    if (_fsProcessing || controlsLock.value || isPipMode) return;
+    if (_fsProcessing ||
+        controlsLock.value ||
+        isPipMode ||
+        PipOverlayService.active ||
+        (!isFullScreen.value && !_isCurrVideoPage)) {
+      return;
+    }
     if (_brotherMode) {
       if (!isFullScreen.value) {
         if (_brotherPlan.landscapeEnter &&
@@ -3243,7 +3252,14 @@ class PlPlayerController
 
   void onVideoOrientationChanged(bool isVertical) {
     _isVertical = isVertical;
-    if (!isFullScreen.value) return;
+    if (!isFullScreen.value ||
+        isPipMode ||
+        (controlsLock.value &&
+            (_brotherMode
+                ? _brotherPlan.controlsLockOrientation
+                : _orientationPlan.controlsLockOrientation))) {
+      return;
+    }
     if (_brotherMode) {
       final action = _brotherPlan.fullscreenEntryFor(_fullScreenEntryCause);
       if (action == BrotherDirectionAction.video ||
@@ -3261,6 +3277,7 @@ class PlPlayerController
     final policy = _orientationPlan.entryForCause(_fullScreenEntryCause);
     if (policy == EntryOrientationPolicy.video ||
         policy == EntryOrientationPolicy.ratio) {
+      _compileFullScreenAllowedMask(policy, null);
       final request = changeOrientation(policy: policy);
       if (request != null) {
         unawaited(
@@ -3350,6 +3367,8 @@ class PlPlayerController
             }
             return;
           }
+          // 没系统建议方向、又绝不偷偷开重力时，横竖两轴全放开等于让系统一进横全屏就立刻拽回竖屏，
+          // 干脆先锁住保命——想全屏自由翻就老老实实选重力或升 Android 14+。
           if (allowed & OrientationMask.portrait != 0 &&
               allowed & OrientationMask.landscape != 0 &&
               await OrientationPlatform.systemAutoRotate()) {
@@ -3369,6 +3388,7 @@ class PlPlayerController
             _systemRuntimeBaselineRotation = _lastProposedRotation;
             return;
           }
+          // 同上，宁可全屏先稳住，也别竖着拿手机点全屏结果一秒被系统踹回竖屏。
           if (allowed & OrientationMask.portrait != 0 &&
               allowed & OrientationMask.landscape != 0) {
             return;
