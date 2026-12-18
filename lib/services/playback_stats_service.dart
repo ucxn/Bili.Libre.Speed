@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io' show File;
 import 'dart:isolate' show Isolate;
-import 'dart:math' show max;
 
 import 'package:PiliBro/services/playback_archive_service.dart';
 import 'package:PiliBro/services/watch_log_service.dart';
@@ -67,8 +66,10 @@ abstract final class PlaybackStatsService {
   // 打开后 5 秒、拖动后 2 秒内开始的缓冲是自己拖出来的，不算网络卡顿
   static bool _seekBuffering = false;
   static int _bufferingStartUs = 0;
+  static int _bufferingStallUs = 0;
   static bool _userPause = false;
   static bool _completedIdle = false;
+  static int _completedIdleUs = 0;
   static bool _videoCommentPanelVisible = false;
   static int _commentPanelLastWallUs = 0;
   static String? _mediaKey;
@@ -242,6 +243,8 @@ abstract final class PlaybackStatsService {
     _commentPanelLastWallUs = now;
     _rewind = null;
     _pendingPositionUs = null;
+    _completedIdleUs = 0;
+    _bufferingStallUs = 0;
     _clearTrailingPause();
     if (_active) {
       if (_live) {
@@ -455,13 +458,16 @@ abstract final class PlaybackStatsService {
   }
 
   static void _settleAppForeground(int now) {
-    if (_appForeground) _add('appForegroundUs', max(0, now - _appLastWallUs));
+    final elapsed = now - _appLastWallUs;
+    if (_appForeground && elapsed > 0 && elapsed <= _awayAfterUs) {
+      _add('appForegroundUs', elapsed);
+    }
     _appLastWallUs = now;
   }
 
   static void _settlePageDwell(int now) {
-    if (_appForeground) {
-      final elapsed = max(0, now - _pageLastWallUs);
+    final elapsed = now - _pageLastWallUs;
+    if (_appForeground && elapsed > 0 && elapsed <= _awayAfterUs) {
       _add('pageForegroundUs', elapsed);
       _addBucket('pageDwellUs', _pageCategory, elapsed);
     }
@@ -470,9 +476,13 @@ abstract final class PlaybackStatsService {
 
   static void _settleCommentPanel(int now) {
     final delta = now - _commentPanelLastWallUs;
-    final elapsed = delta > 0 ? delta : 0;
-    if (_appForeground && _active && !_live && _videoCommentPanelVisible) {
-      _pendingCommentPanelUs += elapsed;
+    if (_appForeground &&
+        _active &&
+        !_live &&
+        _videoCommentPanelVisible &&
+        delta > 0 &&
+        delta <= _awayAfterUs) {
+      _pendingCommentPanelUs += delta;
       if (_pendingCommentPanelUs > _playbackPendingFlushUs) {
         _flushCommentPanelPending();
       }
@@ -1169,8 +1179,10 @@ abstract final class PlaybackStatsService {
     _buffering = true;
     _seekBuffering = true;
     _bufferingStartUs = now;
+    _bufferingStallUs = 0;
     _userPause = false;
     _completedIdle = false;
+    _completedIdleUs = 0;
     _rate = speed;
     _rateKey = _speedKey(speed);
     _nominalRate = speed;
@@ -1358,6 +1370,8 @@ abstract final class PlaybackStatsService {
       resetContext: false,
     );
     _completedIdle = false;
+    _completedIdleUs = 0;
+    _bufferingStallUs = 0;
     _lastPositionUs = positionUs;
     _lastWallUs = now;
     _pendingPositionUs = positionUs;
@@ -1701,6 +1715,7 @@ abstract final class PlaybackStatsService {
       }
       if (buffering != _buffering) {
         _flushPlaybackPending();
+        _bufferingStallUs = 0;
         if (buffering) {
           _bufferingStartUs = now;
           _seekBuffering = now < _suppressDiscontinuityUntilUs;
@@ -1797,6 +1812,7 @@ abstract final class PlaybackStatsService {
     _addVideoUp('completedCount', 1);
     _sessionCompleted = true;
     _completedIdle = true;
+    _completedIdleUs = 0;
   }
 
   static void endMedia(Duration position) {
@@ -1820,6 +1836,8 @@ abstract final class PlaybackStatsService {
     _videoUpName = null;
     _videoUpStartRecorded = false;
     _pendingPositionUs = null;
+    _completedIdleUs = 0;
+    _bufferingStallUs = 0;
     unawaited(flush());
   }
 
@@ -1843,17 +1861,16 @@ abstract final class PlaybackStatsService {
   static void _settleLive(int now) {
     if (!_active || !_live) return;
     final delta = now - _lastWallUs;
-    final elapsed = delta > 0 ? delta : 0;
-    if (elapsed > 0) {
-      _liveSessionUs += elapsed;
-      _add('liveWatchUs', elapsed);
+    if (delta > 0 && delta <= _awayAfterUs) {
+      _liveSessionUs += delta;
+      _add('liveWatchUs', delta);
       final uid = _liveUid;
       if (uid != null) {
         final byUid = _map('liveByUid');
         final item = _mutableMap(byUid[uid]);
-        item['watchUs'] = ((item['watchUs'] as num?) ?? 0).toInt() + elapsed;
+        item['watchUs'] = ((item['watchUs'] as num?) ?? 0).toInt() + delta;
         if (_liveName case final name? when name.isNotEmpty) item['name'] = name;
-        _addLiveMonth(item, 'watchUs', elapsed);
+        _addLiveMonth(item, 'watchUs', delta);
         byUid[uid] = item;
         _markLiveDirty(uid);
       }
@@ -1881,26 +1898,57 @@ abstract final class PlaybackStatsService {
     }
 
     if (_completedIdle) {
-      // Waiting on an already completed video is neither playback nor pause.
-      _addWithUp('commentAreaUs', wallUs);
-      _addDimension('commentAreaUs', wallUs);
+      // Waiting on an already completed video is neither playback nor pause;
+      // cap idle time at 10 minutes just like pause so overnight stays go to awayUs.
+      final room = _awayAfterUs - _completedIdleUs;
+      final idleUs = wallUs < room ? wallUs : room;
+      if (idleUs < wallUs) {
+        _addWithUp('awayUs', wallUs - idleUs);
+      }
+      if (idleUs > 0) {
+        _completedIdleUs += idleUs;
+        _addWithUp('commentAreaUs', idleUs);
+        _addDimension('commentAreaUs', idleUs);
+      }
     } else if (_buffering && _seekBuffering) {
-      _addWithUp('seekBufferingUs', wallUs);
-      _rewind?.bufferingUs += wallUs;
+      final room = _awayAfterUs - _bufferingStallUs;
+      final bufUs = wallUs < room ? wallUs : room;
+      if (bufUs < wallUs) {
+        _addWithUp('awayUs', wallUs - bufUs);
+      }
+      if (bufUs > 0) {
+        _bufferingStallUs += bufUs;
+        _addWithUp('seekBufferingUs', bufUs);
+        _rewind?.bufferingUs += bufUs;
+      }
     } else if (_buffering) {
-      _addWithUp('bufferingUs', wallUs);
-      _addDimension('bufferingUs', wallUs);
-      final rewind = _rewind;
-      final speed = _rateKey;
-      if (rewind == null) {
-        _addWithUp('normalBufferingUs', wallUs);
-        _addBucketWithUp('normalSpeedBufferingUs', speed, wallUs);
-      } else {
-        _addWithUp('rewindBufferingUs', wallUs);
-        _addBucketWithUp('rewindSpeedBufferingUs', speed, wallUs);
-        rewind.bufferingUs += wallUs;
+      final room = _awayAfterUs - _bufferingStallUs;
+      final bufUs = wallUs < room ? wallUs : room;
+      if (bufUs < wallUs) {
+        _addWithUp('awayUs', wallUs - bufUs);
+      }
+      if (bufUs > 0) {
+        _bufferingStallUs += bufUs;
+        _addWithUp('bufferingUs', bufUs);
+        _addDimension('bufferingUs', bufUs);
+        final rewind = _rewind;
+        final speed = _rateKey;
+        if (rewind == null) {
+          _addWithUp('normalBufferingUs', bufUs);
+          _addBucketWithUp('normalSpeedBufferingUs', speed, bufUs);
+        } else {
+          _addWithUp('rewindBufferingUs', bufUs);
+          _addBucketWithUp('rewindSpeedBufferingUs', speed, bufUs);
+          rewind.bufferingUs += bufUs;
+        }
       }
     } else if (_playing) {
+      if (wallUs > _awayAfterUs) {
+        _addWithUp('awayUs', wallUs);
+        _lastWallUs = now;
+        _lastPositionUs = positionUs;
+        return;
+      }
       final speed = _rateKey;
       final nominalMediaUs = wallUs * _nominalRate;
       final rateMediaUs = wallUs * _rate;

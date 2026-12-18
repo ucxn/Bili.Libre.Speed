@@ -109,13 +109,12 @@ class _UxLabPageState extends State<UxLabPage> {
           BrotherDirectionAction.video.index,
       SettingBoxKey.brotherFullscreenOrientationEnter:
           BrotherDirectionAction.triggerDirection.index,
-      SettingBoxKey.brotherEnterTriggerContent:
-          (dir == BrotherDirectionAction.portrait ||
-                      dir == BrotherDirectionAction.portraitUp ||
-                      dir == BrotherDirectionAction.portraitDown
-                  ? OrientationTriggerContent.landscapeVideo
-                  : OrientationTriggerContent.all)
-              .index,
+      SettingBoxKey.brotherEnterTargetMask:
+          dir == BrotherDirectionAction.portrait ||
+                  dir == BrotherDirectionAction.portraitUp ||
+                  dir == BrotherDirectionAction.portraitDown
+              ? BrotherTriggerTargetMask.landscapeVideoLandscape
+              : BrotherTriggerTargetMask.allLandscape,
       SettingBoxKey.brotherLandscapeEnter: false,
       SettingBoxKey.brotherPortraitExit: false,
     });

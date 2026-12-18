@@ -86,7 +86,18 @@ abstract final class GStorage {
         _archivePendingIdKey,
         DateTime.now().microsecondsSinceEpoch.toString(),
       );
+      await localCache.flush();
     }
+  }
+
+  static Future<void> recoverPlaybackArchiveId() async {
+    if (playbackArchiveId != null) return;
+    final stat = playbackStatsPendingHiveFile.statSync();
+    await localCache.put(
+      _archivePendingIdKey,
+      stat.modified.microsecondsSinceEpoch.toString(),
+    );
+    await localCache.flush();
   }
 
   static Future<void> rotatePlaybackStats() async {

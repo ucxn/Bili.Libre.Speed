@@ -17,14 +17,18 @@ abstract final class WatchLogService {
   static int _from = 0;
   static bool deepArchiveHit = false;
 
-  static Future<void> _run(Future<void> Function() op) =>
-      _chain = _chain.then((_) async {
-        if (!_ready) {
-          _ready = true;
-          await _init();
-        }
-        await op();
-      });
+  static Future<void> _run(Future<void> Function() op) {
+    Future<void> next(Object? _) async {
+      if (!_ready) {
+        await _init();
+        _ready = true;
+      }
+      await op();
+    }
+    final result = _chain.then(next, onError: next);
+    _chain = result.catchError((Object _) {});
+    return result;
+  }
 
   static Future<void> _init() async {
     await dir.create(recursive: true);
@@ -73,7 +77,7 @@ abstract final class WatchLogService {
     await _line(_encode(rec, viewer));
     _lastCheckpoint = null;
     if (_open.existsSync()) await _open.delete();
-  });
+  }).ignore();
 
   // Last checkpoint body without 't1' (the only field that changes every tick).
   static String? _lastCheckpoint;
@@ -91,7 +95,7 @@ abstract final class WatchLogService {
         } else {
           rec['t1'] = t1!;
         }
-      });
+      }).ignore();
 
   static String _ymd(int ms) {
     final d = DateTime.fromMillisecondsSinceEpoch(ms);
@@ -117,10 +121,15 @@ abstract final class WatchLogService {
       if (e is File &&
           e.path.endsWith('.jsonl') &&
           path.basename(e.path).startsWith('watchlog-')) {
-        await e.openRead().transform(gzip.encoder).pipe(
-          File('${e.path}.gz').openWrite(),
-        );
-        await e.delete();
+        final tmp = File('${e.path}.gz.tmp');
+        try {
+          await e.openRead().transform(gzip.encoder).pipe(tmp.openWrite());
+          await tmp.rename('${e.path}.gz');
+          await e.delete();
+        } catch (_) {
+          if (tmp.existsSync()) await tmp.delete();
+          rethrow;
+        }
       }
     }
   });
@@ -143,11 +152,16 @@ abstract final class WatchLogService {
     return Isolate.run(() {
       final out = <Map<String, dynamic>>[];
       for (final p in paths) {
-        final bytes = File(p).readAsBytesSync();
-        final text = utf8.decode(
-          p.endsWith('.gz') ? gzip.decode(bytes) : bytes,
-          allowMalformed: true,
-        );
+        final String text;
+        try {
+          final bytes = File(p).readAsBytesSync();
+          text = utf8.decode(
+            p.endsWith('.gz') ? gzip.decode(bytes) : bytes,
+            allowMalformed: true,
+          );
+        } catch (_) {
+          continue;
+        }
         int? ac;
         for (final line in const LineSplitter().convert(text)) {
           if (line.isEmpty) continue;
@@ -190,11 +204,16 @@ abstract final class WatchLogService {
         0,
       );
       for (final p in paths) {
-        final bytes = File(p).readAsBytesSync();
-        final text = utf8.decode(
-          p.endsWith('.gz') ? gzip.decode(bytes) : bytes,
-          allowMalformed: true,
-        );
+        final String text;
+        try {
+          final bytes = File(p).readAsBytesSync();
+          text = utf8.decode(
+            p.endsWith('.gz') ? gzip.decode(bytes) : bytes,
+            allowMalformed: true,
+          );
+        } catch (_) {
+          continue;
+        }
         for (final line in const LineSplitter().convert(text)) {
           final Object? r;
           try {

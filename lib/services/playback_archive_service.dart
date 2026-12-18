@@ -82,6 +82,8 @@ abstract final class PlaybackArchiveService {
         PlaybackStatsService.endArchiveRollover();
       }
       await PlaybackStatsService.flush(force: true);
+    } else if (GStorage.playbackArchiveId == null) {
+      await GStorage.recoverPlaybackArchiveId();
     }
     // Also on the pending path: a kill between the Hive rename and here must
     // not let the hot log run into the next period. The header time makes it
@@ -123,37 +125,108 @@ abstract final class PlaybackArchiveService {
     return increment;
   }
 
+  static const _archiveBox = 'playbackArchive';
+  static const _archiveNextBox = 'playbackArchiveNext';
+
+  static Future<void> _healArchiveSwap() async {
+    final target = GStorage.playbackArchiveHiveFile;
+    final previous = File('${target.path}.previous');
+    if (!target.existsSync() && previous.existsSync()) {
+      await previous.rename(target.path);
+    } else if (target.existsSync() && previous.existsSync()) {
+      await previous.delete();
+    }
+  }
+
   static Future<void> _mergePending() async {
     final id = GStorage.playbackArchiveId;
     if (id == null) throw StateError('Missing playback archive transaction ID');
+    await _healArchiveSwap();
+    await Hive.deleteBoxFromDisk(_archiveNextBox);
+
+    final archiveFile = GStorage.playbackArchiveHiveFile;
     final pending = await Hive.openLazyBox<dynamic>('playbackStatsPending');
-    final archive = await Hive.openLazyBox<dynamic>('playbackArchive');
+    final Box<dynamic>? oldArchive = archiveFile.existsSync()
+        ? await Hive.openBox<dynamic>(
+            _archiveBox,
+            compactionStrategy: (_, _) => false,
+          )
+        : null;
+    final Map<dynamic, dynamic> merged;
+    var changed = false;
     try {
-      final writes = <dynamic, dynamic>{};
+      merged = oldArchive == null
+          ? <dynamic, dynamic>{}
+          : Map<dynamic, dynamic>.of(oldArchive.toMap());
       for (final key in pending.keys) {
         final name = key.toString();
         final fresh = await pending.get(key);
-        final previous = await archive.get(name);
+        final previous = merged[name];
         if (previous is Map && previous['_sourceId'] == id) continue;
         final oldValue = previous is Map && previous.containsKey('_value')
             ? previous['_value']
             : null;
-        writes[name] = {
+        merged[name] = {
           '_sourceId': id,
           '_value': merge(oldValue, fresh, name),
         };
-        if (writes.length == 24) {
-          await archive.putAll(writes);
-          writes.clear();
-          await Future<void>.delayed(Duration.zero);
-        }
+        changed = true;
       }
-      if (writes.isNotEmpty) await archive.putAll(writes);
-      await archive.flush();
     } finally {
-      await archive.close();
+      await oldArchive?.close();
       await pending.close();
     }
+    if (!changed) return;
+
+    final next = await Hive.openBox<dynamic>(
+      _archiveNextBox,
+      compactionStrategy: (_, _) => false,
+    );
+    final nextPath = next.path!;
+    try {
+      await next.putAll(merged);
+      await next.flush();
+    } catch (_) {
+      await next.close();
+      await Hive.deleteBoxFromDisk(_archiveNextBox);
+      rethrow;
+    }
+    await next.close();
+
+    // Re-open the newly written file so Hive validates every frame CRC before
+    // the previous archive is replaced.
+    final verify = await Hive.openBox<dynamic>(
+      _archiveNextBox,
+      compactionStrategy: (_, _) => false,
+    );
+    final intact = verify.length == merged.length;
+    await verify.close();
+    if (!intact) {
+      await Hive.deleteBoxFromDisk(_archiveNextBox);
+      throw StateError('Playback archive verification failed');
+    }
+
+    final nextFile = File(nextPath);
+    if (!Platform.isWindows) {
+      await nextFile.rename(archiveFile.path);
+    } else {
+      final previous = File('${archiveFile.path}.previous');
+      if (previous.existsSync()) await previous.delete();
+      if (archiveFile.existsSync()) await archiveFile.rename(previous.path);
+      try {
+        await nextFile.rename(archiveFile.path);
+      } catch (_) {
+        if (!archiveFile.existsSync() && previous.existsSync()) {
+          await previous.rename(archiveFile.path);
+        }
+        rethrow;
+      }
+      if (previous.existsSync()) await previous.delete();
+    }
+    final nextLock = File(
+      '${nextPath.substring(0, nextPath.length - 5)}.lock',
+    );
+    if (nextLock.existsSync()) await nextLock.delete();
   }
 
   /// The only full archive traversal, used by an explicit user action.
@@ -163,12 +236,16 @@ abstract final class PlaybackArchiveService {
       await archiveIfDue();
     }
     await waitForMaintenance();
+    await _healArchiveSwap();
     final historical = <String, dynamic>{};
     if (!GStorage.playbackArchiveHiveFile.existsSync()) return historical;
     // Every value is needed here, so one sequential read of the whole file
     // beats a per-key round trip through a LazyBox. Callers hold the explicit
     // lock, so no rollover has the box open meanwhile.
-    final archive = await Hive.openBox<dynamic>('playbackArchive');
+    final archive = await Hive.openBox<dynamic>(
+      _archiveBox,
+      compactionStrategy: (_, _) => false,
+    );
     try {
       for (final MapEntry(:key, value: data) in archive.toMap().entries) {
         if (data is Map && data.containsKey('_value')) {
@@ -201,6 +278,7 @@ abstract final class PlaybackArchiveService {
   /// A user-triggered snapshot; null while nothing has been archived yet.
   static Future<File?> copyArchiveSnapshot(File destination) async {
     await waitForMaintenance();
+    await _healArchiveSwap();
     if (!GStorage.playbackArchiveHiveFile.existsSync()) return null;
     return GStorage.playbackArchiveHiveFile.copy(destination.path);
   }
@@ -208,8 +286,11 @@ abstract final class PlaybackArchiveService {
   static Future<void> resetArchive() async {
     await beginExplicitAccess();
     try {
+      await Hive.deleteBoxFromDisk(_archiveNextBox);
+      final previous = File('${GStorage.playbackArchiveHiveFile.path}.previous');
+      if (previous.existsSync()) await previous.delete();
       if (GStorage.playbackArchiveHiveFile.existsSync()) {
-        await Hive.deleteBoxFromDisk('playbackArchive');
+        await Hive.deleteBoxFromDisk(_archiveBox);
       }
       if (GStorage.playbackStatsPendingHiveFile.existsSync()) {
         await Hive.deleteBoxFromDisk('playbackStatsPending');

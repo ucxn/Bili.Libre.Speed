@@ -57,8 +57,8 @@ abstract final class DevicePresets {
       SettingBoxKey.brotherExitSignalRequired,
       SettingBoxKey.brotherManualExitSignalMask,
       SettingBoxKey.brotherManualExitSignalRequired,
-      SettingBoxKey.brotherEnterTriggerContent,
-      SettingBoxKey.brotherExitTriggerContent,
+      SettingBoxKey.brotherEnterTargetMask,
+      SettingBoxKey.brotherExitTargetMask,
       SettingBoxKey.brotherAutoExitCauses,
       SettingBoxKey.brotherManualExitConfirmations,
       ]);
@@ -232,10 +232,10 @@ abstract final class DevicePresets {
             BrotherOrientationSignalMask.window,
         SettingBoxKey.brotherManualExitSignalRequired: 1,
         SettingBoxKey.brotherManualExitConfirmations: 1,
-        SettingBoxKey.brotherEnterTriggerContent:
-            OrientationTriggerContent.all.index,
-        SettingBoxKey.brotherExitTriggerContent:
-            OrientationTriggerContent.all.index,
+        SettingBoxKey.brotherEnterTargetMask:
+            BrotherTriggerTargetMask.allLandscape,
+        SettingBoxKey.brotherExitTargetMask:
+            BrotherTriggerTargetMask.allPortrait,
         SettingBoxKey.brotherAutoExitCauses: FullscreenEntryCauseMask.all,
       },
       applyNow: applyNow,

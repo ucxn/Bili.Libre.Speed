@@ -523,17 +523,15 @@ abstract final class Pref {
     defaultValue: 0,
   );
 
-  static OrientationTriggerContent get brotherEnterTriggerContent =>
-      OrientationTriggerContent.values[_setting.get(
-        SettingBoxKey.brotherEnterTriggerContent,
-        defaultValue: OrientationTriggerContent.all.index,
-      )];
+  static int get brotherEnterTargetMask => _setting.get(
+    SettingBoxKey.brotherEnterTargetMask,
+    defaultValue: BrotherTriggerTargetMask.allLandscape,
+  );
 
-  static OrientationTriggerContent get brotherExitTriggerContent =>
-      OrientationTriggerContent.values[_setting.get(
-        SettingBoxKey.brotherExitTriggerContent,
-        defaultValue: OrientationTriggerContent.all.index,
-      )];
+  static int get brotherExitTargetMask => _setting.get(
+    SettingBoxKey.brotherExitTargetMask,
+    defaultValue: BrotherTriggerTargetMask.allPortrait,
+  );
 
   static int get brotherAutoExitCauses => _setting.get(
     SettingBoxKey.brotherAutoExitCauses,

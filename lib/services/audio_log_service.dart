@@ -14,8 +14,12 @@ abstract final class AudioLogService {
   static Future<void> _chain = Future.value();
   static bool _dirReady = false;
 
-  static Future<void> _run(Future<void> Function() op) =>
-      _chain = _chain.then((_) => op());
+  static Future<void> _run(Future<void> Function() op) {
+    Future<void> next(Object? _) => op();
+    final result = _chain.then(next, onError: next);
+    _chain = result.catchError((Object _) {});
+    return result;
+  }
 
   // Compact JSON array: [tsMs, oid, cid, itemType, posMs, title, cover, upName, upFace, favId]
   static String _encode(LastAudio a) => jsonEncode([
@@ -62,7 +66,7 @@ abstract final class AudioLogService {
       '${_encode(item)}\n',
       mode: FileMode.append,
     );
-  });
+  }).ignore();
 
   static String _ymd(int ms) {
     final d = DateTime.fromMillisecondsSinceEpoch(ms);
@@ -123,10 +127,16 @@ abstract final class AudioLogService {
     final toArchive = sealed.length - keep;
     for (var i = 0; i < toArchive; i++) {
       final src = sealed[i];
-      final dst = File(path.join(archiveDir.path, '${path.basename(src.path)}.gz'));
-      final sink = dst.openWrite();
-      await src.openRead().transform(gzip.encoder).pipe(sink);
-      await src.delete();
+      final dstPath = path.join(archiveDir.path, '${path.basename(src.path)}.gz');
+      final tmp = File('$dstPath.tmp');
+      try {
+        await src.openRead().transform(gzip.encoder).pipe(tmp.openWrite());
+        await tmp.rename(dstPath);
+        await src.delete();
+      } catch (_) {
+        if (tmp.existsSync()) await tmp.delete();
+        rethrow;
+      }
     }
   });
 
