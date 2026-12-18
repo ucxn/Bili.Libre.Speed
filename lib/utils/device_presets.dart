@@ -76,7 +76,7 @@ abstract final class DevicePresets {
           WindowedPlayerRotationMode.followSystem.index,
       SettingBoxKey.fullScreenMode: FullScreenMode.auto.index,
       SettingBoxKey.fullScreenRotationSource:
-          FullScreenRotationSource.keepCurrent.index,
+          FullScreenRotationSource.followSystem.index,
       SettingBoxKey.fullScreenAllowedOrientation:
           FullScreenAllowedOrientation.all.index,
       SettingBoxKey.gravityFollowSystemLock: false,
@@ -121,6 +121,9 @@ abstract final class DevicePresets {
           AppRotationMode.followSystem.index,
       SettingBoxKey.advancedWindowedPlayerRotationMode:
           WindowedPlayerRotationMode.followSystem.index,
+      SettingBoxKey.advancedLandscapeEnter: false,
+      SettingBoxKey.advancedPortraitExit: false,
+      SettingBoxKey.advancedTriggerContent: OrientationTriggerContent.all.index,
       SettingBoxKey.advancedGravityFollowSystemLock: true,
       SettingBoxKey.advancedEnterTriggerSource:
           OrientationTriggerSource.appGravity.index,
@@ -128,64 +131,103 @@ abstract final class DevicePresets {
           OrientationTriggerSource.appGravity.index,
       SettingBoxKey.advancedManualEntryOrientation:
           EntryOrientationPolicy.keepCurrent.index,
+      SettingBoxKey.advancedAutoEntryOrientation:
+          EntryOrientationPolicy.keepCurrent.index,
       SettingBoxKey.advancedFullScreenRotationSource:
           FullScreenRotationSource.followSystem.index,
+      SettingBoxKey.advancedFullScreenAllowedOrientation:
+          FullScreenAllowedOrientation.all.index,
+      SettingBoxKey.advancedExitOrientationMode:
+          ExitOrientationMode.restoreApp.index,
       if (Platform.isAndroid)
         SettingBoxKey.hardwareDecoding: HwDecType.embedWithFallback,
     },
     applyNow: applyNow,
   );
 
-  static Future<void> applyFoldable({bool applyNow = true}) => _apply(
-    {
-      SettingBoxKey.orientationPolicyMode:
-          OrientationPolicyMode.brotherTech.index,
-      SettingBoxKey.horizontalScreen: true,
-      SettingBoxKey.keyboardControl: true,
-      SettingBoxKey.autoFullscreenMode: AutoFullscreenMode.off.index,
-      SettingBoxKey.finalDirectionMask: 0,
-      SettingBoxKey.brotherAppPhase: const BrotherPhaseConfig(
-        enterAction: BrotherDirectionAction.keepCurrent,
-        resumeAction: BrotherDirectionAction.keepCurrent,
-        runtimeMode: BrotherRuntimeMode.followSystemAllowed,
-        runtimeActivation: BrotherRuntimeActivation.immediate,
-        allowedBasis: BrotherAllowedBasis.fixed,
-        allowedMask: OrientationMask.all,
-        gravityFollowSystemLock: false,
-        angleDegrees: 55,
-      ).toStorage(),
-      SettingBoxKey.brotherWindowedPhase: const BrotherPhaseConfig(
-        enterAction: BrotherDirectionAction.keepCurrent,
-        resumeAction: BrotherDirectionAction.keepCurrent,
-        runtimeMode: BrotherRuntimeMode.followSystemAllowed,
-        runtimeActivation: BrotherRuntimeActivation.immediate,
-        allowedBasis: BrotherAllowedBasis.fixed,
-        allowedMask: OrientationMask.all,
-        gravityFollowSystemLock: false,
-        angleDegrees: 55,
-      ).toStorage(),
-      SettingBoxKey.brotherFullscreenPhase: const BrotherPhaseConfig(
-        enterAction: BrotherDirectionAction.keepCurrent,
-        resumeAction: BrotherDirectionAction.keepCurrent,
-        runtimeMode: BrotherRuntimeMode.followSystemAllowed,
-        runtimeActivation: BrotherRuntimeActivation.immediate,
-        allowedBasis: BrotherAllowedBasis.fixed,
-        allowedMask: OrientationMask.all,
-        gravityFollowSystemLock: false,
-        angleDegrees: 55,
-      ).toStorage(),
-      SettingBoxKey.brotherEnterSignalMask:
-          BrotherOrientationSignalMask.appGravity,
-      SettingBoxKey.brotherExitSignalMask:
-          BrotherOrientationSignalMask.appGravity,
-      SettingBoxKey.brotherManualExitSignalMask:
-          BrotherOrientationSignalMask.appGravity,
-      SettingBoxKey.brotherManualExitSignalRequired: 1,
-      SettingBoxKey.brotherManualExitConfirmations: 1,
-      SettingBoxKey.brotherAutoExitCauses: FullscreenEntryCauseMask.all,
-    },
-    applyNow: applyNow,
-  );
+  static Future<void> applyFoldable({bool applyNow = true}) {
+    final signal = Platform.isAndroid && DeviceUtils.sdkInt > 33
+        ? BrotherOrientationSignalMask.proposedSystem
+        : BrotherOrientationSignalMask.window;
+    return _apply(
+      {
+        SettingBoxKey.orientationPolicyMode:
+            OrientationPolicyMode.brotherTech.index,
+        SettingBoxKey.horizontalScreen: true,
+        SettingBoxKey.keyboardControl: true,
+        SettingBoxKey.autoFullscreenMode: AutoFullscreenMode.off.index,
+        SettingBoxKey.finalDirectionMask: 0,
+        // 简单模式副预设（折叠屏切回简单模式时原生适配内外屏，不碰重力传感器）
+        SettingBoxKey.appInitialOrientation: AppInitialOrientation.system.index,
+        SettingBoxKey.appRotationMode: AppRotationMode.followSystem.index,
+        SettingBoxKey.windowedPlayerRotationMode:
+            WindowedPlayerRotationMode.followSystem.index,
+        SettingBoxKey.fullScreenMode: FullScreenMode.ratio.index,
+        SettingBoxKey.fullScreenRotationSource:
+            FullScreenRotationSource.followSystem.index,
+        SettingBoxKey.fullScreenAllowedOrientation:
+            FullScreenAllowedOrientation.all.index,
+        SettingBoxKey.gravityFollowSystemLock: true,
+        SettingBoxKey.orientationFullscreenTrigger:
+            OrientationFullscreenTrigger.off.index,
+        SettingBoxKey.orientationTriggerSource:
+            OrientationTriggerSource.system.index,
+        SettingBoxKey.exitOrientationMode: ExitOrientationMode.restoreApp.index,
+        // 哥哥科技主预设（默认安卓 14+，遵循系统锁 + 内外屏长宽比自适应）
+        SettingBoxKey.brotherAppPhase: const BrotherPhaseConfig(
+          enterAction: BrotherDirectionAction.keepCurrent,
+          resumeAction: BrotherDirectionAction.keepCurrent,
+          runtimeMode: BrotherRuntimeMode.followSystemAllowed,
+          runtimeActivation: BrotherRuntimeActivation.immediate,
+          allowedBasis: BrotherAllowedBasis.fixed,
+          allowedMask: OrientationMask.all,
+          gravityFollowSystemLock: true,
+          angleDegrees: 55,
+        ).toStorage(),
+        SettingBoxKey.brotherWindowedPhase: const BrotherPhaseConfig(
+          enterAction: BrotherDirectionAction.keepCurrent,
+          resumeAction: BrotherDirectionAction.keepCurrent,
+          runtimeMode: BrotherRuntimeMode.followSystemAllowed,
+          runtimeActivation: BrotherRuntimeActivation.immediate,
+          allowedBasis: BrotherAllowedBasis.fixed,
+          allowedMask: OrientationMask.all,
+          gravityFollowSystemLock: true,
+          angleDegrees: 55,
+        ).toStorage(),
+        SettingBoxKey.brotherFullscreenPhase: const BrotherPhaseConfig(
+          enterAction: BrotherDirectionAction.ratio,
+          resumeAction: BrotherDirectionAction.keepCurrent,
+          runtimeMode: BrotherRuntimeMode.followSystemAllowed,
+          runtimeActivation: BrotherRuntimeActivation.afterSourceChange,
+          allowedBasis: BrotherAllowedBasis.fixed,
+          allowedMask: OrientationMask.all,
+          gravityFollowSystemLock: true,
+          angleDegrees: 55,
+        ).toStorage(),
+        SettingBoxKey.brotherWindowedResumeOverrideMask: 0,
+        SettingBoxKey.brotherFullscreenEnterOverrideMask:
+            FullscreenEntryCauseMask.orientation,
+        SettingBoxKey.brotherFullscreenOrientationEnter:
+            BrotherDirectionAction.triggerDirection.index,
+        SettingBoxKey.brotherLandscapeEnter: false,
+        SettingBoxKey.brotherPortraitExit: false,
+        SettingBoxKey.brotherEnterSignalMask: signal,
+        SettingBoxKey.brotherEnterSignalRequired: 1,
+        SettingBoxKey.brotherExitSignalMask: signal,
+        SettingBoxKey.brotherExitSignalRequired: 1,
+        SettingBoxKey.brotherManualExitSignalMask:
+            BrotherOrientationSignalMask.window,
+        SettingBoxKey.brotherManualExitSignalRequired: 1,
+        SettingBoxKey.brotherManualExitConfirmations: 1,
+        SettingBoxKey.brotherEnterTriggerContent:
+            OrientationTriggerContent.all.index,
+        SettingBoxKey.brotherExitTriggerContent:
+            OrientationTriggerContent.all.index,
+        SettingBoxKey.brotherAutoExitCauses: FullscreenEntryCauseMask.all,
+      },
+      applyNow: applyNow,
+    );
+  }
 
   static Future<void> restoreTabletDefaults() async {
     await GStorage.setting.delete(SettingBoxKey.keyboardControl);

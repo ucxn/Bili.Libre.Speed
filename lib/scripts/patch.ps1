@@ -249,13 +249,12 @@ switch ($platform.ToLower()) {
 }
 
 try {
-    $MaterialUiDir = Get-ChildItem "$PubCacheDir/hosted/pub.dev" -Directory |
-        Where-Object { $_.Name -like "material_ui-*" } |
-        Select-Object -Last 1
-
-    if ($MaterialUiDir) {
-        Remove-Item -Path $MaterialUiDir.FullName -Recurse -Force
-    }
+    Get-ChildItem "$PubCacheDir/hosted/pub.dev" -Directory -ErrorAction SilentlyContinue |
+        Where-Object {
+            $_.Name -like "material_ui-*" -or
+            ($platform.ToLower() -eq "ios" -and $_.Name -like "cupertino_ui-*")
+        } |
+        Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 } catch {
 }
 

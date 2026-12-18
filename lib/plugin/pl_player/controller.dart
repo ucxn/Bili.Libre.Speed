@@ -768,15 +768,26 @@ class PlPlayerController
   int _brotherAllowedMask = OrientationMask.all;
   bool _brotherWindowedEntered = false;
   BrotherPhaseConfig? _brotherActivePhase;
+  bool _pendingAutoFsPhysical = false;
+  AutoFullscreenMode? _deferredAutoFsMode;
 
   BrotherPhaseConfig get _brotherCurrentPhase =>
       _brotherActivePhase ??
       (isFullScreen.value ? _brotherPlan.fullscreen : _brotherPlan.windowed);
 
-  // 各入口读各自的开关传进来，这里只按当前屏幕和视频方向判断
+  bool? get _physicalLandscape => _proposedLandscape ?? _gravityLandscape;
+
+  bool get _needsPhysicalForAutoFs =>
+      !isFullScreen.value &&
+      (_pendingAutoFsPhysical ||
+          _deferredAutoFsMode != null ||
+          Pref.relatedAutoFullscreenMode.needsPhysical);
+
+  // 各入口读各自的开关传进来，这里按当前屏幕逻辑方向、机身物理方向和视频方向判断
   bool allowsAutoFullScreen(AutoFullscreenMode mode) => mode.allows(
     screenLandscape: _currentSystemLandscape,
     videoVertical: _isVertical,
+    physicalLandscape: _physicalLandscape,
   );
 
   bool get _currentSystemLandscape {
@@ -839,6 +850,7 @@ class PlPlayerController
 
   bool get _needsProposedRotation {
     if (!_supportsProposedRotation) return false;
+    if (_needsPhysicalForAutoFs) return true;
     if (_brotherMode) {
       final phase = _brotherCurrentPhase;
       if (phase.runtimeMode == BrotherRuntimeMode.proposedSystem &&
@@ -1026,11 +1038,26 @@ class PlPlayerController
       }
     }
 
+    if (_deferredAutoFsMode case final mode?) {
+      _deferredAutoFsMode = null;
+      _pendingAutoFsPhysical = false;
+      if (!isFullScreen.value && !_fsProcessing && allowsAutoFullScreen(mode)) {
+        triggerFullScreen(
+          status: true,
+          cause: FullscreenEntryCause.playbackAuto,
+          triggerOrientation: DeviceOrientation.values[rotation],
+        );
+      } else {
+        _updateOrientationInputs();
+      }
+    }
+
     if (previous != next) {
       // Native normalizes Surface rotation to the portrait-based Flutter order.
       _evaluateOrientationTrigger(
         signal: BrotherOrientationSignalMask.proposedSystem,
         triggerOrientation: DeviceOrientation.values[rotation],
+        initial: previous == null,
       );
     }
     if (applyProposedRuntime && !_fsProcessing) {
@@ -1108,6 +1135,20 @@ class PlPlayerController
     final previousLandscape = _gravityLandscape;
     _gravityLandscape = rotation == 1 || rotation == 3;
 
+    if (_deferredAutoFsMode case final mode?) {
+      _deferredAutoFsMode = null;
+      _pendingAutoFsPhysical = false;
+      if (!isFullScreen.value && !_fsProcessing && allowsAutoFullScreen(mode)) {
+        triggerFullScreen(
+          status: true,
+          cause: FullscreenEntryCause.playbackAuto,
+          triggerOrientation: orientation,
+        );
+      } else {
+        _updateOrientationInputs();
+      }
+    }
+
     if (_brotherMode) {
       final phase = _brotherCurrentPhase;
       var applyRuntime = false;
@@ -1129,6 +1170,7 @@ class PlPlayerController
         _evaluateOrientationTrigger(
           signal: BrotherOrientationSignalMask.appGravity,
           triggerOrientation: orientation,
+          initial: previousLandscape == null,
         );
       }
       if (applyRuntime && !_fsProcessing) {
@@ -1156,7 +1198,10 @@ class PlPlayerController
     }
 
     if (previousLandscape != _gravityLandscape) {
-      _evaluateOrientationTrigger(signal: BrotherOrientationSignalMask.appGravity);
+      _evaluateOrientationTrigger(
+        signal: BrotherOrientationSignalMask.appGravity,
+        initial: previousLandscape == null,
+      );
     }
     if (applyRuntime && !_fsProcessing && isFullScreen.value) {
       _applyGravityOrientation(orientation);
@@ -1274,6 +1319,7 @@ class PlPlayerController
   void _evaluateOrientationTrigger({
     required int signal,
     DeviceOrientation? triggerOrientation,
+    bool initial = false,
   }) {
     if (_fsProcessing || controlsLock.value || isPipMode) return;
     if (_brotherMode) {
@@ -1299,6 +1345,7 @@ class PlPlayerController
             }
             return;
           }
+          if (initial) return;
           if (match == true) {
             triggerFullScreen(
               cause: FullscreenEntryCause.orientation,
@@ -1339,7 +1386,7 @@ class PlPlayerController
         if (!match) return;
         if (_manualExitRemaining > 0) _manualExitRemaining--;
         if (_manualExitRemaining > 0) return;
-      } else if (match != true) {
+      } else if (initial || match != true) {
         return;
       }
 
@@ -1371,6 +1418,7 @@ class PlPlayerController
           }
           return;
         }
+        if (initial) return;
         if (match == true) {
           triggerFullScreen(cause: FullscreenEntryCause.orientation);
         }
@@ -1404,7 +1452,7 @@ class PlPlayerController
       // 进入时就已竖着（如竖屏视频自动全屏）要先离开一次，否则一进来就被退出
       final previous = _manualExitTargetMatched;
       _manualExitTargetMatched = match;
-      if (match != true || previous == true) return;
+      if (initial || match != true || previous == true) return;
     }
 
     triggerFullScreen(
@@ -1416,6 +1464,7 @@ class PlPlayerController
 
   // 添加一个私有构造函数
   PlPlayerController._() {
+    _pendingAutoFsPhysical = Pref.autoFullscreenMode.needsPhysical;
     _updateOrientationInputs();
 
     if (!Accounts.heartbeat.isLogin || Pref.historyPause) {
@@ -1676,11 +1725,23 @@ class PlPlayerController
 
       dataStatus.value = .loaded;
 
-      if (allowsAutoFullScreen(autoFullScreen)) {
+      _deferredAutoFsMode = null;
+      if (autoFullScreen.needsPhysical &&
+          _physicalLandscape == null &&
+          PlatformUtils.isMobile &&
+          !isFullScreen.value &&
+          (_supportsProposedRotation || _needsGravityOrientation)) {
+        _deferredAutoFsMode = autoFullScreen;
+        _updateOrientationInputs();
+      } else if (allowsAutoFullScreen(autoFullScreen)) {
         triggerFullScreen(
           status: true,
           cause: FullscreenEntryCause.playbackAuto,
         );
+      } else if (_pendingAutoFsPhysical &&
+          autoFullScreen != AutoFullscreenMode.off) {
+        _pendingAutoFsPhysical = false;
+        _updateOrientationInputs();
       }
 
       await _initializePlayer();
@@ -2806,6 +2867,8 @@ class PlPlayerController
     );
     updateSubtitleStyle();
     if (val) {
+      _deferredAutoFsMode = null;
+      _pendingAutoFsPhysical = false;
       if (_manualExitLandscapeVeto != 0 &&
           isManualFS &&
           OrientationPolicy.manualExitVetoUnlockMask &
@@ -2926,7 +2989,10 @@ class PlPlayerController
   }
 
   Future<void> _applyAxisOrientationAsync(int mask, int filtered) async {
-    final physical = _orientation;
+    final physical = _orientation ??
+        (_lastProposedRotation != null
+            ? DeviceOrientation.values[_lastProposedRotation!]
+            : null);
     final physicalBit =
         physical == null ? 0 : OrientationPolicy.orientationBit(physical);
     final windowBit = await OrientationPlatform.currentOrientationBit();
@@ -3275,12 +3341,19 @@ class PlPlayerController
         }
         return;
       case FullScreenRotationSource.followSystem:
-        if (protectEntry && _supportsProposedRotation) {
-          if (await OrientationPlatform.systemAutoRotate()) {
-            _systemRuntimePending = true;
-            _systemRuntimeBaselineRotation = _lastProposedRotation;
+        if (protectEntry) {
+          if (_supportsProposedRotation) {
+            if (await OrientationPlatform.systemAutoRotate()) {
+              _systemRuntimePending = true;
+              _systemRuntimeBaselineRotation = _lastProposedRotation;
+            }
+            return;
           }
-          return;
+          if (allowed & OrientationMask.portrait != 0 &&
+              allowed & OrientationMask.landscape != 0 &&
+              await OrientationPlatform.systemAutoRotate()) {
+            return;
+          }
         }
         await OrientationPolicy.applySystemPolicy(
           ignoreSystemLock: false,
@@ -3289,10 +3362,16 @@ class PlPlayerController
         );
         return;
       case FullScreenRotationSource.alwaysAuto:
-        if (protectEntry && _supportsProposedRotation) {
-          _systemRuntimePending = true;
-          _systemRuntimeBaselineRotation = _lastProposedRotation;
-          return;
+        if (protectEntry) {
+          if (_supportsProposedRotation) {
+            _systemRuntimePending = true;
+            _systemRuntimeBaselineRotation = _lastProposedRotation;
+            return;
+          }
+          if (allowed & OrientationMask.portrait != 0 &&
+              allowed & OrientationMask.landscape != 0) {
+            return;
+          }
         }
         await OrientationPolicy.applySystemPolicy(
           ignoreSystemLock: true,
