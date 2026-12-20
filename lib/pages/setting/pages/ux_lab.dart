@@ -4,6 +4,7 @@ import 'package:PiliBro/build_config.dart';
 import 'package:PiliBro/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliBro/pages/setting/models/audio_settings.dart';
 import 'package:PiliBro/pages/setting/models/play_settings.dart';
+import 'package:PiliBro/pages/setting/pages/orientation_quick_guide.dart';
 import 'package:PiliBro/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliBro/pages/video/controller.dart';
 import 'package:PiliBro/plugin/pl_player/models/hwdec_type.dart';
@@ -459,7 +460,6 @@ class _ReapplyOrientationPresetPageState
                   enabled: !_busy,
                   leading: const Icon(Icons.smartphone_outlined),
                   title: const Text('应用手机预设'),
-                  subtitle: const Text('将手机出厂旋转预设写入槽位 4'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _applyPreset(
                     '手机预设',
@@ -477,7 +477,6 @@ class _ReapplyOrientationPresetPageState
                   enabled: !_busy,
                   leading: const Icon(Icons.tablet_outlined),
                   title: const Text('应用平板预设'),
-                  subtitle: const Text('将平板出厂旋转预设写入槽位 4'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _applyPreset(
                     '平板预设',
@@ -495,7 +494,6 @@ class _ReapplyOrientationPresetPageState
                   enabled: !_busy,
                   leading: const Icon(Icons.devices_outlined),
                   title: const Text('应用折叠屏预设'),
-                  subtitle: const Text('将折叠屏出厂旋转预设写入槽位 4'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _applyPreset(
                     '折叠屏预设',
@@ -569,8 +567,104 @@ class _ReapplyOrientationPresetPageState
               ],
             ),
           ),
+          const SizedBox(height: 24),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  colorScheme.primaryContainer,
+                  colorScheme.tertiaryContainer,
+                ],
+              ),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: colorScheme.primary.withValues(alpha: 0.55),
+                width: 1.5,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: colorScheme.primary.withValues(alpha: 0.2),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(16),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: _busy
+                    ? null
+                    : () => OrientationQuickGuideCapsule.show(
+                        context,
+                        refresh: () {
+                          SmartDialog.showToast('已将向导定制配置写入槽位 4 并生效');
+                          if (mounted) Get.back(result: '向导定制（槽位 4）');
+                        },
+                      ),
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: colorScheme.primary,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              Icons.auto_fix_high_rounded,
+                              color: colorScheme.onPrimary,
+                              size: 22,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              '看不懂？几个简单问题直接帮您一劳永逸调顺手！',
+                              style: textTheme.titleMedium?.copyWith(
+                                color: colorScheme.onPrimaryContainer,
+                                fontWeight: FontWeight.w700,
+                                height: 1.35,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: colorScheme.primary,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.arrow_forward_rounded,
+                              color: colorScheme.onPrimary,
+                              size: 18,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        '最多 10 个问题，从小白到 Power User 皆可定制自己独一无二的 PiliBro ~',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onPrimaryContainer.withValues(
+                            alpha: 0.85,),
+                          height: 1.45,),),
+                    ],),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
-  }
-}
+  }}

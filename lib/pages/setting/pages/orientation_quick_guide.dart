@@ -20,7 +20,7 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
       shape: const StadiumBorder(),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => _showEntrySheet(context),
+        onTap: () => show(context, refresh: refresh),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           child: Row(
@@ -47,19 +47,20 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
     );
   }
 
-  Future<void> _apply(
+  static Future<void> _apply(
     BuildContext context,
     Map<String, Object> entries,
+    VoidCallback refresh,
   ) async {
     await OrientationPolicy.prepareCleanPresetSlot(3);
     await BrotherOrientationConfig.storage.putAll(entries);
     await OrientationPolicy.compile();
     await OrientationPolicy.restoreApp();
-    refresh();
     if (context.mounted) Navigator.pop(context);
+    refresh();
   }
 
-  Widget _entryCard(
+  static Widget _entryCard(
     ColorScheme cs, {
     required IconData icon,
     required String title,
@@ -100,7 +101,10 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
     ),
   );
 
-  void _showEntrySheet(BuildContext context) {
+  static void show(
+    BuildContext context, {
+    required VoidCallback refresh,
+  }) {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -173,7 +177,7 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
                         subtitle: '系统自动看着办吧',
                         onTap: () {
                           Navigator.pop(sheetCtx);
-                          _showQuickPresets(context);
+                          _showQuickPresets(context, refresh);
                         },),
                     ),
                   ],),
@@ -182,7 +186,10 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
         );
       },);}
 
-  void _showQuickPresets(BuildContext context) {
+  static void _showQuickPresets(
+    BuildContext context,
+    VoidCallback refresh,
+  ) {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -224,7 +231,7 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
                   OrientationKeys.exitOrientationMode:
                       ExitOrientationMode.restoreApp.index,
                   OrientationKeys.manualVirtualLock: false,
-                }),
+                }, refresh),
               ),
               ListTile(
                 leading: const Icon(Icons.screen_rotation_rounded),
@@ -245,7 +252,7 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
                       OrientationTriggerSource.system.index,
                   OrientationKeys.fullScreenMode: FullScreenMode.auto.index,
                   OrientationKeys.fullScreenRotationSource:
-                      FullScreenRotationSource.alwaysAuto.index,
+                      FullScreenRotationSource.followSystem.index,
                   OrientationKeys.fullScreenAllowedOrientation:
                       OrientationPref.android14Plus
                       ? FullScreenAllowedOrientation.entryAxis.index
@@ -254,7 +261,7 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
                   OrientationKeys.exitOrientationMode:
                       ExitOrientationMode.restoreApp.index,
                   OrientationKeys.manualVirtualLock: false,
-                }),
+                }, refresh),
               ),
               ListTile(
                 leading: const Icon(Icons.bolt_rounded),
@@ -283,7 +290,7 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
                   OrientationKeys.exitOrientationMode:
                       ExitOrientationMode.restoreApp.index,
                   OrientationKeys.manualVirtualLock: false,
-                }),
+                }, refresh),
               ),
               ListTile(
                 leading: const Icon(Icons.bedtime_rounded),
@@ -308,7 +315,7 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
                   OrientationKeys.exitOrientationMode:
                       ExitOrientationMode.restoreApp.index,
                   OrientationKeys.manualVirtualLock: true,
-                }),
+                }, refresh),
               ),
               ListTile(
                 leading: const Icon(Icons.tablet_mac_rounded),
@@ -316,8 +323,8 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
                 subtitle: const Text('应用套用平板预设，宽屏布局自由旋转'),
                 onTap: () async {
                   await DevicePresets.applyTablet(slot: 3);
-                  refresh();
                   if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                  refresh();
                 },
               ),
             ],
@@ -503,8 +510,8 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
     }
     await OrientationPolicy.compile();
     await OrientationPolicy.restoreApp();
-    widget.refresh();
     if (mounted) Navigator.pop(context);
+    widget.refresh();
   }
 
   Future<void> _applyPhoneOverrides() async {
@@ -618,15 +625,11 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
           1 => AppRotationMode.followSystem.index,
           _ => AppRotationMode.alwaysAuto.index,
         },
-        OrientationKeys.advancedWindowedPlayerRotationMode: q2 == 0
-            ? switch (q1) {
-                0 => WindowedPlayerRotationMode.keepCurrent.index,
-                1 => WindowedPlayerRotationMode.followSystem.index,
-                _ => WindowedPlayerRotationMode.alwaysAuto.index,
-              }
-            : (q2 == 1
-                  ? WindowedPlayerRotationMode.followSystem.index
-                  : WindowedPlayerRotationMode.alwaysAuto.index),
+        OrientationKeys.advancedWindowedPlayerRotationMode: switch (q1) {
+          0 => WindowedPlayerRotationMode.keepCurrent.index,
+          1 => WindowedPlayerRotationMode.followSystem.index,
+          _ => WindowedPlayerRotationMode.alwaysAuto.index,
+        },
         OrientationKeys.advancedLandscapeEnter: q2 != 0,
         OrientationKeys.advancedPortraitExit: _phoneAutoExit,
         OrientationKeys.advancedEnterTriggerSource:
@@ -650,7 +653,7 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
         OrientationKeys.advancedFullScreenAllowedOrientation:
             (q5 == 0 || q5 == 1)
             ? FullScreenAllowedOrientation.entryExact.index
-            : FullScreenAllowedOrientation.all.index,
+            : FullScreenAllowedOrientation.entryAxis.index,
         OrientationKeys.advancedAutoExitCauses: exitCauses,
         OrientationKeys.advancedManualExitConfirmations: manualConf,
       });
@@ -767,6 +770,12 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
           : (OrientationPref.android14Plus
                 ? BrotherOrientationSignalMask.proposedSystem
                 : BrotherOrientationSignalMask.window),
+      OrientationKeys.brotherExitSignalMask: OrientationPref.android14Plus
+          ? BrotherOrientationSignalMask.proposedSystem
+          : BrotherOrientationSignalMask.appGravity,
+      OrientationKeys.brotherManualExitSignalMask: OrientationPref.android14Plus
+          ? BrotherOrientationSignalMask.proposedSystem
+          : BrotherOrientationSignalMask.appGravity,
       OrientationKeys.brotherLandscapeEnter: q3 == 1,
       OrientationKeys.brotherPortraitExit: q3 == 1,
     });
