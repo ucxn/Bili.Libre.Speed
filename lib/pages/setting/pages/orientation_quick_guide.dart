@@ -252,7 +252,7 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
                       OrientationTriggerSource.system.index,
                   OrientationKeys.fullScreenMode: FullScreenMode.auto.index,
                   OrientationKeys.fullScreenRotationSource:
-                      FullScreenRotationSource.alwaysAuto.index,
+                      FullScreenRotationSource.followSystem.index,
                   OrientationKeys.fullScreenAllowedOrientation:
                       OrientationPref.android14Plus
                       ? FullScreenAllowedOrientation.entryAxis.index
@@ -625,15 +625,11 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
           1 => AppRotationMode.followSystem.index,
           _ => AppRotationMode.alwaysAuto.index,
         },
-        OrientationKeys.advancedWindowedPlayerRotationMode: q2 == 0
-            ? switch (q1) {
-                0 => WindowedPlayerRotationMode.keepCurrent.index,
-                1 => WindowedPlayerRotationMode.followSystem.index,
-                _ => WindowedPlayerRotationMode.alwaysAuto.index,
-              }
-            : (q2 == 1
-                  ? WindowedPlayerRotationMode.followSystem.index
-                  : WindowedPlayerRotationMode.alwaysAuto.index),
+        OrientationKeys.advancedWindowedPlayerRotationMode: switch (q1) {
+          0 => WindowedPlayerRotationMode.keepCurrent.index,
+          1 => WindowedPlayerRotationMode.followSystem.index,
+          _ => WindowedPlayerRotationMode.alwaysAuto.index,
+        },
         OrientationKeys.advancedLandscapeEnter: q2 != 0,
         OrientationKeys.advancedPortraitExit: _phoneAutoExit,
         OrientationKeys.advancedEnterTriggerSource:
@@ -657,7 +653,7 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
         OrientationKeys.advancedFullScreenAllowedOrientation:
             (q5 == 0 || q5 == 1)
             ? FullScreenAllowedOrientation.entryExact.index
-            : FullScreenAllowedOrientation.all.index,
+            : FullScreenAllowedOrientation.entryAxis.index,
         OrientationKeys.advancedAutoExitCauses: exitCauses,
         OrientationKeys.advancedManualExitConfirmations: manualConf,
       });
@@ -774,6 +770,12 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
           : (OrientationPref.android14Plus
                 ? BrotherOrientationSignalMask.proposedSystem
                 : BrotherOrientationSignalMask.window),
+      OrientationKeys.brotherExitSignalMask: OrientationPref.android14Plus
+          ? BrotherOrientationSignalMask.proposedSystem
+          : BrotherOrientationSignalMask.appGravity,
+      OrientationKeys.brotherManualExitSignalMask: OrientationPref.android14Plus
+          ? BrotherOrientationSignalMask.proposedSystem
+          : BrotherOrientationSignalMask.appGravity,
       OrientationKeys.brotherLandscapeEnter: q3 == 1,
       OrientationKeys.brotherPortraitExit: q3 == 1,
     });
