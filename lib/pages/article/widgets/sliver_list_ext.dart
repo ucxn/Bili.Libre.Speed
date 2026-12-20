@@ -12,7 +12,6 @@ class SliverListExt extends SliverList {
   SliverListExt.separated({
     super.key,
     required NullableIndexedWidgetBuilder itemBuilder,
-    super.findChildIndexCallback,
     super.findItemIndexCallback,
     required super.separatorBuilder,
     required int super.itemCount,

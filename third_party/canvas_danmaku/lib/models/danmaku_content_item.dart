@@ -55,7 +55,6 @@ class DanmakuContentItem<T> {
 class SpecialDanmakuContentItem<T> extends DanmakuContentItem<T> {
   final int duration;
 
-  final double fontSize; // 从弹幕内容外解析
   final bool hasStroke;
   final Tween<double>? alphaTween;
 
@@ -76,6 +75,8 @@ class SpecialDanmakuContentItem<T> extends DanmakuContentItem<T> {
   bool get selfSend => false;
   @override
   DanmakuItemType get type => DanmakuItemType.special;
+  @override
+  double get fontSize => super.fontSize!;
 
   late Rect rect;
 
@@ -83,7 +84,7 @@ class SpecialDanmakuContentItem<T> extends DanmakuContentItem<T> {
     super.text, {
     required this.duration,
     required super.color,
-    required this.fontSize,
+    required double super.fontSize,
     this.hasStroke = false,
     required this.translateXTween,
     required this.translateYTween,
