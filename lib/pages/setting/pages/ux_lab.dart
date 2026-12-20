@@ -432,7 +432,7 @@ class _ReapplyOrientationPresetPageState
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '提示：以下操作均写入预设槽位 4 并自动切换过去，不会覆盖您当前正在使用的其他槽位。',
+                  '提示：以下操作均写入预设槽位 4 并自动切换过去。',
                   style: textTheme.bodySmall?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                     height: 1.4,

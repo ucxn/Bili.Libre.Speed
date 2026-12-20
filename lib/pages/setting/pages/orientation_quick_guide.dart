@@ -866,7 +866,7 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
                 width: double.infinity,
                 child: FilledButton(
                   onPressed: done ? _submit : null,
-                  child: const Text('完成并应用到槽位 4'),
+                  child: const Text('完成并应用（部分将在重启后生效）'),
                 ),
               ),
             ),

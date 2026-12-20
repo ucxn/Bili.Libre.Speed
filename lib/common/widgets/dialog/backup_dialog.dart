@@ -60,11 +60,17 @@ Future<Set<BackupPart>?> selectBackupParts(
                   title: Text(part.label),
                   value: selected.contains(part),
                   onChanged: enabled.contains(part)
-                      ? (value) => setState(
-                          () => value!
-                              ? selected.add(part)
-                              : selected.remove(part),
-                        )
+                      ? (value) => setState(() {
+                          if (value!) {
+                            selected.add(part);
+                            if (part == BackupPart.settings &&
+                                enabled.contains(BackupPart.rotation)) {
+                              selected.add(BackupPart.rotation);
+                            }
+                          } else {
+                            selected.remove(part);
+                          }
+                        })
                       : null,
                 ),
             ],

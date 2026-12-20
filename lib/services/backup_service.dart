@@ -18,6 +18,7 @@ import 'package:PiliBro/utils/login_utils.dart';
 import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/storage_key.dart';
 import 'package:archive/archive_io.dart';
+import 'package:brother_orientation/brother_orientation.dart';
 import 'package:crypto/crypto.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:path/path.dart' as path;
@@ -26,6 +27,7 @@ import 'package:path/path.dart' as path;
 /// selection, so they stay as they are.
 enum BackupPart {
   settings('设置', text: true),
+  rotation('旋转配置', text: true),
   searchHistory('搜索历史', text: true),
   accounts('登录信息', text: true),
   playbackStats('倍速统计'),
@@ -62,17 +64,97 @@ abstract final class BackupService {
   static const _manifest = 'manifest.json';
   static const _archive = 'playback_archive.hive';
 
+  static const _rotationKeys = <String>{
+    OrientationKeys.advancedAngleDegrees,
+    OrientationKeys.advancedAppInitialOrientation,
+    OrientationKeys.advancedAppRotationMode,
+    OrientationKeys.advancedAutoEntryOrientation,
+    OrientationKeys.advancedAutoExitCauses,
+    OrientationKeys.advancedEnterTriggerSource,
+    OrientationKeys.advancedExitOrientationMode,
+    OrientationKeys.advancedExitTriggerSource,
+    OrientationKeys.advancedFullScreenAllowedOrientation,
+    OrientationKeys.advancedFullScreenRotationSource,
+    OrientationKeys.advancedGravityFollowSystemLock,
+    OrientationKeys.advancedLandscapeEnter,
+    OrientationKeys.advancedManualEntryOrientation,
+    OrientationKeys.advancedManualExitConfirmations,
+    OrientationKeys.advancedOrientationEntryOrientation,
+    OrientationKeys.advancedPortraitExit,
+    OrientationKeys.advancedTriggerContent,
+    OrientationKeys.advancedWindowedPlayerRotationMode,
+    OrientationKeys.angleDegrees,
+    OrientationKeys.appInitialOrientation,
+    OrientationKeys.appRotationMode,
+    OrientationKeys.windowedPlayerRotationMode,
+    OrientationKeys.bedDaySlot,
+    OrientationKeys.bedEnd,
+    OrientationKeys.bedEnterOnStartupOnly,
+    OrientationKeys.bedMode,
+    OrientationKeys.bedNightSlot,
+    OrientationKeys.bedPresetSlot,
+    OrientationKeys.bedPresetSlots,
+    OrientationKeys.bedStart,
+    OrientationKeys.brotherAppPhase,
+    OrientationKeys.brotherAutoExitCauses,
+    OrientationKeys.brotherEnterSignalMask,
+    OrientationKeys.brotherEnterSignalRequired,
+    OrientationKeys.brotherEnterTargetMask,
+    OrientationKeys.brotherExitSignalMask,
+    OrientationKeys.brotherExitSignalRequired,
+    OrientationKeys.brotherExitTargetMask,
+    OrientationKeys.brotherFullscreenEnterOverrideMask,
+    OrientationKeys.brotherFullscreenManualEnter,
+    OrientationKeys.brotherFullscreenOrientationEnter,
+    OrientationKeys.brotherFullscreenPhase,
+    OrientationKeys.brotherFullscreenPlaybackEnter,
+    OrientationKeys.brotherLandscapeEnter,
+    OrientationKeys.brotherManualExitConfirmations,
+    OrientationKeys.brotherManualExitSignalMask,
+    OrientationKeys.brotherManualExitSignalRequired,
+    OrientationKeys.brotherPortraitExit,
+    OrientationKeys.brotherWindowedManualResume,
+    OrientationKeys.brotherWindowedOrientationResume,
+    OrientationKeys.brotherWindowedPhase,
+    OrientationKeys.brotherWindowedPlaybackResume,
+    OrientationKeys.brotherWindowedResumeOverrideMask,
+    OrientationKeys.controlsLockOrientation,
+    OrientationKeys.exitOrientationMode,
+    OrientationKeys.finalDirectionMask,
+    OrientationKeys.fullScreenAllowedOrientation,
+    OrientationKeys.fullScreenMode,
+    OrientationKeys.fullScreenRotationSource,
+    OrientationKeys.gravityFollowSystemLock,
+    OrientationKeys.navBarMode,
+    OrientationKeys.android14Plus,
+    OrientationKeys.manualVirtualLock,
+    OrientationKeys.manualExitVetoUnlockMask,
+    OrientationKeys.orientationFullscreenTrigger,
+    OrientationKeys.orientationOverlay,
+    OrientationKeys.orientationPolicyMode,
+    OrientationKeys.orientationTriggerSource,
+    'gravitySensorConfig',
+  };
+
   static Object? _json(BackupPart part) => switch (part) {
     BackupPart.settings => {
       GStorage.setting.name: {
-        ...GStorage.setting.toMap(),
-        if (GStorage.setting.get(SettingBoxKey.bedPresetSlots)
-            case final Map slots)
-          SettingBoxKey.bedPresetSlots: {
-            for (final MapEntry(:key, :value) in slots.entries) '$key': value,
-          },
+        for (final MapEntry(:key, :value) in GStorage.setting.toMap().entries)
+          if (!_rotationKeys.contains(key)) key: value,
       },
       GStorage.video.name: GStorage.video.toMap(),
+    },
+    BackupPart.rotation => {
+      GStorage.setting.name: {
+        for (final MapEntry(:key, :value) in GStorage.setting.toMap().entries)
+          if (_rotationKeys.contains(key))
+            key: key == SettingBoxKey.bedPresetSlots && value is Map
+                ? {
+                    for (final MapEntry(:key, :value) in value.entries)
+                      '$key': value,
+                  }
+                : value,
+      },
     },
     BackupPart.searchHistory =>
       GStorage.historyWord.get('cacheList') ?? const <String>[],
@@ -300,8 +382,9 @@ abstract final class BackupService {
     try {
       for (final part in [
         for (final part in BackupPart.values)
-          if (part != BackupPart.settings) part,
+          if (part != BackupPart.settings && part != BackupPart.rotation) part,
         BackupPart.settings,
+        BackupPart.rotation,
       ]) {
         if (parts[part] case final files?) {
           try {
@@ -325,6 +408,7 @@ abstract final class BackupService {
         jsonDecode(await files.single.readAsString());
     switch (part) {
       case BackupPart.settings:
+      case BackupPart.rotation:
         // 按存在键增量覆盖，不清空原盒，支持局部 JSON 导入且不误伤未包含项
         final Map boxes = await decoded();
         for (final box in [GStorage.setting, GStorage.video]) {
