@@ -174,18 +174,13 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
                         onTap: () {
                           Navigator.pop(sheetCtx);
                           _showQuickPresets(context);
-                        },
-                      ),
+                        },),
                     ),
-                  ],
-                ),
-              ],
-            ),
+                  ],),
+              ],),
           ),
         );
-      },
-    );
-  }
+      },);}
 
   void _showQuickPresets(BuildContext context) {
     showModalBottomSheet<void>(
@@ -384,7 +379,7 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
         (
           3,
           '全屏看完把手机竖回来，要自动退出全屏吗？',
-          const ['要', '不要，我自己点返回', '随便（跟上一题保持一致）'],
+          const ['要', '不要，我自己点返回', '随便'],
         ),
       if (_ans.containsKey(3) && _phoneAutoExit)
         (
@@ -394,23 +389,23 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
             '不介意，竖了就退',
             '介意，横回去再竖一次才退（躺着看防误触）',
             '点按钮进的，永远我自己退',
-            '不知道（竖了就退）',
+            '不知道',
           ],
         ),
       if (_ans.containsKey(3) && (!_phoneAutoExit || _ans.containsKey(4)))
         (
           5,
           '横屏时手机左右倒过来拿，画面要跟着翻吗？（充电线碍手最有感）',
-          const ['固定一边（始终左横）', '进去是哪边就锁哪边', '跟着左右翻，倒过来也行', '不知道（跟着翻）'],
+          const ['固定一边（始终左横）', '进去是哪边就锁哪边', '跟着左右翻，倒过来也行', '无所谓'],
         ),
       if (_ans.containsKey(5) && _phoneNeedsPowerPref)
         (
           6,
           '转屏你更看重哪个？',
           const [
-            '省电优先（系统自带方向判断，几乎不耗电）',
-            '手感优先（APP 重力传感器，更跟手）',
-            '无所谓（≥ 安卓 14 走省电）',
+            '省电优先',
+            '手感优先',
+            '差不多',
           ],
         ),
       if (_ans.containsKey(5) &&
@@ -419,7 +414,7 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
         (
           7,
           '平时看视频是什么姿势？',
-          const ['坐着或站着为主（45°）', '经常半躺（55°）', '躺平侧躺，尽量防误触（65°）', '不知道（45°）'],
+          const ['坐着或站着为主（45°）', '经常半躺（55°）', '躺平侧躺，尽量防误触（65°）', '差不多（45°）'],
         ),
     ],
     _WizardDevice.tablet => [
@@ -432,19 +427,19 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
         (
           2,
           '点全屏时，要不要按视频横竖强行掰转屏幕？',
-          const ['不掰转，保持当前朝向', '按视频方向自动切横竖', '不知道（不掰转）'],
+          const ['不掰转，保持当前朝向', '按视频方向自动切横竖', '随便'],
         ),
       if (_ans.containsKey(2))
         (
           3,
           '全屏看视频期间，转动平板要跟着转吗？',
-          const ['跟着系统旋转锁自由转', '锁死当前方向不乱转', '不知道（跟着系统锁）'],
+          const ['跟着系统旋转锁自由转', '锁死当前方向不乱转', '不知道'],
         ),
       if (_ans.containsKey(3))
         (
           4,
           '平板需要横拿自动全屏、竖拿自动退吗？',
-          const ['不需要，手动点全屏最稳', '需要，跟着系统旋转锁自动进出', '不知道（不需要）'],
+          const ['不需要，手动点全屏最稳', '需要，跟着系统旋转锁自动进出', '按一般通常习惯'],
         ),
     ],
     _WizardDevice.foldable => [
@@ -457,7 +452,7 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
         (
           2,
           '点全屏时怎么适配折叠屏比例？',
-          const ['按屏幕与视频比例自适应', '保持当前朝向不强行掰转', '强制横屏', '不知道（自适应）'],
+          const ['按屏幕与视频比例自适应', '保持当前朝向不强行掰转', '强制横屏', '不知道'],
         ),
       if (_ans.containsKey(2))
         (
@@ -469,7 +464,7 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
         (
           4,
           '全屏时左右倒过来拿，画面要翻吗？（充电线碍手最有感）',
-          const ['固定一边（始终左横）', '进去是哪边就锁哪边', '跟着左右翻，倒过来也行', '不知道（跟着翻）'],
+          const ['固定一边（始终左横）', '进去是哪边就锁哪边', '跟着左右翻，倒过来也行', '无所谓'],
         ),
     ],
   };
@@ -529,7 +524,12 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
     final manualConf = q4 == 1 ? 1 : 0;
 
     if (OrientationPref.android14Plus) {
-      final signal = _ans[6] == 1
+      final enterSignal = _ans[6] == 1
+          ? BrotherOrientationSignalMask.appGravity
+          : (q2 == 1
+                ? BrotherOrientationSignalMask.window
+                : BrotherOrientationSignalMask.proposedSystem);
+      final exitSignal = _ans[6] == 1
           ? BrotherOrientationSignalMask.appGravity
           : BrotherOrientationSignalMask.proposedSystem;
       final appRuntime = switch (q1) {
@@ -563,9 +563,13 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
               resumeAction: q1 == 0
                   ? BrotherDirectionAction.portraitUp
                   : BrotherDirectionAction.keepCurrent,
-              runtimeMode: appRuntime,
+              runtimeMode:
+                  enterSignal == BrotherOrientationSignalMask.window
+                  ? BrotherRuntimeMode.followSystemAllowed
+                  : appRuntime,
               allowedBasis: BrotherAllowedBasis.fixed,
-              allowedMask: q1 == 0
+              allowedMask:
+                  (q1 == 0 && enterSignal != BrotherOrientationSignalMask.window)
                   ? OrientationMask.portraitUp
                   : OrientationMask.all,
               gravityFollowSystemLock: q2 != 2,
@@ -589,12 +593,19 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
               angleDegrees: angle,
             )
             .toStorage(),
+        OrientationKeys.brotherFullscreenEnterOverrideMask: q5 == 0
+            ? 0
+            : FullscreenEntryCauseMask.orientation,
+        OrientationKeys.brotherFullscreenOrientationEnter:
+            BrotherDirectionAction.triggerDirection.index,
         OrientationKeys.brotherLandscapeEnter: q2 != 0,
         OrientationKeys.brotherPortraitExit: _phoneAutoExit,
-        OrientationKeys.brotherEnterSignalMask: signal,
-        OrientationKeys.brotherExitSignalMask: signal,
+        OrientationKeys.brotherEnterSignalMask: enterSignal,
+        OrientationKeys.brotherExitSignalMask: exitSignal,
+        OrientationKeys.brotherManualExitSignalMask: exitSignal,
         OrientationKeys.brotherEnterSignalRequired: 1,
         OrientationKeys.brotherExitSignalRequired: 1,
+        OrientationKeys.brotherManualExitSignalRequired: 1,
         OrientationKeys.brotherAutoExitCauses: exitCauses,
         OrientationKeys.brotherManualExitConfirmations: manualConf,
       });
@@ -717,9 +728,11 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
             resumeAction: q1 == 2
                 ? BrotherDirectionAction.portraitUp
                 : BrotherDirectionAction.keepCurrent,
-            runtimeMode: appRuntime,
+            runtimeMode: q3 == 1
+                ? BrotherRuntimeMode.followSystemAllowed
+                : appRuntime,
             allowedBasis: BrotherAllowedBasis.fixed,
-            allowedMask: q1 == 2
+            allowedMask: (q1 == 2 && q3 != 1)
                 ? OrientationMask.portraitUp
                 : OrientationMask.all,
             gravityFollowSystemLock: true,
@@ -744,6 +757,16 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
             allowedMask: OrientationMask.all,
           )
           .toStorage(),
+      OrientationKeys.brotherFullscreenEnterOverrideMask: q4 == 0
+          ? 0
+          : FullscreenEntryCauseMask.orientation,
+      OrientationKeys.brotherFullscreenOrientationEnter:
+          BrotherDirectionAction.triggerDirection.index,
+      OrientationKeys.brotherEnterSignalMask: q3 == 1
+          ? BrotherOrientationSignalMask.window
+          : (OrientationPref.android14Plus
+                ? BrotherOrientationSignalMask.proposedSystem
+                : BrotherOrientationSignalMask.window),
       OrientationKeys.brotherLandscapeEnter: q3 == 1,
       OrientationKeys.brotherPortraitExit: q3 == 1,
     });
