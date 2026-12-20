@@ -77,6 +77,7 @@ import 'package:PiliBro/pages/video/view.dart';
 import 'package:PiliBro/pages/webview/view.dart';
 import 'package:PiliBro/pages/whisper/view.dart';
 import 'package:PiliBro/pages/whisper_detail/view.dart';
+import 'package:PiliBro/pages/setting/pages/orientation_quick_guide.dart';
 import 'package:PiliBro/utils/device_presets.dart';
 import 'package:brother_orientation/brother_orientation.dart';
 import 'package:flutter/material.dart' as fm;
@@ -242,6 +243,8 @@ class _OrientationSettingsBridge extends StatelessWidget {
         ),
       ),
       child: OrientationSettingsPage(
+        appBarActionBuilder: (_, refresh) =>
+            OrientationQuickGuideCapsule(refresh: refresh),
         slotPresets: [
           ('从手机预设开始', (slot) => DevicePresets.applyPhone(slot: slot)),
           ('从平板预设开始', (slot) => DevicePresets.applyTablet(slot: slot)),
