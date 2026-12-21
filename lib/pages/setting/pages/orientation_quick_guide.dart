@@ -1,4 +1,6 @@
 import 'package:PiliBro/utils/device_presets.dart';
+import 'package:PiliBro/utils/storage.dart';
+import 'package:PiliBro/utils/storage_key.dart';
 import 'package:brother_orientation/brother_orientation.dart';
 import 'package:flutter/material.dart';
 
@@ -111,8 +113,18 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
       isScrollControlled: true,
       builder: (sheetCtx) {
         final cs = Theme.of(sheetCtx).colorScheme;
-        void openWizard(_WizardDevice device) {
+        Future<void> openWizard(_WizardDevice device) async {
           Navigator.pop(sheetCtx);
+          switch (device) {
+            case _WizardDevice.phone:
+              await DevicePresets.applyPhone(slot: 3);
+            case _WizardDevice.tablet:
+              await DevicePresets.applyTablet(slot: 3);
+            case _WizardDevice.foldable:
+              await DevicePresets.applyFoldable(slot: 3);
+          }
+          refresh();
+          if (!context.mounted) return;
           showModalBottomSheet<void>(
             context: context,
             showDragHandle: true,
@@ -362,6 +374,8 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
   bool get _phoneAutoExit =>
       _ans[3] == 0 || (_ans[3] == 2 && (_ans[2] ?? 0) != 0);
 
+  bool get _phoneAskManualExit => _phoneAutoExit && _ans[8] == 1;
+
   bool get _phoneNeedsPowerPref =>
       OrientationPref.android14Plus && ((_ans[2] ?? 0) != 0 || _phoneAutoExit);
 
@@ -388,7 +402,13 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
           '全屏看完把手机竖回来，要自动退出全屏吗？',
           const ['要', '不要，我自己点返回', '随便'],
         ),
-      if (_ans.containsKey(3) && _phoneAutoExit)
+      if (_ans.containsKey(3))
+        (
+          8,
+          '你希望播完视频以后自动退出全屏（回评论页）吗？',
+          const ['要，播完自动退出', '不要，继续留在全屏'],
+        ),
+      if (_ans.containsKey(8) && _phoneAskManualExit)
         (
           4,
           '自己点按钮进的全屏，手歪一下就退，介意吗？',
@@ -399,7 +419,7 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
             '不知道',
           ],
         ),
-      if (_ans.containsKey(3) && (!_phoneAutoExit || _ans.containsKey(4)))
+      if (_ans.containsKey(8) && (!_phoneAskManualExit || _ans.containsKey(4)))
         (
           5,
           '横屏时手机左右倒过来拿，画面要跟着翻吗？（充电线碍手最有感）',
@@ -480,7 +500,7 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
     setState(() {
       _ans[id] = value;
       if (widget.device == _WizardDevice.phone) {
-        if (!_phoneAutoExit) _ans.remove(4);
+        if (!_phoneAskManualExit) _ans.remove(4);
         if (!_phoneNeedsPowerPref) _ans.remove(6);
         if (!_phoneUsesGravity) _ans.remove(7);
       }
@@ -496,17 +516,14 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
     });
   }
 
-  Future<void> _submit({bool skipOverrides = false}) async {
+  Future<void> _submit() async {
     switch (widget.device) {
       case _WizardDevice.phone:
-        await DevicePresets.applyPhone(applyNow: false, slot: 3);
-        if (!skipOverrides) await _applyPhoneOverrides();
+        await _applyPhoneOverrides();
       case _WizardDevice.tablet:
-        await DevicePresets.applyTablet(applyNow: false, slot: 3);
-        if (!skipOverrides) await _applyTabletOverrides();
+        await _applyTabletOverrides();
       case _WizardDevice.foldable:
-        await DevicePresets.applyFoldable(applyNow: false, slot: 3);
-        if (!skipOverrides) await _applyFoldableOverrides();
+        await _applyFoldableOverrides();
     }
     await OrientationPolicy.compile();
     await OrientationPolicy.restoreApp();
@@ -515,6 +532,7 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
   }
 
   Future<void> _applyPhoneOverrides() async {
+    await GStorage.setting.put(SettingBoxKey.enableAutoExit, _ans[8] != 1);
     final q1 = _ans[1] ?? 0;
     final q2 = _ans[2] ?? 1;
     final q4 = _ans[4] ?? 0;
@@ -804,10 +822,6 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
                       },
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
-                  ),
-                  TextButton(
-                    onPressed: () => _submit(skipOverrides: true),
-                    child: const Text('直接用默认'),
                   ),
                 ],
               ),
