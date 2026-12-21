@@ -42,10 +42,10 @@ abstract final class Update {
   static const _deviceChannel = MethodChannel('pilibro/device');
 
   static const List<({String label, String prefix})> _mirrors = [
-    (label: 'GHFast 加速', prefix: 'https://ghfast.top/'),
-    (label: 'GH-Proxy 加速', prefix: 'https://gh-proxy.com/'),
     (label: 'HiWiki 加速', prefix: 'https://gh.idayer.com/'),
+    (label: 'GH-Proxy 加速', prefix: 'https://gh-proxy.com/'),
     (label: 'GHProxy.net 加速', prefix: 'https://ghproxy.net/'),
+    (label: 'GHFast 加速', prefix: 'https://ghfast.top/'),
     (label: '直连 GitHub', prefix: ''),
   ];
 
