@@ -134,6 +134,7 @@ abstract final class SettingBoxKey {
 
   static const String videoColumns = 'videoColumns',
       videoIntroRatio = 'videoIntroRatio',
+      videoSideTint = 'videoSideTint',
       enableVerticalExpand = 'enableVerticalExpand',
       feedBackEnable = 'feedBackEnable',
       enableLongShowControl = 'enableLongShowControl',

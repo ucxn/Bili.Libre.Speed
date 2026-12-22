@@ -9,6 +9,7 @@ import 'package:PiliBro/models/common/super_resolution_type.dart';
 import 'package:PiliBro/models/common/video/subtitle_pref_type.dart';
 import 'package:PiliBro/pages/setting/models/model.dart';
 import 'package:PiliBro/pages/setting/pages/fullscreen_sc.dart';
+import 'package:PiliBro/pages/setting/pages/video_columns.dart';
 import 'package:PiliBro/pages/setting/widgets/dual_slider_dialog.dart';
 import 'package:PiliBro/pages/setting/widgets/multi_select_dialog.dart';
 import 'package:PiliBro/pages/setting/widgets/select_dialog.dart';
@@ -307,11 +308,12 @@ List<SettingsModel> get playSettings => [
     onTap: (_, _) => Get.to(const FullScreenSc()),
   ),
   SwitchModel(
-    title: '竖屏扩大展示',
-    subtitle: '小屏竖屏视频宽高比由16:9扩大至1:1（不支持收起）；横屏适配时，扩大至9:16',
+    title: '竖屏扩大展示（横屏分栏）',
+    subtitle: '竖屏视频宽高比扩大至9:16',
     leading: const Icon(Icons.expand_outlined),
     setKey: SettingBoxKey.enableVerticalExpand,
     defaultVal: Pref.enableVerticalExpand,
+    onTap: (_) => Get.to(const VideoColumnsPage()),
   ),
   PopupModel(
     title: '自动全屏',

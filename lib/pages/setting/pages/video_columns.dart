@@ -19,6 +19,8 @@ class _VideoColumnsPageState extends State<VideoColumnsPage> {
 
   double ratio = Pref.videoIntroRatio;
 
+  bool tint = Pref.videoSideTint;
+
   void _saveRatio(double value) {
     setState(() => ratio = value);
     GStorage.setting.put(SettingBoxKey.videoIntroRatio, value);
@@ -130,6 +132,15 @@ class _VideoColumnsPageState extends State<VideoColumnsPage> {
                     textAlign: TextAlign.center,
                   ),
                 ],
+                SwitchListTile(
+                  title: const Text('侧栏浅灰底'),
+                  subtitle: const Text('两栏、三栏都生效，深色主题下不变'),
+                  value: tint,
+                  onChanged: (value) {
+                    setState(() => tint = value);
+                    GStorage.setting.put(SettingBoxKey.videoSideTint, value);
+                  },
+                ),
                 const SizedBox(height: 16),
                 Text(
                   '点色块换位置。只管竖屏视频的横屏布局，开关打开后，下次打开视频生效。',

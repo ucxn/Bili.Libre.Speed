@@ -755,7 +755,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     videoDetailController.plPlayerController.screenRatio = maxHeight / maxWidth;
 
     final shortestSide = size.shortestSide;
-    final minVideoHeight = shortestSide / Style.aspectRatio16x9;
+    final minVideoHeight = shortestSide * 0.5625;
     final maxVideoHeight = max(size.longestSide * 0.65, shortestSide);
     videoDetailController
       ..isPortrait = isPortrait = portrait
@@ -1059,6 +1059,50 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     },
   );
 
+  // 分栏两侧浅色下垫固定浅灰，不跟系统取色
+  late final bool _tintSides = Pref.videoSideTint;
+  static const _sideTint = Color(0xFFF4F4F5);
+
+  /// 竖屏视频分栏的侧栏。桌面端最左边那栏顶上放返回键
+  Widget _sidePanel(Widget child, {required bool leftmost}) {
+    if (leftmost && PlatformUtils.isDesktop) {
+      child = Column(
+        children: [
+          SizedBox(
+            height: 45,
+            child: Row(
+              children: [
+                const SizedBox(width: 4),
+                IconButton(
+                  tooltip: '返回',
+                  onPressed: Get.back,
+                  icon: const Icon(Icons.arrow_back),
+                ),
+                IconButton(
+                  tooltip: '返回主页',
+                  onPressed: videoDetailController.plPlayerController.onCloseAll,
+                  icon: const Icon(Icons.home_outlined),
+                ),
+              ],
+            ),
+          ),
+          Expanded(child: child),
+        ],
+      );
+    }
+    if (!_tintSides || colorScheme.brightness == Brightness.dark) return child;
+    return Theme(
+      data: theme.copyWith(
+        colorScheme: colorScheme.copyWith(surface: _sideTint),
+      ),
+      child: ColoredBox(color: _sideTint, child: child),
+    );
+  }
+
+  Widget _splitSide(double ratio, Widget child) => ratio < 1
+      ? _sidePanel(child, leftmost: _columns.endsWith('V'))
+      : child;
+
   Widget childSplit(double ratio) {
     final double videoHeight = maxHeight - padding.vertical;
     final double width = videoHeight * ratio;
@@ -1078,7 +1122,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           child: SizedBox(
             width: introWidth,
             height: maxHeight - padding.top,
-            child: MiniScaffold(
+            child: _splitSide(ratio, MiniScaffold(
               key: videoDetailController.childKey,
               body: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1099,7 +1143,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   ),
                 ],
               ),
-            ),
+            )),
           ),
         ),
     ];
@@ -1115,9 +1159,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     if (enableVerticalExpand) {
       return Obx(() {
         if (videoDetailController.isVertical.value && !isPortrait) {
-          if (_columns.length == 2) return childSplit(0.5625);
+          if (_columns.length == 2) return childSplit(videoDetailController.verticalRatio.value);
           final double videoHeight = maxHeight - padding.vertical;
-          final double width = videoHeight / Style.aspectRatio16x9;
+          final double width =
+              videoHeight * videoDetailController.verticalRatio.value;
           final videoWidth = isFullScreen ? maxWidth : width;
           final sideWidth = maxWidth - padding.horizontal - width;
           final introWidth = sideWidth * _introRatio;
@@ -1129,10 +1174,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                 child: SizedBox(
                   width: introWidth,
                   height: introHeight,
-                  child: videoIntro(
+                  child: _sidePanel(leftmost: _columns.startsWith('I'), videoIntro(
                     width: introWidth,
                     height: introHeight,
-                  ),
+                  )),
                 ),
               ),
             'V':
@@ -1150,7 +1195,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                 child: SizedBox(
                   width: sideWidth - introWidth,
                   height: introHeight,
-                  child: MiniScaffold(
+                  child: _sidePanel(leftmost: _columns.startsWith('R'), MiniScaffold(
                     key: videoDetailController.childKey,
                     body: Column(
                       children: [
@@ -1167,7 +1212,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                         ),
                       ],
                     ),
-                  ),
+                  )),
                 ),
               ),
           };
@@ -1195,7 +1240,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       width = maxWidth - clampDouble(maxWidth - width, 280, 425);
     }
     final videoWidth = isFullScreen ? maxWidth : width;
-    final double height = width / Style.aspectRatio16x9;
+    final double height = width * 0.5625;
     final videoHeight = isFullScreen
         ? maxHeight - (isWindowMode && !isPortrait ? 0 : padding.top)
         : height;
@@ -2162,7 +2207,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
             showEpisodes: showEpisodes,
             onShowMemberPage: onShowMemberPage,
             isPortrait: isPortrait,
-            isHorizontal: isHorizontal ?? width! / height! >= kScreenRatio,
+            isHorizontal: isHorizontal ?? width! >= height! * kScreenRatio,
           ),
           if (needRelated && videoDetailController.showRelatedVideo) ...[
             SliverToBoxAdapter(

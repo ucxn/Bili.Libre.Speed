@@ -271,6 +271,7 @@ class VideoDetailController extends GetxController
   double get uiScale => plPlayerController.uiScale;
 
   late VideoItem firstVideo;
+  final verticalRatio = (9 / 16).obs;
   String? videoUrl;
   String? audioUrl;
   List<CDNService> _cdnPriority = const [CDNService.backupUrl];
@@ -416,6 +417,10 @@ class VideoDetailController extends GetxController
         }
       }
       final isVertical = height > width;
+      // 竖屏视频那一栏按真实比例给宽度，最窄 9:16，最宽 3:4
+      if (isVertical) {
+        verticalRatio.value = (width / height).clamp(9 / 16, 3 / 4);
+      }
       if (_scrollCtr?.hasClients != true) {
         videoHeight = isVertical ? maxVideoHeight : minVideoHeight;
         if (this.isVertical.value != isVertical) {

@@ -1307,6 +1307,9 @@ abstract final class Pref {
   static double get videoIntroRatio =>
       _setting.get(SettingBoxKey.videoIntroRatio, defaultValue: 0.382);
 
+  static bool get videoSideTint =>
+      _setting.get(SettingBoxKey.videoSideTint, defaultValue: true);
+
   static bool get enableVerticalExpand =>
       _setting.get(SettingBoxKey.enableVerticalExpand, defaultValue: false);
 
