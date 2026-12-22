@@ -1299,6 +1299,14 @@ abstract final class Pref {
   static bool get pipNoDanmaku =>
       _setting.get(SettingBoxKey.pipNoDanmaku, defaultValue: true);
 
+  /// 从左到右的分栏：I 简介、V 视频、R 评论、S 简介和评论合并
+  static String get videoColumns =>
+      _setting.get(SettingBoxKey.videoColumns, defaultValue: 'IVR');
+
+  /// 三栏时简介占两侧总宽的比例，剩下的给评论；默认黄金分割
+  static double get videoIntroRatio =>
+      _setting.get(SettingBoxKey.videoIntroRatio, defaultValue: 0.382);
+
   static bool get enableVerticalExpand =>
       _setting.get(SettingBoxKey.enableVerticalExpand, defaultValue: false);
 

@@ -133,6 +133,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   bool get autoPlayEnable =>
       videoDetailController.plPlayerController.autoPlayEnable;
 
+  late final String _columns = Pref.videoColumns;
+  late final double _introRatio = Pref.videoIntroRatio;
+
   bool get enableVerticalExpand =>
       videoDetailController.plPlayerController.enableVerticalExpand;
 
@@ -1061,9 +1064,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     final double width = videoHeight * ratio;
     final videoWidth = isFullScreen ? maxWidth : width;
     final introWidth = maxWidth - width - padding.horizontal;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
+    final children = [
         SizedBox(
           width: videoWidth,
           height: videoHeight,
@@ -1101,7 +1102,12 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
             ),
           ),
         ),
-      ],
+    ];
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: ratio < 1 && _columns.endsWith('V')
+          ? children.reversed.toList()
+          : children,
     );
   }
 
@@ -1109,14 +1115,15 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     if (enableVerticalExpand) {
       return Obx(() {
         if (videoDetailController.isVertical.value && !isPortrait) {
+          if (_columns.length == 2) return childSplit(0.5625);
           final double videoHeight = maxHeight - padding.vertical;
           final double width = videoHeight / Style.aspectRatio16x9;
           final videoWidth = isFullScreen ? maxWidth : width;
-          final introWidth = (maxWidth - padding.horizontal - width) * 0.5;
+          final sideWidth = maxWidth - padding.horizontal - width;
+          final introWidth = sideWidth * _introRatio;
           final introHeight = maxHeight - padding.top;
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+          final columns = {
+            'I':
               Offstage(
                 offstage: isFullScreen,
                 child: SizedBox(
@@ -1128,6 +1135,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   ),
                 ),
               ),
+            'V':
               SizedBox(
                 width: videoWidth,
                 height: videoHeight,
@@ -1136,10 +1144,11 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   height: videoHeight,
                 ),
               ),
+            'R':
               Offstage(
                 offstage: isFullScreen,
                 child: SizedBox(
-                  width: introWidth,
+                  width: sideWidth - introWidth,
                   height: introHeight,
                   child: MiniScaffold(
                     key: videoDetailController.childKey,
@@ -1161,7 +1170,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   ),
                 ),
               ),
-            ],
+          };
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [for (final e in _columns.split('')) columns[e]!],
           );
         }
 

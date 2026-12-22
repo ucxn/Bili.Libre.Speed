@@ -292,24 +292,27 @@ class RenderViewPointProgressBar
         final textWidth = text.width;
         final textHeight = text.height;
 
-        final isOverflow = textWidth > segmentWidth;
-        final Offset offset;
-        if (isOverflow) {
-          final scale = segmentWidth * text.inverseWidth;
-          canvas
-            ..save()
-            ..translate(prevEnd, (_barHeight - textHeight * scale) * 0.5)
-            ..scale(scale);
-          offset = Offset.zero;
-        } else {
-          offset = Offset(
-            (segmentWidth - textWidth) * 0.5 + prevEnd,
-            (_barHeight - textHeight) * 0.5,
-          );
-        }
-        canvas.drawParagraph(text.paragraph, offset);
-        if (isOverflow) {
-          canvas.restore();
+        // 缩到四分之三以下就看不清了，不画，只留分段线
+        if (textWidth * 0.75 <= segmentWidth) {
+          final isOverflow = textWidth > segmentWidth;
+          final Offset offset;
+          if (isOverflow) {
+            final scale = segmentWidth * text.inverseWidth;
+            canvas
+              ..save()
+              ..translate(prevEnd, (_barHeight - textHeight * scale) * 0.5)
+              ..scale(scale);
+            offset = Offset.zero;
+          } else {
+            offset = Offset(
+              (segmentWidth - textWidth) * 0.5 + prevEnd,
+              (_barHeight - textHeight) * 0.5,
+            );
+          }
+          canvas.drawParagraph(text.paragraph, offset);
+          if (isOverflow) {
+            canvas.restore();
+          }
         }
       }
       prevEnd = segmentEnd + _dividerWidth;

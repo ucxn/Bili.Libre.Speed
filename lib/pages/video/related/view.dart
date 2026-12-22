@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:PiliBro/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliBro/common/widgets/video_card/video_card_h.dart';
 import 'package:PiliBro/http/loading_state.dart';
@@ -6,7 +8,8 @@ import 'package:PiliBro/pages/video/related/controller.dart';
 import 'package:PiliBro/utils/extension/get_ext.dart';
 import 'package:PiliBro/utils/grid.dart';
 import 'package:get/get.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart'
+    hide SliverGridDelegateWithMaxCrossAxisExtent;
 
 class RelatedVideoPanel extends StatefulWidget {
   const RelatedVideoPanel({super.key, required this.heroTag, this.onSelect});
@@ -17,6 +20,14 @@ class RelatedVideoPanel extends StatefulWidget {
 }
 
 class _RelatedVideoPanelState extends State<RelatedVideoPanel> with GridMixin {
+  // 侧栏里每张卡至少约 340 宽，放不下就排一列
+  @override
+  late final gridDelegate = SliverGridDelegateWithMaxCrossAxisExtent(
+    mainAxisSpacing: 2,
+    mainAxisExtent: 110,
+    maxCrossAxisExtent: max(680.0, Grid.smallCardWidth * 2),
+  );
+
   late final RelatedController _relatedController;
 
   @override

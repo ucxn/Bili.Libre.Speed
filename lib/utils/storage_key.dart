@@ -132,7 +132,9 @@ abstract final class SettingBoxKey {
       lastVideoState = 'lastVideoState',
       oneKeyListenFolderTrack = 'oneKeyListenFolderTrack';
 
-  static const String enableVerticalExpand = 'enableVerticalExpand',
+  static const String videoColumns = 'videoColumns',
+      videoIntroRatio = 'videoIntroRatio',
+      enableVerticalExpand = 'enableVerticalExpand',
       feedBackEnable = 'feedBackEnable',
       enableLongShowControl = 'enableLongShowControl',
       horizontalScreen = 'horizontalScreen',
