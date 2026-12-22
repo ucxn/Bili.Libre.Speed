@@ -236,9 +236,8 @@ class PlPlayerController
 
   /// 弹幕开关
   late final RxBool enableShowDanmaku = Pref.enableShowDanmaku.obs;
-  late final RxBool enableShowLiveDanmaku = Pref.enableShowLiveDanmaku.obs;
-  RxBool get enableShowDanmakuAdaptive =>
-      isLive ? enableShowLiveDanmaku : enableShowDanmaku;
+  RxBool get enableShowLiveDanmaku => enableShowDanmaku;
+  RxBool get enableShowDanmakuAdaptive => enableShowDanmaku;
 
   late final bool autoPiP = Pref.autoPiP;
   bool get isPipMode =>
@@ -2308,7 +2307,7 @@ class PlPlayerController
         }
       }),
       stream.duration.listen((Duration duration) {
-        if (_operatingRateFromSpeed > 0 && !isLive) {
+        if (_operatingRateFromSpeed > 0) {
           _applyOperatingRate(player, playbackSpeed);
         }
         updateDuration(duration);
@@ -2338,7 +2337,7 @@ class PlPlayerController
           player.state.position,
         );
         isBuffering.value = buffering;
-        if (buffering && !isLive) {
+        if (buffering) {
           _weakWifiBufferTimer ??= Timer(const Duration(seconds: 5), () {
             _weakWifiBufferTimer = null;
             if (isBuffering.value && playerStatus.isPlaying) {
@@ -2395,14 +2394,6 @@ class PlPlayerController
           );
           if (!kDebugMode) {
             Utils.reportError('$event\n${player.state.playlist}');
-          }
-          return;
-        }
-        if (isLive) {
-          if (event.startsWith('tcp: ffurl_read returned ') ||
-              event.startsWith("Failed to open https://") ||
-              event.startsWith("Can not open external file https://")) {
-            Timer(const Duration(milliseconds: 3000), refreshPlayer);
           }
           return;
         }
@@ -2602,7 +2593,7 @@ class PlPlayerController
       temporary: temporary,
     );
 
-    if (!isLive) _playbackSpeed.value = speed;
+    _playbackSpeed.value = speed;
     if (!unchanged) await player?.setRate(speed);
     // 长按的临时倍速不动它：改 vd-lavc-o 会重建解码器，画面顿一下
     if (_operatingRateFromSpeed > 0 && !temporary && player != null) {
@@ -2794,11 +2785,8 @@ class PlPlayerController
     });
   }
 
-  /// 设置长按倍速状态 live模式下禁用
+  /// 设置长按倍速状态
   Future<void> setLongPressStatus(bool val) async {
-    if (isLive) {
-      return;
-    }
     if (controlsLock.value) {
       return;
     }
@@ -2862,7 +2850,7 @@ class PlPlayerController
 
   // 双击播放、暂停
   Future<void> onDoubleTapCenter() async {
-    if (!isLive && isCompleted) {
+    if (isCompleted) {
       if (((DateTime.now().microsecondsSinceEpoch - _playUrlFetchedUs) >> 32) >
               0 &&
           _refreshStalePlayUrl(Duration.zero)) {

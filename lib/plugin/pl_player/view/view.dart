@@ -1316,7 +1316,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
           case HorizontalSlide.seek:
             _onHorizontalDragStart();
             _gestureType = .horizontal;
-          case HorizontalSlide.speed when !plPlayerController.isLive:
+          case HorizontalSlide.speed:
             _onSpeedSlideStart();
             _startSpeedHorizontal(start.dx);
             _gestureType = .speed_horizontal;
@@ -1335,7 +1335,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
             _gestureType = .volume;
           case VerticalSlide.fullscreen:
             _gestureType = .fullscreen;
-          case VerticalSlide.speed when !plPlayerController.isLive:
+          case VerticalSlide.speed:
             _onSpeedSlideStart();
             _startSpeedVertical(start.dy);
             _gestureType = .speed_vertical;
@@ -1349,8 +1349,6 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     final delta = details.focalPointDelta;
 
     if (_gestureType == .horizontal) {
-      // live模式下禁用
-      if (plPlayerController.isLive) return;
 
       final height = _eighthHeight;
       if (details.localFocalPoint.dy <= height &&
@@ -1594,7 +1592,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   }
 
   void onDoubleTapDownMobile(TapDownDetails details) {
-    if (plPlayerController.isLive || plPlayerController.controlsLock.value) {
+    if (plPlayerController.controlsLock.value) {
       return;
     }
     final double tapPosition = details.localPosition.dx;
@@ -1721,22 +1719,16 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     if (PlatformUtils.isMobile) {
       _tapGestureRecognizer.addPointer(event);
       if (controlsUnlock) {
-        if (!plPlayerController.isLive) {
-          _doubleTapGestureRecognizer.addPointer(event);
-          longPressRecognizer.addPointer(event);
-        }
+        _doubleTapGestureRecognizer.addPointer(event);
+        longPressRecognizer.addPointer(event);
         _scaleGestureRecognizer
           ..isPosAllowed = _isPositionAllowed(event.localPosition)
           ..addPointer(event);
       }
     } else if (controlsUnlock) {
-      if (plPlayerController.isLive) {
-        _doubleTapGestureRecognizer.addPointer(event);
-      } else {
-        _tapGestureRecognizer.addPointer(event);
-        _doubleTapGestureRecognizer.addPointer(event);
-        longPressRecognizer.addPointer(event);
-      }
+      _tapGestureRecognizer.addPointer(event);
+      _doubleTapGestureRecognizer.addPointer(event);
+      longPressRecognizer.addPointer(event);
       _scaleGestureRecognizer.addPointer(event);
     }
   }
@@ -1787,8 +1779,6 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     }
 
     if (_gestureType == .horizontal) {
-      if (plPlayerController.isLive) return;
-
       _onHorizontalDragUpdate(event.localPanDelta.dx);
     } else if (_gestureType == .volume) {
       EasyThrottle.throttle(
@@ -1815,7 +1805,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
 
   void _onPointerSignal(PointerSignalEvent event) {
     if (event is PointerScrollEvent) {
-      if (plPlayerController.wheelSpeed && !plPlayerController.isLive) {
+      if (plPlayerController.wheelSpeed) {
         final dy = event.scrollDelta.dy;
         if (dy != 0) plPlayerController.stepPlaybackSpeed(dy < 0);
         return;
@@ -1875,7 +1865,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         !isLive &&
         (isFullScreen
             ? plPlayerController.fixedBottomProgressFs
-            : plPlayerController.fixedBottomProgress);
+            // 竖长的播放器（竖屏扩大展示）：指上去用正常控制栏，移开仍有底部细条
+            : plPlayerController.fixedBottomProgress &&
+              (!PlatformUtils.isDesktop || maxWidth > maxHeight));
 
     final child = Stack(
       clipBehavior: fixedProgress ? Clip.none : Clip.hardEdge,
