@@ -113,18 +113,8 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
       isScrollControlled: true,
       builder: (sheetCtx) {
         final cs = Theme.of(sheetCtx).colorScheme;
-        Future<void> openWizard(_WizardDevice device) async {
+        void openWizard(_WizardDevice device) {
           Navigator.pop(sheetCtx);
-          switch (device) {
-            case _WizardDevice.phone:
-              await DevicePresets.applyPhone(slot: 3);
-            case _WizardDevice.tablet:
-              await DevicePresets.applyTablet(slot: 3);
-            case _WizardDevice.foldable:
-              await DevicePresets.applyFoldable(slot: 3);
-          }
-          refresh();
-          if (!context.mounted) return;
           showModalBottomSheet<void>(
             context: context,
             showDragHandle: true,
@@ -132,6 +122,7 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
             builder: (_) => _OrientationWizardSheet(
               device: device,
               refresh: refresh,
+              onSkip: () => _showQuickPresets(context, refresh),
             ),
           );
         }
@@ -351,10 +342,12 @@ class _OrientationWizardSheet extends StatefulWidget {
   const _OrientationWizardSheet({
     required this.device,
     required this.refresh,
+    required this.onSkip,
   });
 
   final _WizardDevice device;
   final VoidCallback refresh;
+  final VoidCallback onSkip;
 
   @override
   State<_OrientationWizardSheet> createState() =>
@@ -519,10 +512,13 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
   Future<void> _submit() async {
     switch (widget.device) {
       case _WizardDevice.phone:
+        await DevicePresets.applyPhone(applyNow: false, slot: 3);
         await _applyPhoneOverrides();
       case _WizardDevice.tablet:
+        await DevicePresets.applyTablet(applyNow: false, slot: 3);
         await _applyTabletOverrides();
       case _WizardDevice.foldable:
+        await DevicePresets.applyFoldable(applyNow: false, slot: 3);
         await _applyFoldableOverrides();
     }
     await OrientationPolicy.compile();
@@ -822,6 +818,13 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
                       },
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      widget.onSkip();
+                    },
+                    child: const Text('跳过'),
                   ),
                 ],
               ),

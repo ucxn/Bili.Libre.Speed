@@ -46,7 +46,20 @@ abstract final class DailyCheckin {
     final vip = _vip;
     final activated = await _activateWatch(vip);
     final gap = Future<void>.delayed(const Duration(seconds: 8));
-    if (await _report([
+    final failed = <String>[];
+    var reached = false; // 至少有一项连上了 B 站
+    var lost = false; // 有没做成、下次还要再试的
+    Future<void> run(Future<String?> Function() task) async {
+      try {
+        final err = await task();
+        reached = true;
+        if (err != null) failed.add(err);
+      } catch (_) {
+        lost = true;
+      }
+    }
+
+    for (final task in [
       if (Accounts.main.isLogin && Pref.mangaCheckin) ...[
         _manga,
         () => _mangaRead(_comics[day & 7]),
@@ -54,14 +67,14 @@ abstract final class DailyCheckin {
       () => _share(day),
       if (vip) _vipPoints,
       if (Pref.silver2coin) _silver2coin,
-    ])) {
-      markDay();
+    ]) {
+      await run(task);
     }
     await gap;
     try {
-      if (await VideoHttp.videoIntro(bvid: 'BV1LZ6yBXESq')
+      if (await VideoHttp.videoIntro(bvid: 'BV1LZ6yBXESq',).timeout(const Duration(seconds: 5))
           case Success(:final response) when response.cid != null) {
-        await _playUrl('BV1LZ6yBXESq', response.cid!);
+        await _playUrl('BV1LZ6yBXESq', 35732918037);
         await VideoHttp.clickAndroid2(
           aid: 115989618360675,
           bvid: 'BV1LZ6yBXESq',
@@ -69,14 +82,14 @@ abstract final class DailyCheckin {
         );
       }
     } catch (_) {}
-    if (vip && activated) {
-      await Future<void>.delayed(const Duration(seconds: 1));
-      await _vipExp()
-          .then((err) {
-            if (err != null) SmartDialog.showToast(err);
-          })
-          .catchError((_) {});
-      await Future<void>.delayed(const Duration(seconds: 3));
+    if (vip) {
+      if (activated) {
+        await Future<void>.delayed(const Duration(seconds: 1));
+        await run(_vipExp);
+        await Future<void>.delayed(const Duration(seconds: 3));
+      } else {
+        lost = true;
+      }
       try {
         await UserHttp.delHistory(
           'archive_117434824589788',
@@ -84,6 +97,10 @@ abstract final class DailyCheckin {
         );
       } catch (_) {}
     }
+    if (!reached) return;
+    if (!lost) markDay();
+    if (lost) failed.add('部分任务没做成，下次打开再试');
+    SmartDialog.showToast(failed.isEmpty ? '今日签到完成' : failed.join('\n'));
   }
 
   static Future<bool> _activateWatch(bool vip) async {
@@ -100,7 +117,7 @@ abstract final class DailyCheckin {
           bvid: 'BV19ZpB64E6D',
           cid: 42718203610,
         );
-        await Request().post(
+        final res = await Request().post(
           Api.heartBeat,
           data: {
             'bvid': 'BV19ZpB64E6D',
@@ -111,7 +128,7 @@ abstract final class DailyCheckin {
           },
           options: _form(),
         );
-        return true;
+        return res.data['code'] == 0;
       }
       await _playUrl('BV1SeEb67Ep1', 38931663468);
       await VideoHttp.clickAndroid2(
@@ -121,23 +138,6 @@ abstract final class DailyCheckin {
       );
     } catch (_) {}
     return false;
-  }
-
-  static Future<bool> _report(List<Future<String?> Function()> tasks) async {
-    final failed = <String>[];
-    var reached = false;
-    for (final task in tasks) {
-      try {
-        final err = await task();
-        reached = true;
-        if (err != null) failed.add(err);
-      } catch (_) {}
-    }
-    if (!reached) return false;
-    SmartDialog.showToast(
-      failed.isEmpty ? '今日签到全部完成，经验已到账' : failed.join('\n'),
-    );
-    return true;
   }
 
   static final _done = RegExp(
@@ -165,6 +165,10 @@ abstract final class DailyCheckin {
     if (status < 0) throw '';
     final data = res.data;
     if (data is Map && data['code'] is String) {
+      final msg = '${data['msg'] ?? ''}';
+      return msg.contains(_done) ? null : '$name失败：${data['code']} $msg';
+    }
+    if (data is Map && data['code'] is int && data['code'] != 0) {
       final msg = '${data['msg'] ?? ''}';
       return msg.contains(_done) ? null : '$name失败：${data['code']} $msg';
     }

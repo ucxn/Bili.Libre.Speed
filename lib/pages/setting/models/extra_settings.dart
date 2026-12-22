@@ -91,7 +91,7 @@ List<SettingsModel> get extraSettings => [
   ),
   SwitchModel(
     title: '禁用 SSL 证书验证',
-    subtitle: '谨慎开启，禁用可能会受到 MitM 攻击',
+    subtitle: '谨慎使用，这可能导致 MitM 攻击',
     leading: const Icon(Icons.security),
     needReboot: true,
     setKey: SettingBoxKey.badCertificateCallback,

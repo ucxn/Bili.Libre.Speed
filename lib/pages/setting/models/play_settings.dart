@@ -42,19 +42,31 @@ List<SettingsModel> get playSettings => [
     onTap: (context, setState) => Get.toNamed('/orientationSettings'),
     leading: const Icon(Icons.screen_rotation_outlined),
     title: '方向（横竖屏）设置',
-    subtitle: '应用方向、全屏方向与方向感应',
+    subtitle: '应用与全屏的旋转方向 · 横屏、竖屏、转屏、反向 · 自动旋转、旋转锁定 · 重力感应、传感器',
   ),
-  SplitModel(
-    normalModel: const NormalModel.split(
-      title: '音视频快捷切换 · 音频与后台',
-      subtitle: '开关：底部播放条；点击：听视频模式、后台播放、画中画、音频服务、音量均衡等',
-      leading: Icon(Icons.headphones_outlined),
-    ),
-    switchModel: SwitchModel.split(
-      setKey: SettingBoxKey.showAudioMiniPlayer,
-      defaultVal: Pref.showAudioMiniPlayer,
-      needReboot: true,
-      onTap: (context) => Get.toNamed('/audioSettings'),
+  NormalModel(
+    title: '音视频快捷切换 · 音频与后台',
+    subtitle: '勾选：底部播放条；点击：听视频模式、后台播放、画中画、音频服务、音量均衡等',
+    leading: const Icon(Icons.headphones_outlined),
+    onTap: (_, setState) =>
+        Get.toNamed('/audioSettings')?.then((_) => setState()),
+    getTrailing: (theme) => StatefulBuilder(
+      builder: (_, setState) => Checkbox(
+        value: Pref.showAudioMiniPlayer || Pref.showVideoMiniPlayer,
+        activeColor: Pref.showAudioMiniPlayer && Pref.showVideoMiniPlayer
+            ? null
+            : theme.colorScheme.outline,
+        onChanged: (_) async {
+          await GStorage.setting.putAll({
+            SettingBoxKey.showAudioMiniPlayer:
+                !(Pref.showAudioMiniPlayer && Pref.showVideoMiniPlayer),
+            SettingBoxKey.showVideoMiniPlayer:
+                !(Pref.showAudioMiniPlayer && Pref.showVideoMiniPlayer),
+          });
+          SmartDialog.showToast('重启生效');
+          setState(() {});
+        },
+      ),
     ),
   ),
   NormalModel(
@@ -71,12 +83,12 @@ List<SettingsModel> get playSettings => [
     setKey: SettingBoxKey.autoPlayEnable,
     defaultVal: Pref.autoPlayEnable,
   ),
-  const SwitchModel(
+  SwitchModel(
     title: '评论区进入不自动播放',
     subtitle: '从评论区上下文查看视频详情页时，不自动播放：治好完播强迫症',
-    leading: Icon(Icons.comment_outlined),
+    leading: const Icon(Icons.comment_outlined),
     setKey: SettingBoxKey.replyNoAutoPlay,
-    defaultVal: false,
+    defaultVal: Pref.replyNoAutoPlay,
   ),
   NormalModel(
     title: '顶栏按钮',
