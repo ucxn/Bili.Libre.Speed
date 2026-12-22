@@ -463,7 +463,7 @@ class ChatItem extends StatelessWidget {
                     children: [
                       NetworkImgLayer(
                         width: constrains.maxWidth,
-                        height: constrains.maxWidth / Style.aspectRatio16x9,
+                        height: constrains.maxWidth * 0.5625,
                         src: content['cover'],
                         borderRadius: const .vertical(top: Style.imgRadius),
                       ),

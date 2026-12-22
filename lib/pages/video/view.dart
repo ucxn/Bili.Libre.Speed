@@ -768,6 +768,11 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     theme = videoDetailController.plPlayerController.darkVideoPage
         ? ThemeUtils.darkTheme
         : Theme.of(context);
+    _sideTintTheme = _tintSides && colorScheme.brightness != Brightness.dark
+        ? theme.copyWith(
+            colorScheme: colorScheme.copyWith(surface: _sideTint),
+          )
+        : null;
   }
 
   bool removeAppBar(bool isFullScreen) =>
@@ -1039,21 +1044,40 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     );
   }
 
+  Widget _wrapSideTint(Widget scaffold) =>
+      _sideTintTheme != null &&
+          enableVerticalExpand &&
+          !isPortrait &&
+          videoDetailController.isVertical.value
+      ? Theme(data: _sideTintTheme!, child: scaffold)
+      : scaffold;
+
+  Color? get _sideBgColor =>
+      _sideTintTheme != null &&
+          enableVerticalExpand &&
+          !isPortrait &&
+          videoDetailController.isVertical.value
+      ? _sideTint
+      : null;
+
   Widget get childWhenDisabledLandscape => Obx(
     () {
       final isFullScreen = this.isFullScreen;
-      return SimpleScaffold(
-        appBar: removeAppBar(isFullScreen)
-            ? null
-            : SimpleAppBar(
-                height: padding.top,
-                brightness: colorScheme.brightness,
-              ),
-        body: Padding(
-          padding: isFullScreen
-              ? EdgeInsets.zero
-              : padding.copyWith(top: 0, bottom: 0),
-          child: childWhenDisabledLandscapeInner(isFullScreen),
+      return _wrapSideTint(
+        SimpleScaffold(
+          backgroundColor: _sideBgColor,
+          appBar: removeAppBar(isFullScreen)
+              ? null
+              : SimpleAppBar(
+                  height: padding.top,
+                  brightness: colorScheme.brightness,
+                ),
+          body: Padding(
+            padding: isFullScreen
+                ? EdgeInsets.zero
+                : padding.copyWith(top: 0, bottom: 0),
+            child: childWhenDisabledLandscapeInner(isFullScreen),
+          ),
         ),
       );
     },
@@ -1062,40 +1086,33 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   // 分栏两侧浅色下垫固定浅灰，不跟系统取色
   late final bool _tintSides = Pref.videoSideTint;
   static const _sideTint = Color(0xFFF4F4F5);
+  ThemeData? _sideTintTheme;
 
   /// 竖屏视频分栏的侧栏。桌面端最左边那栏顶上放返回键
   Widget _sidePanel(Widget child, {required bool leftmost}) {
-    if (leftmost && PlatformUtils.isDesktop) {
-      child = Column(
-        children: [
-          SizedBox(
-            height: 45,
-            child: Row(
-              children: [
-                const SizedBox(width: 4),
-                IconButton(
-                  tooltip: '返回',
-                  onPressed: Get.back,
-                  icon: const Icon(Icons.arrow_back),
-                ),
-                IconButton(
-                  tooltip: '返回主页',
-                  onPressed: videoDetailController.plPlayerController.onCloseAll,
-                  icon: const Icon(Icons.home_outlined),
-                ),
-              ],
-            ),
+    if (!leftmost || !PlatformUtils.isDesktop) return child;
+    return Column(
+      children: [
+        SizedBox(
+          height: 45,
+          child: Row(
+            children: [
+              const SizedBox(width: 4),
+              IconButton(
+                tooltip: '返回',
+                onPressed: Get.back,
+                icon: const Icon(Icons.arrow_back),
+              ),
+              IconButton(
+                tooltip: '返回主页',
+                onPressed: videoDetailController.plPlayerController.onCloseAll,
+                icon: const Icon(Icons.home_outlined),
+              ),
+            ],
           ),
-          Expanded(child: child),
-        ],
-      );
-    }
-    if (!_tintSides || colorScheme.brightness == Brightness.dark) return child;
-    return Theme(
-      data: theme.copyWith(
-        colorScheme: colorScheme.copyWith(surface: _sideTint),
-      ),
-      child: ColoredBox(color: _sideTint, child: child),
+        ),
+        Expanded(child: child),
+      ],
     );
   }
 
@@ -1333,18 +1350,21 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   Widget get childWhenDisabledAlmostSquare => Obx(() {
     final isFullScreen = this.isFullScreen;
-    return SimpleScaffold(
-      appBar: removeAppBar(isFullScreen)
-          ? null
-          : SimpleAppBar(
-              height: padding.top,
-              brightness: colorScheme.brightness,
-            ),
-      body: Padding(
-        padding: isFullScreen
-            ? EdgeInsets.zero
-            : padding.copyWith(top: 0, bottom: 0),
-        child: childWhenDisabledAlmostSquareInner(isFullScreen),
+    return _wrapSideTint(
+      SimpleScaffold(
+        backgroundColor: _sideBgColor,
+        appBar: removeAppBar(isFullScreen)
+            ? null
+            : SimpleAppBar(
+                height: padding.top,
+                brightness: colorScheme.brightness,
+              ),
+        body: Padding(
+          padding: isFullScreen
+              ? EdgeInsets.zero
+              : padding.copyWith(top: 0, bottom: 0),
+          child: childWhenDisabledAlmostSquareInner(isFullScreen),
+        ),
       ),
     );
   });
