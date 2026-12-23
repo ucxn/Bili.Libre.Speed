@@ -79,7 +79,7 @@ import 'package:PiliBro/pages/whisper/view.dart';
 import 'package:PiliBro/pages/whisper_detail/view.dart';
 import 'package:PiliBro/pages/setting/pages/orientation_quick_guide.dart';
 import 'package:PiliBro/utils/device_presets.dart';
-import 'package:brother_orientation/brother_orientation.dart';
+import 'package:bro_rotate/bro_rotate.dart';
 import 'package:flutter/material.dart' as fm;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart' show BuildContext, StatelessWidget, Theme, Widget;

@@ -1,6 +1,6 @@
 import 'package:PiliBro/utils/desktop/window_controller.dart';
 
-export 'package:brother_orientation/brother_orientation.dart'
+export 'package:bro_rotate/bro_rotate.dart'
     show
         androidRequestedOrientationMode,
         applyAutoOrientationMask,

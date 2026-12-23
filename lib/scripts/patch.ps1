@@ -258,7 +258,7 @@ try {
 } catch {
 }
 
-flutter pub upgrade brother_orientation
+flutter pub upgrade bro_rotate
 
 $MaterialUiDir = Get-ChildItem "$PubCacheDir/hosted/pub.dev" -Directory |
     Where-Object { $_.Name -like "material_ui-*" } |

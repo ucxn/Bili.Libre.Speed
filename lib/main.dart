@@ -43,7 +43,7 @@ import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:PiliBro/utils/theme_utils.dart';
 import 'package:PiliBro/utils/update.dart';
 import 'package:PiliBro/utils/utils.dart';
-import 'package:brother_orientation/brother_orientation.dart';
+import 'package:bro_rotate/bro_rotate.dart';
 import 'package:catcher_2/catcher_2.dart';
 import 'package:collection/collection.dart';
 import 'package:dynamic_color/dynamic_color.dart' show DynamicColorPlugin;

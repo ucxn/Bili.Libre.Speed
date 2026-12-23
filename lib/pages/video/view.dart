@@ -83,7 +83,7 @@ import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/storage_key.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:PiliBro/utils/theme_utils.dart';
-import 'package:brother_orientation/brother_orientation.dart';
+import 'package:bro_rotate/bro_rotate.dart';
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart';
 import 'package:flutter/foundation.dart' show kDebugMode, clampDouble;

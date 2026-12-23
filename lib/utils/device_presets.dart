@@ -6,7 +6,7 @@ import 'package:PiliBro/plugin/pl_player/models/hwdec_type.dart';
 import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/storage_key.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
-import 'package:brother_orientation/brother_orientation.dart';
+import 'package:bro_rotate/bro_rotate.dart';
 
 abstract final class DevicePresets {
   static const _nonRotationKeys = <String>{

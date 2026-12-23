@@ -26,7 +26,7 @@ import 'package:PiliBro/utils/mobile_observer.dart';
 import 'package:PiliBro/utils/platform_utils.dart';
 import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/update.dart';
-import 'package:brother_orientation/brother_orientation.dart'
+import 'package:bro_rotate/bro_rotate.dart'
     show OrientationPref;
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';

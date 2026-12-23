@@ -1,7 +1,7 @@
 import 'package:PiliBro/utils/device_presets.dart';
 import 'package:PiliBro/utils/storage.dart';
 import 'package:PiliBro/utils/storage_key.dart';
-import 'package:brother_orientation/brother_orientation.dart';
+import 'package:bro_rotate/bro_rotate.dart';
 import 'package:flutter/material.dart';
 
 enum _WizardDevice { phone, tablet, foldable }

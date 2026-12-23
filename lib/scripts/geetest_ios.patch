@@ -143,6 +143,6 @@ index 1ec95f9f1..e29e474e0 100644
    flutter_localizations:
      sdk: flutter
 +  gt3_flutter_plugin: ^0.1.0
-   brother_orientation:
+   bro_rotate:
      git:
        url: https://github.com/ucxn/flutter-rotate.git

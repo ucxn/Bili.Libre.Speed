@@ -1,5 +1,5 @@
 import 'package:PiliBro/utils/extension/theme_ext.dart';
-import 'package:brother_orientation/brother_orientation.dart'
+import 'package:bro_rotate/bro_rotate.dart'
     show OrientationPref;
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
