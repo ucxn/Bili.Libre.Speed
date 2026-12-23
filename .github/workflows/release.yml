@@ -994,7 +994,7 @@ jobs:
           $outBase = "PiliBro_windows_${{ env.artifact_version }}_x64_AMD64"
           $iss = Get-Content "windows/packaging/exe/inno_setup.iss" -Raw -Encoding UTF8
           $replacements = @{
-            '{{APP_ID}}'               = '5ef970f9-2b9e-4155-b7d6-a9d4dbd6b226'
+            '{{APP_ID}}'               = 'b114514b-3721-9865-ak47-191981010492'
             '{{APP_VERSION}}'          = $env:version
             '{{DISPLAY_NAME}}'         = 'PiliBro B站 哥哥科技'
             '{{PUBLISHER_NAME}}'       = '哥哥科技'
@@ -1185,7 +1185,7 @@ jobs:
           $outBase = "PiliBro_WoA_${{ env.artifact_version }}_aarch64"
           $iss = Get-Content "windows/packaging/exe/inno_setup.iss" -Raw -Encoding UTF8
           $replacements = @{
-            '{{APP_ID}}'               = '5ef970f9-2b9e-4155-b7d6-a9d4dbd6b226'
+            '{{APP_ID}}'               = 'b114514b-3721-9865-ak47-191981010492'
             '{{APP_VERSION}}'          = $env:version
             '{{DISPLAY_NAME}}'         = 'PiliBro B站 哥哥科技'
             '{{PUBLISHER_NAME}}'       = '哥哥科技'

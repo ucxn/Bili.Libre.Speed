@@ -1,7 +1,7 @@
 script_template: inno_setup.iss
 # AppId 的值唯一标识此应用。
 # 不要在其他应用的安装程序中使用相同的 AppId 值。
-app_id: 5ef970f9-2b9e-4155-b7d6-a9d4dbd6b226
+app_id: b114514b-3721-9865-ak47-191981010492
 publisher_name: 哥哥科技
 publisher_url: https://github.com/ucxn/Bili.Libre.Speed
 display_name: PiliBro B站 哥哥科技
