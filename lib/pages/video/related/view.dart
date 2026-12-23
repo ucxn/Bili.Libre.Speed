@@ -22,11 +22,12 @@ class RelatedVideoPanel extends StatefulWidget {
 class _RelatedVideoPanelState extends State<RelatedVideoPanel> with GridMixin {
   // 侧栏里每张卡至少约 340 宽，放不下就排一列
   @override
-  late final gridDelegate = SliverGridDelegateWithMaxCrossAxisExtent(
-    mainAxisSpacing: 2,
-    mainAxisExtent: 110,
-    maxCrossAxisExtent: max(680.0, Grid.smallCardWidth * 2),
-  );
+  SliverGridDelegateWithMaxCrossAxisExtent createGridDelegate() =>
+      SliverGridDelegateWithMaxCrossAxisExtent(
+        mainAxisSpacing: 2,
+        mainAxisExtent: 110,
+        maxCrossAxisExtent: max(680.0, Grid.smallCardWidth * 2),
+      );
 
   late final RelatedController _relatedController;
 

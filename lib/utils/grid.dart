@@ -7,7 +7,11 @@ import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 mixin GridMixin {
-  late final gridDelegate = Grid.videoCardHDelegate();
+  SliverGridDelegateWithMaxCrossAxisExtent createGridDelegate() =>
+      Grid.videoCardHDelegate();
+
+  late final SliverGridDelegateWithMaxCrossAxisExtent gridDelegate =
+      createGridDelegate();
 
   Widget get gridSkeleton => SliverGrid(
     gridDelegate: gridDelegate,
