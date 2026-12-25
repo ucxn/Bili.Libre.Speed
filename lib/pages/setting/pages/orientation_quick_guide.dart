@@ -52,14 +52,14 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
   static Future<void> _apply(
     BuildContext context,
     Map<String, Object> entries,
-    VoidCallback refresh,
+    VoidCallback? refresh,
   ) async {
     await OrientationPolicy.prepareCleanPresetSlot(3);
     await BrotherOrientationConfig.storage.putAll(entries);
     await OrientationPolicy.compile();
     await OrientationPolicy.restoreApp();
     if (context.mounted) Navigator.pop(context);
-    refresh();
+    refresh?.call();
   }
 
   static Widget _entryCard(
@@ -103,6 +103,32 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
     ),
   );
 
+  static void showPhoneWizard(BuildContext context) =>
+      _showWizard(context, device: _WizardDevice.phone);
+
+  static void showTabletWizard(BuildContext context) =>
+      _showWizard(context, device: _WizardDevice.tablet);
+
+  static void showFoldableWizard(BuildContext context) =>
+      _showWizard(context, device: _WizardDevice.foldable);
+
+  static void _showWizard(
+    BuildContext context, {
+    required _WizardDevice device,
+    VoidCallback? refresh,
+  }) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => _OrientationWizardSheet(
+        device: device,
+        refresh: refresh,
+        onSkip: () => _showQuickPresets(context, refresh),
+      ),
+    );
+  }
+
   static void show(
     BuildContext context, {
     required VoidCallback refresh,
@@ -115,16 +141,7 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
         final cs = Theme.of(sheetCtx).colorScheme;
         void openWizard(_WizardDevice device) {
           Navigator.pop(sheetCtx);
-          showModalBottomSheet<void>(
-            context: context,
-            showDragHandle: true,
-            isScrollControlled: true,
-            builder: (_) => _OrientationWizardSheet(
-              device: device,
-              refresh: refresh,
-              onSkip: () => _showQuickPresets(context, refresh),
-            ),
-          );
+          _showWizard(context, device: device, refresh: refresh);
         }
 
         return SafeArea(
@@ -191,26 +208,28 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
 
   static void _showQuickPresets(
     BuildContext context,
-    VoidCallback refresh,
+    VoidCallback? refresh,
   ) {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
-      builder: (sheetCtx) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                child: Text(
-                  '快速简易配置',
-                  style: Theme.of(sheetCtx).textTheme.titleMedium,
+      useSafeArea: true,
+      builder: (sheetCtx) => SizedBox.expand(
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  child: Text(
+                    '快速简易配置',
+                    style: Theme.of(sheetCtx).textTheme.titleMedium,
+                  ),
                 ),
-              ),
               ListTile(
                 leading: const Icon(Icons.screen_lock_portrait_rounded),
                 title: const Text('永远竖屏，绝不自动转'),
@@ -327,10 +346,11 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
                 onTap: () async {
                   await DevicePresets.applyTablet(slot: 3);
                   if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                  refresh();
+                  refresh?.call();
                 },
               ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -341,12 +361,12 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
 class _OrientationWizardSheet extends StatefulWidget {
   const _OrientationWizardSheet({
     required this.device,
-    required this.refresh,
+    this.refresh,
     required this.onSkip,
   });
 
   final _WizardDevice device;
-  final VoidCallback refresh;
+  final VoidCallback? refresh;
   final VoidCallback onSkip;
 
   @override
@@ -524,7 +544,7 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
     await OrientationPolicy.compile();
     await OrientationPolicy.restoreApp();
     if (mounted) Navigator.pop(context);
-    widget.refresh();
+    widget.refresh?.call();
   }
 
   Future<void> _applyPhoneOverrides() async {

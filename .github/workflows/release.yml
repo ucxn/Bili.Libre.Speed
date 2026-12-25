@@ -316,7 +316,7 @@ jobs:
               b = bytearray(raw)
               t, h, s = struct.unpack_from("<HHI", b, 0)
               assert t == 3 and h == 8 and s == len(b), "invalid AXML header"
-              off, attr_idx, strs, hits = h, -1, [], 0
+              off, ext_idx, cat_idx, strs, ext_hits, cat_hits = h, -1, -1, [], 0, 0
               while off < s:
                   ct, ch, cs = struct.unpack_from("<HHI", b, off)
                   assert cs + 1 > ch > 7 and off + cs < s + 1, "corrupt AXML chunk"
@@ -343,20 +343,27 @@ jobs:
                   elif ct == 0x0180:
                       ids = struct.unpack_from(f"<{(cs - ch) // 4}I", b, off + ch)
                       if 0x010104EA in ids:
-                          attr_idx = ids.index(0x010104EA)
+                          ext_idx = ids.index(0x010104EA)
+                      if 0x01010545 in ids:
+                          cat_idx = ids.index(0x01010545)
                   elif ct == 0x0102:
                       name, astart, asize, acnt = struct.unpack_from("<iHHH", b, off + ch + 4)
-                      if -1 < name < len(strs) and strs[name] == "application" and attr_idx > -1:
+                      if -1 < name < len(strs) and strs[name] == "application":
                           base = off + ch + astart
                           for i in range(acnt):
                               ao = base + i * asize
                               aname, _, _, _, atype, adata = struct.unpack_from("<iiHBBI", b, ao + 4)
-                              if aname == attr_idx:
+                              if aname == ext_idx:
                                   assert atype == 0x12 and adata == 0, f"unexpected extractNativeLibs: type={atype:#x} data={adata:#x}"
                                   struct.pack_into("<I", b, ao + 16, 0xFFFFFFFF)
-                                  hits += 1
+                                  ext_hits += 1
+                              elif aname == cat_idx:
+                                  assert atype == 0x10 and adata == 2, f"unexpected appCategory: type={atype:#x} data={adata:#x}"
+                                  struct.pack_into("<I", b, ao + 16, 0)
+                                  cat_hits += 1
                   off += cs
-              assert hits == 1, f"expected 1 extractNativeLibs attribute on <application>, found {hits}"
+              assert ext_hits == 1, f"expected 1 extractNativeLibs attribute on <application>, found {ext_hits}"
+              assert cat_hits == 1, f"expected 1 appCategory attribute on <application>, found {cat_hits}"
               return bytes(b)
 
           src, wd = sys.argv[1], sys.argv[2]

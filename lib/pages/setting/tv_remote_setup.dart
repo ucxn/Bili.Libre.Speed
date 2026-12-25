@@ -4,6 +4,7 @@ import 'package:PiliBro/common/widgets/dialog/backup_dialog.dart';
 import 'package:PiliBro/common/widgets/dialog/export_import.dart';
 import 'package:PiliBro/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliBro/pages/login/view.dart';
+import 'package:PiliBro/pages/setting/pages/orientation_quick_guide.dart';
 import 'package:PiliBro/plugin/pl_player/models/hwdec_type.dart';
 import 'package:PiliBro/services/backup_service.dart';
 import 'package:PiliBro/utils/device_presets.dart';
@@ -170,10 +171,19 @@ abstract final class TvRemoteSetup {
         await _openQrLogin();
       case _TvRemoteMenuAction.phonePreset:
         await DevicePresets.applyPhone();
+        if (context.mounted) {
+          OrientationQuickGuideCapsule.showPhoneWizard(context);
+        }
       case _TvRemoteMenuAction.tabletPreset:
         await DevicePresets.applyTablet();
+        if (context.mounted) {
+          OrientationQuickGuideCapsule.showTabletWizard(context);
+        }
       case _TvRemoteMenuAction.foldablePreset:
         await DevicePresets.applyFoldable();
+        if (context.mounted) {
+          OrientationQuickGuideCapsule.showFoldableWizard(context);
+        }
       case null:
         return;
     }
