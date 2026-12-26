@@ -122,7 +122,7 @@ def optimize_images(blobs, folder):
             todo[data] = folder / f"{len(todo):05d}{ext}"
             todo[data].write_bytes(data)
     if todo:
-        run(ect, "-9", "--mt-file", folder)
+        run(ect, "-9", "-recurse", "-strip", "-progressive", "--mt-file", folder)
         for data, path in todo.items():
             smaller[data] = min(data, path.read_bytes(), key=len)
 
