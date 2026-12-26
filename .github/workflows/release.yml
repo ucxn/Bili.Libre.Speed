@@ -253,6 +253,14 @@ jobs:
           "ANDROID_HOME=$sdk" >> $env:GITHUB_ENV
           "ANDROID_SDK_ROOT=$sdk" >> $env:GITHUB_ENV
 
+          $proxyRaw = @($env:HTTPS_PROXY, $env:HTTP_PROXY) | Where-Object { $_ } | Select-Object -First 1
+          if ($proxyRaw) {
+            $u = [Uri]($proxyRaw -match '://' ? $proxyRaw : "http://$proxyRaw")
+            $jvmProxy = "-Dhttp.proxyHost=$($u.Host) -Dhttp.proxyPort=$($u.Port) -Dhttps.proxyHost=$($u.Host) -Dhttps.proxyPort=$($u.Port)"
+            $existing = $env:JAVA_TOOL_OPTIONS
+            "JAVA_TOOL_OPTIONS=$($(if ($existing) { "$existing $jvmProxy" } else { $jvmProxy }))" >> $env:GITHUB_ENV
+          }
+
       - name: Read Flutter version
         id: flutter_ver
         shell: pwsh
@@ -979,9 +987,9 @@ jobs:
           APPDIR="PiliBro.AppDir"
           mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/metainfo" "$APPDIR/usr/share/icons/hicolor/512x512/apps"
           cp -r build/linux/x64/release/bundle/* "$APPDIR/usr/bin/"
-          cp assets/linux/org.BroTech.gege.pilibro.desktop "$APPDIR/org.BroTech.gege.pilibro.desktop"
-          cp assets/linux/org.BroTech.gege.pilibro.desktop "$APPDIR/usr/share/applications/org.BroTech.gege.pilibro.desktop"
-          cp assets/linux/org.BroTech.gege.pilibro.appdata.xml "$APPDIR/usr/share/metainfo/org.BroTech.gege.pilibro.appdata.xml"
+          cp assets/linux/org.BroTech.gege.pilibro.desktop "$APPDIR/org.brotech.gege.pilibro.desktop"
+          cp assets/linux/org.BroTech.gege.pilibro.desktop "$APPDIR/usr/share/applications/org.brotech.gege.pilibro.desktop"
+          cp assets/linux/org.brotech.gege.pilibro.appdata.xml "$APPDIR/usr/share/metainfo/org.brotech.gege.pilibro.appdata.xml"
           cp assets/linux/pilibro.png "$APPDIR/pilibro.png"
           cp assets/linux/pilibro.png "$APPDIR/usr/share/icons/hicolor/512x512/apps/pilibro.png"
           cat > "$APPDIR/AppRun" <<'APPRUN_EOF'
