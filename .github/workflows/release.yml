@@ -209,7 +209,8 @@ jobs:
     name: Android
     needs: validate
     if: ${{ inputs.build_android }}
-    runs-on: ${{ inputs.use_local_7940hx && 'self-hosted' || 'ubuntu-latest' }}
+    # 本机只有一台：勾了 Windows 就让给 Windows，安卓走云端
+    runs-on: ${{ inputs.use_local_7940hx && !inputs.build_win_x64 && !inputs.build_win_x64_portable && 'self-hosted' || 'ubuntu-latest' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -224,7 +225,7 @@ jobs:
           path: assets/BroTech
 
       - name: Setup Java
-        if: ${{ !inputs.use_local_7940hx }}
+        if: ${{ runner.environment == 'github-hosted' }}
         uses: actions/setup-java@v6
         with:
           distribution: "zulu"
@@ -235,7 +236,7 @@ jobs:
             android/**/gradle-wrapper.properties
 
       - name: Setup local Android toolchain
-        if: ${{ inputs.use_local_7940hx }}
+        if: ${{ runner.environment == 'self-hosted' }}
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -278,7 +279,7 @@ jobs:
         with:
           channel: stable
           flutter-version: ${{ steps.flutter_ver.outputs.version }}
-          cache: ${{ inputs.tag == '' && !inputs.use_local_7940hx }}
+          cache: ${{ inputs.tag == '' && runner.environment == 'github-hosted' }}
 
       - name: Apply Patch
         shell: pwsh
@@ -320,17 +321,12 @@ jobs:
         run: lib/scripts/build.ps1 android
 
       - name: Build Android
-        if: ${{ needs.validate.outputs.is_release == 'true' }}
         shell: pwsh
-        run: flutter build apk --release --split-per-abi --dart-define-from-file=pili_release.json --no-pub
-
-      - name: Build Android (arm64-v8a)
-        if: ${{ needs.validate.outputs.is_release != 'true' }}
-        shell: pwsh
-        run: flutter build apk --release --target-platform android-arm64 --split-per-abi --dart-define-from-file=pili_release.json --no-pub
+        # 发版编全部 ABI，试编只编 arm64
+        run: flutter build apk --release ${{ needs.validate.outputs.is_release != 'true' && '--target-platform=android-arm64' || '' }} --split-per-abi --dart-define-from-file=pili_release.json --no-pub
 
       - name: Ensure ECT
-        if: ${{ needs.validate.outputs.is_release == 'true' || inputs.use_local_7940hx }}
+        if: ${{ needs.validate.outputs.is_release == 'true' || runner.environment == 'self-hosted' }}
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -349,9 +345,13 @@ jobs:
             $bin = Join-Path $src 'build/ect'
             if (-not (Test-Path $bin)) {
               git clone --depth 1 --branch v0.9.5 --recursive https://github.com/fhanau/Efficient-Compression-Tool.git $src
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
               cmake -S "$src/src" -B "$src/build" -DCMAKE_BUILD_TYPE=Release
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
               cmake --build "$src/build" -j
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             }
+            if (-not (Test-Path $bin)) { throw "ECT binary not found: $bin" }
             "ECT_EXE=$bin" >> $env:GITHUB_ENV
           }
 
@@ -621,10 +621,8 @@ jobs:
     needs: validate
     if: ${{ inputs.build_ios }}
     runs-on: macos-26
-    continue-on-error: true
     outputs:
       runner_started: ${{ steps.runner_marker.outputs.started }}
-      build_succeeded: ${{ steps.build_success.outputs.succeeded }}
     steps: &ios_steps
       - name: Mark runner started
         id: runner_marker
@@ -694,49 +692,20 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Mark iOS build succeeded
-        id: build_success
-        if: ${{ success() }}
-        shell: bash
-        run: echo "succeeded=true" >> "$GITHUB_OUTPUT"
-
   ios_intel_fallback:
     name: iOS (Intel fallback)
     needs: [validate, ios_arm]
     if: ${{ !cancelled() && inputs.build_ios && needs.validate.result == 'success' && needs.ios_arm.outputs.runner_started != 'true' }}
     runs-on: macos-26-intel
-    outputs:
-      build_succeeded: ${{ steps.build_success.outputs.succeeded }}
     steps: *ios_steps
-
-  ios:
-    name: iOS
-    needs: [validate, ios_arm, ios_intel_fallback]
-    if: ${{ !cancelled() && inputs.build_ios && needs.validate.result == 'success' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Confirm an iOS build succeeded
-        shell: bash
-        env:
-          ARM_BUILD_SUCCEEDED: ${{ needs.ios_arm.outputs.build_succeeded }}
-          INTEL_BUILD_SUCCEEDED: ${{ needs.ios_intel_fallback.outputs.build_succeeded }}
-        run: |
-          if [[ "$ARM_BUILD_SUCCEEDED" == "true" || "$INTEL_BUILD_SUCCEEDED" == "true" ]]; then
-            echo "iOS build succeeded."
-          else
-            echo "::error::The ARM runner started but the build failed, or the Intel fallback failed."
-            exit 1
-          fi
 
   mac_arm:
     name: macOS (ARM preferred)
     needs: validate
     if: ${{ inputs.build_mac }}
     runs-on: macos-26
-    continue-on-error: true
     outputs:
       runner_started: ${{ steps.runner_marker.outputs.started }}
-      build_succeeded: ${{ steps.build_success.outputs.succeeded }}
     steps: &mac_steps
       - name: Mark runner started
         id: runner_marker
@@ -805,39 +774,12 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Mark macOS build succeeded
-        id: build_success
-        if: ${{ success() }}
-        shell: bash
-        run: echo "succeeded=true" >> "$GITHUB_OUTPUT"
-
   mac_fallback:
     name: macOS (fallback)
     needs: [validate, mac_arm]
     if: ${{ !cancelled() && inputs.build_mac && needs.validate.result == 'success' && needs.mac_arm.outputs.runner_started != 'true' }}
     runs-on: macos-15
-    outputs:
-      build_succeeded: ${{ steps.build_success.outputs.succeeded }}
     steps: *mac_steps
-
-  mac:
-    name: macOS
-    needs: [validate, mac_arm, mac_fallback]
-    if: ${{ !cancelled() && inputs.build_mac && needs.validate.result == 'success' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Confirm a macOS build succeeded
-        shell: bash
-        env:
-          ARM_BUILD_SUCCEEDED: ${{ needs.mac_arm.outputs.build_succeeded }}
-          FALLBACK_BUILD_SUCCEEDED: ${{ needs.mac_fallback.outputs.build_succeeded }}
-        run: |
-          if [[ "$ARM_BUILD_SUCCEEDED" == "true" || "$FALLBACK_BUILD_SUCCEEDED" == "true" ]]; then
-            echo "macOS build succeeded."
-          else
-            echo "::error::The ARM runner started but the build failed, or the fallback failed."
-            exit 1
-          fi
 
   linux_x64:
     name: Linux x64
@@ -1400,18 +1342,17 @@ jobs:
 
   release:
     name: 发布 Release
-    needs: [validate, android, ios, mac, linux_x64, win_x64, win_arm64]
+    needs: [validate, android, ios_arm, ios_intel_fallback, mac_arm, mac_fallback, linux_x64, win_x64, win_arm64]
     if: >-
       ${{
-        always() &&
+        !cancelled() &&
         needs.validate.outputs.is_release == 'true' &&
-        needs.validate.result == 'success' &&
         needs.android.result == 'success' &&
         needs.win_x64.result == 'success' &&
-        (needs.ios.result == 'success' || needs.ios.result == 'skipped') &&
-        (needs.mac.result == 'success' || needs.mac.result == 'skipped') &&
-        (needs.linux_x64.result == 'success' || needs.linux_x64.result == 'skipped') &&
-        (needs.win_arm64.result == 'success' || needs.win_arm64.result == 'skipped')
+        (!inputs.build_ios || needs.ios_arm.result == 'success' || needs.ios_intel_fallback.result == 'success') &&
+        (!inputs.build_mac || needs.mac_arm.result == 'success' || needs.mac_fallback.result == 'success') &&
+        (!inputs.build_linux_x64 || needs.linux_x64.result == 'success') &&
+        (!inputs.build_win_arm64 || needs.win_arm64.result == 'success')
       }}
     runs-on: windows-latest
     outputs:
@@ -1427,6 +1368,7 @@ jobs:
       - name: Download release assets
         uses: actions/download-artifact@v8
         with:
+          pattern: release-*
           path: release-assets
           merge-multiple: true
 
@@ -1511,6 +1453,7 @@ jobs:
                   if "<!--PB_EXTRA_7K9X" in raw:
                       raw = raw.split("<!--PB_EXTRA_7K9X", 1)[0]
                   raw = re.sub(r"<!--PB:.*?-->", "", raw, flags=re.S)
+                  raw = re.sub(r"(?m)^引用旧版：.*$", "", raw)
                   raw = raw.replace("-->", "->").strip()
                   if raw:
                       extra_blocks.append(f"【{etag}】\n{raw}")
@@ -1613,6 +1556,8 @@ jobs:
 
           body = "\n\n".join(part.strip() for part in parts if part.strip()) + "\n"
           Path("release_body.md").write_text(body, encoding="utf-8")
+          asset_paths = [str(p.resolve()) for p in files.values() if p]
+          Path("release_assets.txt").write_text("\n".join(asset_paths) + "\n", encoding="utf-8")
           '@ | python -
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -1626,7 +1571,7 @@ jobs:
           ENV_ADMIN_TOKEN: ${{ secrets.SCHEDULE_RELEASE_TOKEN }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $assets = @(Get-ChildItem -Path 'release-assets' -File -Recurse | ForEach-Object { $_.FullName })
+          $assets = @(Get-Content -Path 'release_assets.txt' -Encoding UTF8 | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
           if ($assets.Count -lt 5) {
             Write-Host "Expected at least Android + Windows release assets, found $($assets.Count)"
             $assets | ForEach-Object { Write-Host $_ }
@@ -1671,10 +1616,48 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
 
+      # 立即公开走这里；定时公开时本步跳过，由 publish_scheduled 引用同一步
+      - &tidy_previous
+        name: 精简上一个 Release 正文
+        if: ${{ steps.publish.outputs.pending != 'true' }}
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          PYTHONUTF8: "1"
+        run: |
+          import json, os, re, subprocess
+          from urllib.parse import quote
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+
+          def gh(*args, stdin=None):
+              cmd = ["gh", "release", *args, "--repo", repo]
+              return subprocess.run(cmd, input=stdin, stdout=subprocess.PIPE, check=True, encoding="utf-8").stdout
+
+          tags = [r["tagName"] for r in json.loads(gh("list", "--exclude-drafts", "--limit", "100", "--json", "tagName"))]
+
+          def pointers(block):
+              names = [t for t in re.findall(r"(?m)^【(.+)】$", block[0]) if t in tags]
+              links = [f"[{t}](https://github.com/{repo}/releases/tag/{quote(t, safe='')})" for t in names]
+              return "引用旧版：" + "、".join(links) if links else ""
+
+          prev = next((t for t in tags if t != os.environ["TAG"]), None)
+          if prev:
+              body = json.loads(gh("view", prev, "--json", "body"))["body"].replace("\r\n", "\n")
+              meta = "".join(re.findall(r"<!--PB:.*?-->", body))
+              notes = re.sub(r"<!--PB:.*?-->", "", body.split('<div align="center">')[0])
+              notes = re.sub(r"<!--PB_EXTRA_7K9X\n.*?PB_EXTRA_7K9X-->", pointers, notes, flags=re.S)
+              slim = f"{notes.strip()}\n\n{meta}".strip()
+              if slim != body.strip():
+                  gh("edit", prev, "--notes-file", "-", stdin=slim + "\n")
+                  print("已精简", prev)
+
   publish_scheduled:
     name: 定时公开 Release
     needs: [validate, release]
-    if: needs.release.outputs.pending_publish == 'true'
+    # 上游有任务被跳过时，不写状态函数会连本任务一起跳过
+    if: ${{ !cancelled() && needs.release.outputs.pending_publish == 'true' }}
     runs-on: ubuntu-latest
     environment: scheduled-release
     permissions:
@@ -1695,34 +1678,4 @@ jobs:
           fi
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
 
-  tidy_previous:
-    name: 精简上一个 Release 正文
-    needs: [release, publish_scheduled]
-    if: >-
-      ${{ !cancelled() && needs.release.result == 'success' &&
-      (needs.publish_scheduled.result == 'success' || needs.publish_scheduled.result == 'skipped') }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: 删掉上一版的徽章和下载区
-        shell: python
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag }}
-        run: |
-          import json, os, re, subprocess
-
-          def gh(*args, stdin=None):
-              cmd = ["gh", "release", *args, "--repo", os.environ["GITHUB_REPOSITORY"]]
-              return subprocess.run(cmd, input=stdin, capture_output=True, check=True, encoding="utf-8").stdout
-
-          releases = json.loads(gh("list", "--exclude-drafts", "--limit", "5", "--json", "tagName"))
-          prev = next((r["tagName"] for r in releases if r["tagName"] != os.environ["TAG"]), None)
-          if prev:
-              body = json.loads(gh("view", prev, "--json", "body"))["body"]
-              head, div, tail = body.partition('<div align="center">')
-              if div:
-                  meta = "".join(re.findall(r"<!--PB:.*?-->", tail, re.S))
-                  gh("edit", prev, "--notes-file", "-", stdin=f"{head.rstrip()}\n\n{meta}\n")
-                  print("已精简", prev)
+      - *tidy_previous
