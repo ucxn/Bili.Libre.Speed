@@ -260,6 +260,7 @@ jobs:
             $existing = $env:JAVA_TOOL_OPTIONS
             "JAVA_TOOL_OPTIONS=$($(if ($existing) { "$existing $jvmProxy" } else { $jvmProxy }))" >> $env:GITHUB_ENV
           }
+          Add-Content -Path 'android/gradle.properties' -Value "`nkotlin.incremental=false"
 
       - name: Read Flutter version
         id: flutter_ver
