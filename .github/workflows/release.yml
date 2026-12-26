@@ -1346,6 +1346,7 @@ jobs:
                   raw = res.stdout.split('<div align="center">', 1)[0]
                   if "<!--PB_EXTRA_7K9X" in raw:
                       raw = raw.split("<!--PB_EXTRA_7K9X", 1)[0]
+                  raw = re.sub(r"<!--PB:.*?-->", "", raw, flags=re.S)
                   raw = raw.replace("-->", "->").strip()
                   if raw:
                       extra_blocks.append(f"【{etag}】\n{raw}")
@@ -1364,6 +1365,12 @@ jobs:
           <img alt="nubia/ REDMAGIC" height="18" src="https://upload.wikimedia.org/wikipedia/commons/f/f6/Nubia_logo.svg" />
 
           </div>''')
+
+          parts.append('''**安卓下哪个？**
+          - 手机：`arm64-full`。下载大一些，因为里面的文件没压缩，装好后反而更省空间。
+          - 平板、折叠屏：`arm64-v8a`。下载小，按“游戏”类别打包，大屏上转屏更听话。
+
+          手机装第二个也能用，个别手机会导致进入游戏模式。''')
 
           a64 = asset_url("android_arm64")
           a64_full = asset_url("android_arm64_full")
@@ -1523,3 +1530,35 @@ jobs:
             sleep "$rem"
           fi
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+
+  tidy_previous:
+    name: 精简上一个 Release 正文
+    needs: [release, publish_scheduled]
+    if: >-
+      ${{ !cancelled() && needs.release.result == 'success' &&
+      (needs.publish_scheduled.result == 'success' || needs.publish_scheduled.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: 删掉上一版的徽章和下载区
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          import json, os, re, subprocess
+
+          def gh(*args, stdin=None):
+              cmd = ["gh", "release", *args, "--repo", os.environ["GITHUB_REPOSITORY"]]
+              return subprocess.run(cmd, input=stdin, capture_output=True, check=True, encoding="utf-8").stdout
+
+          releases = json.loads(gh("list", "--exclude-drafts", "--limit", "5", "--json", "tagName"))
+          prev = next((r["tagName"] for r in releases if r["tagName"] != os.environ["TAG"]), None)
+          if prev:
+              body = json.loads(gh("view", prev, "--json", "body"))["body"]
+              head, div, tail = body.partition('<div align="center">')
+              if div:
+                  meta = "".join(re.findall(r"<!--PB:.*?-->", tail, re.S))
+                  gh("edit", prev, "--notes-file", "-", stdin=f"{head.rstrip()}\n\n{meta}\n")
+                  print("已精简", prev)
