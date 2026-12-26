@@ -1,0 +1,27 @@
+name: 准备 Flutter 工作区
+inputs:
+  tag:
+    description: 发版 tag，试编时为空
+    default: ""
+runs:
+  using: composite
+  steps:
+    - if: inputs.tag != ''
+      uses: actions/download-artifact@v8
+      with:
+        name: brotech-companion
+        path: assets/BroTech
+
+    - id: version
+      shell: pwsh
+      run: |
+        $m = Select-String -Path 'pubspec.yaml' -Pattern '^\s*flutter:\s*["'']?([^"''\s#]+)' | Select-Object -First 1
+        if (-not $m) { throw 'Flutter version not found in pubspec.yaml' }
+        "version=$($m.Matches[0].Groups[1].Value)" >> $env:GITHUB_OUTPUT
+
+    # 试编用缓存；发版从头装，自托管机器本来就有
+    - uses: subosito/flutter-action@v2
+      with:
+        channel: stable
+        flutter-version: ${{ steps.version.outputs.version }}
+        cache: ${{ inputs.tag == '' && runner.environment == 'github-hosted' }}
