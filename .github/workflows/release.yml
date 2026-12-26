@@ -191,6 +191,20 @@ jobs:
           "publish_epoch=$publishEpoch" >> $env:GITHUB_OUTPUT
           exit 0
 
+      - name: Sync BroTech companion files
+        if: ${{ inputs.tag != '' }}
+        shell: bash
+        run: tool/sync_brotech.sh
+
+      - name: Upload BroTech companion files
+        if: ${{ inputs.tag != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: brotech-companion
+          path: assets/BroTech
+          if-no-files-found: error
+          retention-days: 1
+
   android:
     name: Android
     needs: validate
@@ -202,10 +216,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Sync BroTech companion files
+      - name: Download BroTech companion files
         if: ${{ inputs.tag != '' }}
-        shell: bash
-        run: tool/sync_brotech.sh
+        uses: actions/download-artifact@v8
+        with:
+          name: brotech-companion
+          path: assets/BroTech
 
       - name: Setup Java
         if: ${{ !inputs.use_local_7940hx }}
@@ -608,10 +624,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Sync BroTech companion files
+      - name: Download BroTech companion files
         if: ${{ inputs.tag != '' }}
-        shell: bash
-        run: tool/sync_brotech.sh
+        uses: actions/download-artifact@v8
+        with:
+          name: brotech-companion
+          path: assets/BroTech
 
       - name: Read Flutter version
         id: flutter_ver
@@ -718,10 +736,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Sync BroTech companion files
+      - name: Download BroTech companion files
         if: ${{ inputs.tag != '' }}
-        shell: bash
-        run: tool/sync_brotech.sh
+        uses: actions/download-artifact@v8
+        with:
+          name: brotech-companion
+          path: assets/BroTech
 
       - name: Read Flutter version
         id: flutter_ver
@@ -818,10 +838,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Sync BroTech companion files
+      - name: Download BroTech companion files
         if: ${{ inputs.tag != '' }}
-        shell: bash
-        run: tool/sync_brotech.sh
+        uses: actions/download-artifact@v8
+        with:
+          name: brotech-companion
+          path: assets/BroTech
 
       - name: Install dependencies
         shell: bash
@@ -996,10 +1018,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Sync BroTech companion files
+      - name: Download BroTech companion files
         if: ${{ inputs.tag != '' }}
-        shell: bash
-        run: tool/sync_brotech.sh
+        uses: actions/download-artifact@v8
+        with:
+          name: brotech-companion
+          path: assets/BroTech
 
       - name: Read Flutter version
         id: flutter_ver
@@ -1251,10 +1275,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Sync BroTech companion files
+      - name: Download BroTech companion files
         if: ${{ inputs.tag != '' }}
-        shell: bash
-        run: tool/sync_brotech.sh
+        uses: actions/download-artifact@v8
+        with:
+          name: brotech-companion
+          path: assets/BroTech
 
       - name: Setup Flutter (native Windows ARM64)
         shell: pwsh
