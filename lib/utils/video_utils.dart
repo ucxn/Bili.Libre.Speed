@@ -64,6 +64,7 @@ abstract final class VideoUtils {
         if (hasOsMcdn(url)) {
           // upos-sz-mirrorcoso1.bilivideo.com os=mcdn
           mcdnUpgcxcode = url;
+          continue;
         } else {
           if (defaultCDNService == CDNService.backupUrl) {
             return url;
@@ -79,8 +80,10 @@ abstract final class VideoUtils {
       }
 
       // upos-\w*-302.* & bcache & mcdn host but upgcxcode path
-      if (url.contains('/upgcxcode/')) {
-        mcdnUpgcxcode = url;
+      final schemeEnd = url.indexOf('://');
+      final slash = schemeEnd < 0 ? -1 : url.indexOf('/', schemeEnd + 3);
+      if (slash > 0 && url.startsWith('/upgcxcode/', slash)) {
+        mcdnUpgcxcode ??= url;
         continue;
       }
 
@@ -100,11 +103,13 @@ abstract final class VideoUtils {
     }
 
     if (mcdnUpgcxcode case final url?) {
-      return _replaceHost(
-        url,
-        defaultCDNService.host ?? CDNService.ali.host!,
-        true,
-      );
+      return isAudio && disableAudioCDN
+          ? url
+          : _replaceHost(
+              url,
+              defaultCDNService.host ?? CDNService.ali.host!,
+              true,
+            );
     }
     return mcdnTf == null
         ? last

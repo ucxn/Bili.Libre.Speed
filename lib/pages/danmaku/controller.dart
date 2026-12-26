@@ -1,7 +1,8 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show StreamSubscription, unawaited;
 import 'dart:collection';
 import 'dart:io' show File;
 import 'dart:math' show log;
+import 'dart:typed_data' show Uint8List;
 
 import 'package:PiliBro/grpc/bilibili/community/service/dm/v1.pb.dart';
 import 'package:PiliBro/grpc/dm.dart';
@@ -14,8 +15,12 @@ import 'package:PiliBro/utils/danmaku_merge/worker_client.dart';
 import 'package:PiliBro/utils/path_utils.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:PiliBro/utils/utils.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path/path.dart' as path;
+
+List<DanmakuElem> _decodeDmSegMobileElems(Uint8List bytes) =>
+    DmSegMobileReply.fromBuffer(bytes).elems;
 
 class PlDanmakuController {
   PlDanmakuController(
@@ -23,8 +28,17 @@ class PlDanmakuController {
     this._plPlayerController,
     this._isFileSource,
   ) : _mergeDanmaku = _plPlayerController.mergeDanmaku {
-    // 与第一段弹幕请求并行拉起合并 isolate
-    if (_mergeDanmaku) unawaited(_mergeWorker.warmUp());
+    if (_mergeDanmaku) {
+      unawaited(
+        _mergeWorker.warmUp(
+          preloadPinyin:
+              Pref.mergeDanmakuUsePinyin && Pref.mergeDanmakuMaxDistance > 0,
+        ),
+      );
+      if (!_isFileSource) {
+        _durationSub = _plPlayerController.duration.listen(_onDurationChanged);
+      }
+    }
   }
 
   final int _cid;
@@ -45,9 +59,14 @@ class PlDanmakuController {
 
   // 以下仅在开启合并弹幕时使用，关闭时一个都不会被创建
   late final _rawSeg = HashMap<int, List<DanmakuElem>>();
-  late final _mergeStarted = HashSet<int>();
-  late final _mergeWorker = DanmakuMergeWorkerClient(
-    dictionaryLoader: rootBundle.loadString,
+  late final _pendingTail = HashMap<int, List<DanmakuElem>>();
+  late final _earlyMerged = HashSet<int>();
+  late final _mergedSeg = HashSet<int>();
+  late final _mergingSeg = HashSet<int>();
+  StreamSubscription<int>? _durationSub;
+  late final int _workerOwnerId = DanmakuMergeWorkerClient.nextOwnerId();
+  late final _mergeWorker = DanmakuMergeWorkerClient.shared(
+    rootBundle.loadString,
   );
   late final _mergeWindowMs = Pref.mergeDanmakuWindowSeconds * 1000;
   late final _mergeConfig = DanmakuMergeConfig(
@@ -70,17 +89,31 @@ class PlDanmakuController {
 
   void dispose() {
     _disposed = true;
+    _durationSub?.cancel();
+    _durationSub = null;
     if (_mergeDanmaku) {
-      _mergeWorker.dispose();
+      _mergeWorker.cancelOwner(_workerOwnerId);
       _rawSeg.clear();
-      _mergeStarted.clear();
+      _pendingTail.clear();
+      _earlyMerged.clear();
+      _mergedSeg.clear();
+      _mergingSeg.clear();
     }
     _dmSegMap.clear();
     _requestedSeg.clear();
   }
 
+  void _onDurationChanged(int durationSeconds) {
+    if (_disposed || durationSeconds <= 0) return;
+    final last = _lastSegment;
+    if (last == null || _mergedSeg.contains(last)) return;
+    if (_rawSeg.containsKey(last) || _pendingTail.containsKey(last)) {
+      unawaited(_mergeSegment(last));
+    }
+  }
+
   Future<void> queryDanmaku(int segmentIndex) async {
-    if (_isFileSource) {
+    if (_isFileSource || _disposed) {
       return;
     }
     if (_requestedSeg.contains(segmentIndex)) {
@@ -102,7 +135,7 @@ class PlDanmakuController {
         handleDanmaku(response.elems);
       }
     } else {
-      // 后继段拿不到时，前一段不再等它，直接合并
+      // 后继段拿不到时，前一段不再等它，直接合并尾窗
       if (_mergeDanmaku && segmentIndex > 0) {
         unawaited(_mergeSegment(segmentIndex - 1, force: true));
       }
@@ -115,14 +148,30 @@ class PlDanmakuController {
     return seconds > 0 ? (seconds * 1000 - 1) ~/ segmentLength : null;
   }
 
-  // 合并一段需要它的后继段（簇会跨段），所以先存原始数据，后继到了再合并。
+  bool _canFinalize(int segmentIndex) {
+    if (_isFileSource || segmentIndex == _lastSegment) return true;
+    final next = segmentIndex + 1;
+    return _rawSeg.containsKey(next) ||
+        _earlyMerged.contains(next) ||
+        _mergedSeg.contains(next);
+  }
+
+  void _releaseRawIfUnused(int segmentIndex) {
+    if ((_earlyMerged.contains(segmentIndex) ||
+            _mergedSeg.contains(segmentIndex)) &&
+        (segmentIndex == 0 || _mergedSeg.contains(segmentIndex - 1))) {
+      _rawSeg.remove(segmentIndex);
+    }
+  }
+
+  // 合并一段时前段立即发射，仅尾窗等后继段就绪后再合并；
   // 空段也要入表：它是"后继已就绪"的信号
   void _storeRaw(int segmentIndex, List<DanmakuElem> elems) {
-    // 页面关了才回来的请求：合并线程已关，不能再把它拉起来
     if (_disposed) return;
     if (_isLogin) {
+      final midHash = _plPlayerController.midHash;
       for (final element in elems) {
-        element.isSelf = element.midHash == _plPlayerController.midHash;
+        element.isSelf = element.midHash == midHash;
       }
     }
     _rawSeg[segmentIndex] = elems;
@@ -133,44 +182,98 @@ class PlDanmakuController {
   }
 
   Future<void> _mergeSegment(int segmentIndex, {bool force = false}) async {
-    final current = _rawSeg[segmentIndex];
-    if (current == null || _mergeStarted.contains(segmentIndex)) return;
-    final next = _rawSeg[segmentIndex + 1];
-    // 后继段已合并完、原始数据已释放时不再等它，否则往回拖进没加载过的段会一直等
-    if (!force &&
-        next == null &&
-        !_mergeStarted.contains(segmentIndex + 1) &&
-        !_isFileSource &&
-        segmentIndex != _lastSegment) {
-      return;
-    }
-    _mergeStarted.add(segmentIndex);
-    if (current.isEmpty) {
-      _rawSeg.remove(segmentIndex);
+    if (_disposed ||
+        _mergedSeg.contains(segmentIndex) ||
+        _mergingSeg.contains(segmentIndex)) {
       return;
     }
 
-    var lastProgress = 0;
-    for (final element in current) {
-      if (element.progress > lastProgress) lastProgress = element.progress;
+    final finalize = force || _canFinalize(segmentIndex);
+    final List<DanmakuElem>? source;
+    final int? cutoffProgress;
+    if (_earlyMerged.contains(segmentIndex)) {
+      if (!finalize) return;
+      source = _pendingTail[segmentIndex];
+      cutoffProgress = null;
+    } else {
+      source = _rawSeg[segmentIndex];
+      if (source == null) return;
+      if (source.isEmpty) {
+        _mergedSeg.add(segmentIndex);
+        _releaseRawIfUnused(segmentIndex);
+        return;
+      }
+      if (finalize) {
+        cutoffProgress = null;
+      } else {
+        var lastProgress = 0;
+        for (final element in source) {
+          if (element.progress > lastProgress) lastProgress = element.progress;
+        }
+        final cutoff = lastProgress - _mergeWindowMs;
+        if (cutoff <= 0) return;
+        cutoffProgress = cutoff;
+      }
     }
-    final prefixEnd = lastProgress + _mergeWindowMs;
+
+    if (source == null || source.isEmpty) {
+      _pendingTail.remove(segmentIndex);
+      _mergedSeg.add(segmentIndex);
+      _releaseRawIfUnused(segmentIndex);
+      return;
+    }
+
+    _mergingSeg.add(segmentIndex);
+    final next = cutoffProgress == null ? _rawSeg[segmentIndex + 1] : null;
+    List<DanmakuElem> nextPrefix = const [];
+    if (next != null && next.isNotEmpty) {
+      var lastProgress = 0;
+      for (final element in source) {
+        if (element.progress > lastProgress) lastProgress = element.progress;
+      }
+      final prefixEnd = lastProgress + _mergeWindowMs;
+      nextPrefix = next
+          .where((e) => e.progress < prefixEnd)
+          .toList(growable: false);
+    }
+
     try {
-      final merged = await _mergeWorker.mergeSegment(
+      final output = await _mergeWorker.mergeSegmentWithCutoff(
         segmentIndex: segmentIndex,
         config: _mergeConfig,
-        currentSegment: current,
-        nextSegmentPrefix: next == null
-            ? const []
-            : next.where((e) => e.progress < prefixEnd).toList(growable: false),
+        currentSegment: source,
+        nextSegmentPrefix: nextPrefix,
+        cutoffProgress: cutoffProgress,
+        ownerId: _workerOwnerId,
       );
       if (_disposed) return;
-      handleDanmaku(merged);
+      handleDanmaku(output.merged);
+      if (cutoffProgress != null && output.deferredTail.isNotEmpty) {
+        _pendingTail[segmentIndex] = output.deferredTail;
+        _earlyMerged.add(segmentIndex);
+        _releaseRawIfUnused(segmentIndex);
+      } else {
+        _pendingTail.remove(segmentIndex);
+        _mergedSeg.add(segmentIndex);
+        _releaseRawIfUnused(segmentIndex);
+        _releaseRawIfUnused(segmentIndex + 1);
+      }
     } catch (e, s) {
+      if (_disposed) return;
       Utils.reportError(e, s);
-      if (!_disposed) handleDanmaku(current);
+      handleDanmaku(source);
+      _pendingTail.remove(segmentIndex);
+      _mergedSeg.add(segmentIndex);
+      _releaseRawIfUnused(segmentIndex);
+      _releaseRawIfUnused(segmentIndex + 1);
     } finally {
-      _rawSeg.remove(segmentIndex);
+      _mergingSeg.remove(segmentIndex);
+    }
+
+    if (!_disposed &&
+        !_mergedSeg.contains(segmentIndex) &&
+        _canFinalize(segmentIndex)) {
+      unawaited(_mergeSegment(segmentIndex));
     }
   }
 
@@ -209,9 +312,8 @@ class PlDanmakuController {
         _segmentStartBucket = (segStartMs + 127) >> 7;
         _segmentEndBucket = (segStartMs + segmentLength + 127) >> 7;
         if (_mergeDanmaku) {
-          // 合并需要后继段：当前段先请求，再提前请求后面两段
           final last = _lastSegment;
-          for (var i = _segmentIndex; i <= _segmentIndex + 2; i++) {
+          for (var i = _segmentIndex; i <= _segmentIndex + 1; i++) {
             if (last == null || i <= last) unawaited(queryDanmaku(i));
           }
         }
@@ -243,15 +345,18 @@ class PlDanmakuController {
       );
       if (!file.existsSync()) return;
       final bytes = await file.readAsBytes();
-      if (bytes.isEmpty) return;
-      final elem = DmSegMobileReply.fromBuffer(bytes).elems;
+      if (_disposed || bytes.isEmpty) return;
+      final elem = bytes.length > 64 * 1024
+          ? await compute(_decodeDmSegMobileElems, bytes)
+          : _decodeDmSegMobileElems(bytes);
+      if (_disposed || elem.isEmpty) return;
       if (_mergeDanmaku) {
         _storeRaw(0, elem);
       } else {
         handleDanmaku(elem);
       }
     } catch (e, s) {
-      Utils.reportError(e, s);
+      if (!_disposed) Utils.reportError(e, s);
     }
   }
 }
