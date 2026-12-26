@@ -345,6 +345,29 @@ List<SettingsModel> get videoSettings => [
   ),
   if (Platform.isAndroid)
     NormalModel(
+      title: '直通解码',
+      subtitle: '在使用硬解时，部分手机开启直通性能更高，但部分手机反之。请根据实际情况选择，无论如何都是建议在硬解的条件下使用本开关',
+      leading: const Icon(Icons.memory_outlined),
+      getTrailing: (_) => IgnorePointer(
+        child: Switch(
+          value: Pref.hardwareDecoding.contains(HwDecType.mediacodecEmbed.hwdec),
+          onChanged: (_) {},
+        ),
+      ),
+      onTap: (_, setState) async {
+        if (Pref.hardwareDecoding.contains(HwDecType.mediacodecEmbed.hwdec)) {
+          await GStorage.setting.delete(SettingBoxKey.hardwareDecoding);
+        } else {
+          await GStorage.setting.put(
+            SettingBoxKey.hardwareDecoding,
+            HwDecType.embedWithFallback,
+          );
+        }
+        setState();
+      },
+    ),
+  if (Platform.isAndroid)
+    NormalModel(
       title: '高倍速时提升硬解工作帧率',
       leading: const Icon(Icons.speed_outlined),
       getSubtitle: () => Pref.operatingRateFromSpeed == 0
