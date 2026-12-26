@@ -329,8 +329,8 @@ jobs:
             if (-not (Test-Path $bin)) {
               sudo apt-get update
               sudo apt-get install -y --no-install-recommends nasm
-              git clone --depth 1 --branch v0.9.5 --recursive https://github.com/fhanau/Efficient-Compression-Tool.git $src
-              cmake -S "$src/src" -B "$src/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+              git clone --depth 1 --recursive https://github.com/fhanau/Efficient-Compression-Tool.git $src
+              cmake -S "$src/src" -B "$src/build" -DCMAKE_BUILD_TYPE=Release
               cmake --build "$src/build" -j
             }
             if (-not (Test-Path $bin)) { throw "ECT binary not found: $bin" }
