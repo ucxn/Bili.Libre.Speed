@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 
-$PubCacheDir = if ($env:PUB_CACHE) { $env:PUB_CACHE } else { Join-Path $HOME ".pub-cache" }
+$PubCacheDir = if ($env:PUB_CACHE) { $env:PUB_CACHE } elseif ($IsWindows) { Join-Path $env:LOCALAPPDATA "Pub\Cache" } else { Join-Path $HOME ".pub-cache" }
 $GitCacheDir = Join-Path $PubCacheDir "git"
 $RelativePath = "media_kit_video/lib/src/video_controller/android_video_controller/real.dart"
 

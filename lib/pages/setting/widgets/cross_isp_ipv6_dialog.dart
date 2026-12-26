@@ -37,16 +37,14 @@ Future<(int, int)?> _pickSharedTimeRange(
 }
 
 Future<(int, int)> _resetSharedTimeRange() async {
-  const s = CrossIspIpv6.defaultStartMinutes;
-  const e = CrossIspIpv6.defaultEndMinutes;
-  CrossIspIpv6.startMinutes = s;
-  CrossIspIpv6.endMinutes = e;
+  CrossIspIpv6.startMinutes = 1020;
+  CrossIspIpv6.endMinutes = 1380;
   CrossIspIpv6.compile();
   await GStorage.setting.putAll({
-    SettingBoxKey.avoidCrossIspIpv6Start: s,
-    SettingBoxKey.avoidCrossIspIpv6End: e,
+    SettingBoxKey.avoidCrossIspIpv6Start: 1020,
+    SettingBoxKey.avoidCrossIspIpv6End: 1380,
   });
-  return (s, e);
+  return (1020, 1380);
 }
 
 String _formatTimeRangeLabel(int start, int end) => start == end
@@ -630,13 +628,13 @@ class _CrossIspIpv6DialogState extends State<_CrossIspIpv6Dialog> {
             ),
             TextButton(
               onPressed: () {
-                CrossIspIpv6.matrix = CrossIspIpv6.defaultMatrix;
+                CrossIspIpv6.matrix = 0xEA;
                 CrossIspIpv6.invalidateHostCache();
                 GStorage.setting.put(
                   SettingBoxKey.avoidCrossIspIpv6Matrix,
-                  CrossIspIpv6.defaultMatrix,
+                  0xEA,
                 );
-                setState(() => _matrix = CrossIspIpv6.defaultMatrix);
+                setState(() => _matrix = 0xEA);
               },
               child: const Text('恢复默认'),
             ),
