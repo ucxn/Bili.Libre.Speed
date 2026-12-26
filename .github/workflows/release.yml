@@ -195,7 +195,7 @@ jobs:
     name: Android
     needs: validate
     if: ${{ inputs.build_android }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.use_local_7940hx && 'self-hosted' || 'ubuntu-latest' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -208,6 +208,7 @@ jobs:
         run: tool/sync_brotech.sh
 
       - name: Setup Java
+        if: ${{ !inputs.use_local_7940hx }}
         uses: actions/setup-java@v6
         with:
           distribution: "zulu"
@@ -217,20 +218,39 @@ jobs:
             android/*.gradle*
             android/**/gradle-wrapper.properties
 
+      - name: Setup local Android toolchain
+        if: ${{ inputs.use_local_7940hx }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $jdk = @($env:JAVA_HOME, 'D:\Program Files\Zulu\zulu-17') |
+            Where-Object { $_ -and (Test-Path (Join-Path $_ 'bin\java.exe')) } |
+            Select-Object -First 1
+          if (-not $jdk) { throw 'JDK 17 not found on local runner.' }
+          "JAVA_HOME=$jdk" >> $env:GITHUB_ENV
+          (Join-Path $jdk 'bin') >> $env:GITHUB_PATH
+
+          $sdk = @($env:ANDROID_HOME, $env:ANDROID_SDK_ROOT, 'G:\AndroidSDK', "$env:LOCALAPPDATA\Android\Sdk") |
+            Where-Object { $_ -and (Test-Path (Join-Path $_ 'build-tools')) } |
+            Select-Object -First 1
+          if (-not $sdk) { throw 'Android SDK not found on local runner.' }
+          "ANDROID_HOME=$sdk" >> $env:GITHUB_ENV
+          "ANDROID_SDK_ROOT=$sdk" >> $env:GITHUB_ENV
+
       - name: Read Flutter version
         id: flutter_ver
-        shell: bash
+        shell: pwsh
         run: |
-          ver=$(sed -nE "s/^[[:space:]]*flutter:[[:space:]]*['\"]?([^'\"#[:space:]]+).*/\1/p" pubspec.yaml | head -n 1)
-          [ -n "$ver" ] || { echo "Flutter version not found in pubspec.yaml"; exit 1; }
-          echo "version=$ver" >> "$GITHUB_OUTPUT"
+          $m = Select-String -Path 'pubspec.yaml' -Pattern '^\s*flutter:\s*["'']?([^"''\s#]+)["'']?' | Select-Object -First 1
+          if (-not $m) { throw 'Flutter version not found in pubspec.yaml' }
+          "version=$($m.Matches[0].Groups[1].Value)" >> $env:GITHUB_OUTPUT
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           flutter-version: ${{ steps.flutter_ver.outputs.version }}
-          cache: ${{ inputs.tag == '' }}
+          cache: ${{ inputs.tag == '' && !inputs.use_local_7940hx }}
 
       - name: Apply Patch
         shell: pwsh
@@ -246,19 +266,23 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        shell: bash
+        shell: pwsh
         run: |
-          test -n "$SIGN_KEYSTORE_BASE64" || { echo "Missing SIGN_KEYSTORE_BASE64"; exit 1; }
-          test -n "$KEYSTORE_PASSWORD" || { echo "Missing KEYSTORE_PASSWORD"; exit 1; }
-          test -n "$KEY_ALIAS" || { echo "Missing KEY_ALIAS"; exit 1; }
-          test -n "$KEY_PASSWORD" || { echo "Missing KEY_PASSWORD"; exit 1; }
-          echo "$SIGN_KEYSTORE_BASE64" | base64 --decode > android/app/key.jks
-          {
-            echo storeFile='key.jks'
-            echo storePassword="$KEYSTORE_PASSWORD"
-            echo keyAlias="$KEY_ALIAS"
-            echo keyPassword="$KEY_PASSWORD"
-          } > android/key.properties
+          $ErrorActionPreference = 'Stop'
+          foreach ($k in 'SIGN_KEYSTORE_BASE64', 'KEYSTORE_PASSWORD', 'KEY_ALIAS', 'KEY_PASSWORD') {
+            if ([string]::IsNullOrEmpty([Environment]::GetEnvironmentVariable($k))) { throw "Missing $k" }
+          }
+          [IO.File]::WriteAllBytes(
+            'android/app/key.jks',
+            [Convert]::FromBase64String($env:SIGN_KEYSTORE_BASE64)
+          )
+          $props = @(
+            'storeFile=key.jks'
+            "storePassword=$env:KEYSTORE_PASSWORD"
+            "keyAlias=$env:KEY_ALIAS"
+            "keyPassword=$env:KEY_PASSWORD"
+          ) -join "`n"
+          [IO.File]::WriteAllText('android/key.properties', "$props`n", [Text.UTF8Encoding]::new($false))
 
       - name: Set and Extract version
         shell: pwsh
@@ -269,48 +293,63 @@ jobs:
 
       - name: Build Android
         if: ${{ needs.validate.outputs.is_release == 'true' }}
-        shell: bash
+        shell: pwsh
         run: flutter build apk --release --split-per-abi --dart-define-from-file=pili_release.json --no-pub
 
       - name: Build Android (arm64-v8a)
         if: ${{ needs.validate.outputs.is_release != 'true' }}
-        shell: bash
+        shell: pwsh
         run: flutter build apk --release --target-platform android-arm64 --split-per-abi --dart-define-from-file=pili_release.json --no-pub
 
+      - name: Ensure ECT
+        if: ${{ needs.validate.outputs.is_release == 'true' || inputs.use_local_7940hx }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($IsWindows) {
+            $dir = Join-Path $env:RUNNER_TEMP 'ect-0.9.5'
+            $exe = Join-Path $dir 'ect.exe'
+            if (-not (Test-Path $exe)) {
+              New-Item -ItemType Directory -Force -Path $dir | Out-Null
+              $zip = Join-Path $dir 'ect.zip'
+              Invoke-WebRequest -Uri 'https://github.com/fhanau/Efficient-Compression-Tool/releases/download/v0.9.5/ect-0.9.5-win64.zip' -OutFile $zip
+              Expand-Archive -Path $zip -DestinationPath $dir -Force
+            }
+            "ECT_EXE=$exe" >> $env:GITHUB_ENV
+          } else {
+            $src = Join-Path $env:RUNNER_TEMP 'ect-src'
+            $bin = Join-Path $src 'build/ect'
+            if (-not (Test-Path $bin)) {
+              git clone --depth 1 --branch v0.9.5 --recursive https://github.com/fhanau/Efficient-Compression-Tool.git $src
+              cmake -S "$src/src" -B "$src/build" -DCMAKE_BUILD_TYPE=Release
+              cmake --build "$src/build" -j
+            }
+            "ECT_EXE=$bin" >> $env:GITHUB_ENV
+          }
+
       - name: Repack and sign Android APKs
-        shell: bash
+        shell: pwsh
         env:
           ARTIFACT_VERSION: ${{ env.artifact_version }}
           IS_RELEASE: ${{ needs.validate.outputs.is_release }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          PYTHONUTF8: "1"
         run: |
-          set -euo pipefail
-          shopt -s nullglob
-          command -v 7z >/dev/null || { echo "Missing 7z" >&2; exit 1; }
-          build_tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
-          zipalign="$build_tools/zipalign"
-          apksigner="$build_tools/apksigner"
-          apks=(build/app/outputs/flutter-apk/app-*-release.apk)
-          [ ${#apks[@]} -gt 0 ] || { echo "No built APKs found" >&2; exit 1; }
-          raw64_src="build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
-          raw64="PiliBro_android_${ARTIFACT_VERSION}_arm64-full.apk"
-          test -f "$raw64_src" || { echo "Missing $raw64_src" >&2; exit 1; }
-          cp "$raw64_src" "$raw64"
-          "$zipalign" -c -P 16 4 "$raw64"
-          "$apksigner" verify "$raw64" >/dev/null
-
-          tmp_dir=$(mktemp -d)
-          trap 'rm -rf "$tmp_dir"' EXIT
-          [ "$IS_RELEASE" = "true" ] && threads=2 || threads=on
-
-          repack_apk() {
-            local abi="$1" src="$2" dst="$3" wd="$tmp_dir/$1" t0
-            t0=$(date +%s)
-            mkdir -p "$wd/files"
-            python3 - "$src" "$wd" <<'PY'
-          import os, struct, sys, zipfile
+          $ErrorActionPreference = 'Stop'
+          $py = if ($IsWindows) { 'python' } else { 'python3' }
+          @'
+          import hashlib
+          import os
+          from pathlib import Path
+          import re
+          import shutil
+          import struct
+          import subprocess
+          import tempfile
+          import time
+          import zipfile
 
           def patch_manifest(raw: bytes) -> bytes:
               b = bytearray(raw)
@@ -366,72 +405,169 @@ jobs:
               assert cat_hits == 1, f"expected 1 appCategory attribute on <application>, found {cat_hits}"
               return bytes(b)
 
-          src, wd = sys.argv[1], sys.argv[2]
-          out = os.path.join(wd, "files")
-          deflated, stored = [], []
-          with zipfile.ZipFile(src, "r") as zf:
-              for i in zf.infolist():
-                  if i.is_dir():
-                      continue
-                  n = i.filename
-                  u = n.upper()
-                  if u.startswith("META-INF/") and "/" not in n[9:] and (
-                      u == "META-INF/MANIFEST.MF" or u.endswith((".SF", ".RSA", ".DSA", ".EC"))
-                  ):
-                      continue
-                  t = os.path.join(out, n)
-                  os.makedirs(os.path.dirname(t), exist_ok=True)
-                  data = zf.read(i)
-                  if n == "AndroidManifest.xml":
-                      data = patch_manifest(data)
-                  with open(t, "wb") as d:
-                      d.write(data)
-                  if (n.startswith("lib/") and n.endswith(".so")) or (
-                      i.compress_type != zipfile.ZIP_STORED and n != "resources.arsc"
-                  ):
-                      deflated.append(n)
-                  else:
-                      stored.append(n)
-          open(os.path.join(wd, "deflated.lst"), "w", encoding="utf-8").write("\n".join(deflated) + "\n")
-          if stored:
-              open(os.path.join(wd, "stored.lst"), "w", encoding="utf-8").write("\n".join(stored) + "\n")
-          PY
-            (
-              cd "$wd/files"
-              7z a -tzip -mm=Deflate -mx=9 -mfb=258 -mpass=15 "-mmt=$threads" -scsUTF-8 "$wd/repacked.apk" "@$wd/deflated.lst" >/dev/null
-              if [ -s "$wd/stored.lst" ]; then
-                7z a -tzip -mx=0 -scsUTF-8 "$wd/repacked.apk" "@$wd/stored.lst" >/dev/null
-              fi
-            )
-            "$zipalign" -f 4 "$wd/repacked.apk" "$wd/aligned.apk"
-            "$zipalign" -c 4 "$wd/aligned.apk"
-            "$apksigner" sign \
-              --ks android/app/key.jks \
-              --ks-key-alias "$KEY_ALIAS" \
-              --ks-pass env:KEYSTORE_PASSWORD \
-              --key-pass env:KEY_PASSWORD \
-              --v1-signing-enabled true \
-              --v2-signing-enabled true \
-              --v3-signing-enabled true \
-              --v4-signing-enabled false \
-              --out "$dst" \
-              "$wd/aligned.apk"
-            "$apksigner" verify "$dst" >/dev/null
-            printf '[%s] %ss | %s -> %s bytes\n' "$abi" "$(($(date +%s) - t0))" "$(stat -c%s "$src")" "$(stat -c%s "$dst")"
-          }
+          is_win = os.name == "nt"
+          is_release = os.environ.get("IS_RELEASE") == "true"
+          artifact_ver = os.environ["ARTIFACT_VERSION"]
+          ect_exe = os.environ.get("ECT_EXE", "")
+          android_home = Path(os.environ["ANDROID_HOME"])
 
-          pids=()
-          for src in "${apks[@]}"; do
-            abi="${src##*app-}"
-            abi="${abi%-release.apk}"
-            repack_apk "$abi" "$src" "PiliBro_android_${ARTIFACT_VERSION}_${abi}.apk" &
-            pids+=($!)
-          done
-          rc=0
-          for pid in "${pids[@]}"; do
-            wait "$pid" || rc=1
-          done
-          exit "$rc"
+          def ver_key(p: Path):
+              return [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", p.name)]
+
+          build_tools = max((p for p in (android_home / "build-tools").iterdir() if p.is_dir()), key=ver_key)
+          zipalign = str(build_tools / ("zipalign.exe" if is_win else "zipalign"))
+          apksigner = ["cmd", "/c", str(build_tools / "apksigner.bat")] if is_win else [str(build_tools / "apksigner")]
+
+          apks = sorted(Path("build/app/outputs/flutter-apk").glob("app-*-release.apk"))
+          if not apks:
+              raise SystemExit("No built APKs found")
+
+          if is_release:
+              raw64_src = Path("build/app/outputs/flutter-apk/app-arm64-v8a-release.apk")
+              if not raw64_src.is_file():
+                  raise SystemExit(f"Missing {raw64_src}")
+              raw64 = f"PiliBro_android_{artifact_ver}_arm64-full.apk"
+              shutil.copy2(raw64_src, raw64)
+              subprocess.run([zipalign, "-c", "-P", "16", "4", raw64], check=True)
+              subprocess.run([*apksigner, "verify", raw64], check=True, stdout=subprocess.DEVNULL)
+
+          img_cache = {}
+          tmp_root = os.environ.get("RUNNER_TEMP") or None
+
+          def sign_and_verify(aligned: Path, dst: str):
+              subprocess.run([
+                  *apksigner, "sign",
+                  "--ks", "android/app/key.jks",
+                  "--ks-key-alias", os.environ["KEY_ALIAS"],
+                  "--ks-pass", "env:KEYSTORE_PASSWORD",
+                  "--key-pass", "env:KEY_PASSWORD",
+                  "--v1-signing-enabled", "true",
+                  "--v2-signing-enabled", "true",
+                  "--v3-signing-enabled", "true",
+                  "--v4-signing-enabled", "false",
+                  "--out", dst,
+                  str(aligned),
+              ], check=True)
+              subprocess.run([*apksigner, "verify", dst], check=True, stdout=subprocess.DEVNULL)
+
+          with tempfile.TemporaryDirectory(dir=tmp_root, prefix="apk_") as td:
+              for src in apks:
+                  abi = src.name.removeprefix("app-").removesuffix("-release.apk")
+                  dst = f"PiliBro_android_{artifact_ver}_{abi}.apk"
+                  wd = Path(td) / abi
+                  wd.mkdir()
+                  t0 = time.time()
+                  repacked = wd / "repacked.zip"
+                  aligned = wd / "aligned.apk"
+
+                  if ect_exe:
+                      stored_items = []
+                      pending_imgs = {}
+                      img_dir = wd / "imgs"
+                      with zipfile.ZipFile(src, "r") as zin, zipfile.ZipFile(
+                          repacked, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1
+                      ) as zout:
+                          for info in zin.infolist():
+                              if info.is_dir():
+                                  continue
+                              n = info.filename
+                              u = n.upper()
+                              if u.startswith("META-INF/") and "/" not in n[9:] and (
+                                  u == "META-INF/MANIFEST.MF" or u.endswith((".SF", ".RSA", ".DSA", ".EC"))
+                              ):
+                                  continue
+                              data = zin.read(info)
+                              if n == "AndroidManifest.xml":
+                                  data = patch_manifest(data)
+                              if (n.startswith("lib/") and n.endswith(".so")) or (
+                                  info.compress_type != zipfile.ZIP_STORED and n != "resources.arsc"
+                              ):
+                                  zi = zipfile.ZipInfo(n, date_time=(2020, 1, 1, 0, 0, 0))
+                                  zi.compress_type = zipfile.ZIP_DEFLATED
+                                  zout.writestr(zi, data)
+                              else:
+                                  if is_release and not n.lower().endswith(".9.png"):
+                                      ext = (
+                                          ".png" if data.startswith(b"\x89PNG\r\n\x1a\n")
+                                          else ".jpg" if data.startswith(b"\xff\xd8\xff")
+                                          else None
+                                      )
+                                      if ext:
+                                          digest = hashlib.sha256(data).digest()
+                                          if digest not in img_cache and digest not in pending_imgs:
+                                              img_dir.mkdir(exist_ok=True)
+                                              p = img_dir / f"{len(pending_imgs):05d}{ext}"
+                                              p.write_bytes(data)
+                                              pending_imgs[digest] = (p, data)
+                                          stored_items.append((n, digest, True))
+                                          continue
+                                  stored_items.append((n, data, False))
+
+                      level = "-9" if is_release else "-3"
+                      subprocess.run(
+                          [ect_exe, level, "-zip", "--mt-deflate", str(repacked)],
+                          check=True, stdout=subprocess.DEVNULL,
+                      )
+
+                      if pending_imgs:
+                          subprocess.run(
+                              [ect_exe, "-9", "--mt-file", str(img_dir)],
+                              check=True, stdout=subprocess.DEVNULL,
+                          )
+                          for digest, (p, orig) in pending_imgs.items():
+                              opt = p.read_bytes()
+                              img_cache[digest] = opt if len(opt) < len(orig) else orig
+
+                      with zipfile.ZipFile(repacked, "a") as zout:
+                          for n, payload, is_ref in stored_items:
+                              data = img_cache[payload] if is_ref else payload
+                              zi = zipfile.ZipInfo(n, date_time=(2020, 1, 1, 0, 0, 0))
+                              zi.compress_type = zipfile.ZIP_STORED
+                              zout.writestr(zi, data)
+                  else:
+                      files_dir = wd / "files"
+                      files_dir.mkdir()
+                      deflated, stored = [], []
+                      with zipfile.ZipFile(src, "r") as zf:
+                          for i in zf.infolist():
+                              if i.is_dir():
+                                  continue
+                              n = i.filename
+                              u = n.upper()
+                              if u.startswith("META-INF/") and "/" not in n[9:] and (
+                                  u == "META-INF/MANIFEST.MF" or u.endswith((".SF", ".RSA", ".DSA", ".EC"))
+                              ):
+                                  continue
+                              t = files_dir / n
+                              t.parent.mkdir(parents=True, exist_ok=True)
+                              data = zf.read(i)
+                              if n == "AndroidManifest.xml":
+                                  data = patch_manifest(data)
+                              t.write_bytes(data)
+                              if (n.startswith("lib/") and n.endswith(".so")) or (
+                                  i.compress_type != zipfile.ZIP_STORED and n != "resources.arsc"
+                              ):
+                                  deflated.append(n)
+                              else:
+                                  stored.append(n)
+                      (wd / "deflated.lst").write_text("\n".join(deflated) + "\n", encoding="utf-8")
+                      subprocess.run(
+                          ["7z", "a", "-tzip", "-mm=Deflate", "-mx=9", "-mfb=258", "-mpass=15", "-mmt=on", "-scsUTF-8", str(repacked), f"@{wd / 'deflated.lst'}"],
+                          cwd=files_dir, check=True, stdout=subprocess.DEVNULL,
+                      )
+                      if stored:
+                          (wd / "stored.lst").write_text("\n".join(stored) + "\n", encoding="utf-8")
+                          subprocess.run(
+                              ["7z", "a", "-tzip", "-mx=0", "-scsUTF-8", str(repacked), f"@{wd / 'stored.lst'}"],
+                              cwd=files_dir, check=True, stdout=subprocess.DEVNULL,
+                          )
+
+                  subprocess.run([zipalign, "-f", "4", str(repacked), str(aligned)], check=True)
+                  subprocess.run([zipalign, "-c", "4", str(aligned)], check=True)
+                  sign_and_verify(aligned, dst)
+                  print(f"[{abi}] {time.time() - t0:.1f}s | {src.stat().st_size:,} -> {Path(dst).stat().st_size:,} bytes")
+          '@ | & $py -
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload Android
         if: ${{ needs.validate.outputs.is_release == 'true' }}
@@ -448,16 +584,6 @@ jobs:
         with:
           name: PiliBro_android_${{ env.artifact_version }}_arm64-v8a.apk
           path: PiliBro_android_*_arm64-v8a.apk
-          archive: false
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Upload Android (APK, full)
-        if: ${{ needs.validate.outputs.is_release != 'true' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: PiliBro_android_${{ env.artifact_version }}_arm64-full.apk
-          path: PiliBro_android_*_arm64-full.apk
           archive: false
           if-no-files-found: error
           retention-days: 7
@@ -831,9 +957,9 @@ jobs:
           APPDIR="PiliBro.AppDir"
           mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/metainfo" "$APPDIR/usr/share/icons/hicolor/512x512/apps"
           cp -r build/linux/x64/release/bundle/* "$APPDIR/usr/bin/"
-          cp assets/linux/org.BroTech.gege.pilibro.desktop "$APPDIR/org.brotech.gege.pilibro.desktop"
-          cp assets/linux/org.BroTech.gege.pilibro.desktop "$APPDIR/usr/share/applications/org.brotech.gege.pilibro.desktop"
-          cp assets/linux/org.brotech.gege.pilibro.appdata.xml "$APPDIR/usr/share/metainfo/org.brotech.gege.pilibro.appdata.xml"
+          cp assets/linux/org.BroTech.gege.pilibro.desktop "$APPDIR/org.BroTech.gege.pilibro.desktop"
+          cp assets/linux/org.BroTech.gege.pilibro.desktop "$APPDIR/usr/share/applications/org.BroTech.gege.pilibro.desktop"
+          cp assets/linux/org.BroTech.gege.pilibro.appdata.xml "$APPDIR/usr/share/metainfo/org.BroTech.gege.pilibro.appdata.xml"
           cp assets/linux/pilibro.png "$APPDIR/pilibro.png"
           cp assets/linux/pilibro.png "$APPDIR/usr/share/icons/hicolor/512x512/apps/pilibro.png"
           cat > "$APPDIR/AppRun" <<'APPRUN_EOF'

@@ -1,7 +1,7 @@
 abstract final class Assets {
   static const digitalNum = 'digital_id_num';
 
-  static const logo = 'assets/images/logo/logo.png';
+  static const logo = 'assets/images/logo/logo.jpg';
   static const logo2 = 'assets/images/logo/desktop/logo_2.jpg';
   // 透明底的单色图标，拿来染色用；logo_2.png 现在是不透明的应用图标，染色会变成实心方块
   static const logoMono = 'assets/images/logo/logo_mono.png';

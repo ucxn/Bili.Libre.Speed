@@ -16,7 +16,7 @@
 <a href="https://www.bilibili.com/video/BV1PtR7B8ECC" target="_blank"><img src="https://img.shields.io/badge/Bilibili-%E8%A7%82%E7%9C%8B%E6%BC%94%E7%A4%BA%E8%A7%86%E9%A2%91-FF8EB3?style=for-the-badge&logo=bilibili&logoColor=white" alt="Bilibili Video"></a>
 
 <div align="center">
-  <img width="200" height="200" src="assets/images/logo/logo.png" alt="PiliPlus">
+  <img width="200" height="200" src="assets/images/logo/logo.jpg" alt="PiliPlus">
   <h1>PiliBro FreeRate</h1>
   <p>基于 Flutter 开发的第三方客户端 · 哥哥科技的自由速率B站专版</p>
   <p><img alt="GitHub repo size" src="https://img.shields.io/github/repo-size/ucxn/Bili.Libre.Speed"> <img alt="GitHub Repo stars" src="https://img.shields.io/github/stars/ucxn/Bili.Libre.Speed"> <img alt="GitHub all releases" src="https://img.shields.io/github/downloads/ucxn/Bili.Libre.Speed/total"></p>
