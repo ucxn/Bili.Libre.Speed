@@ -21,9 +21,6 @@ typedef CrossIspPickResult = ({
 abstract final class CrossIspIpv6 {
   static const int modeAll = 0;
   static const int modeMatrix = 1;
-  static const int defaultMatrix = 0xEA;
-  static const int defaultStartMinutes = 17 * 60;
-  static const int defaultEndMinutes = 23 * 60;
 
   static const int probeOff = 0;
   static const int probeAllDay = 1;
@@ -551,21 +548,18 @@ abstract final class CrossIspIpv6 {
         } else {
           res.listen((_) {}).cancel();
         }
-        if (!bypassDirectCache &&
-            directHostCache &&
-            hop == 0 &&
-            status > 199 &&
-            status < 300) {
+        final ok = status > 199 && status < 300;
+        if (!bypassDirectCache && directHostCache && hop == 0 && ok) {
           _directHosts.add(host);
         }
-        return (curUrl, 0, lastTargetHost);
+        return (ok ? curUrl : url, 0, lastTargetHost);
       } catch (_) {
         return probeTimeoutBlock
             ? (null, blockReasonProbeTimeout, lastTargetHost)
-            : (curUrl, 0, lastTargetHost);
+            : (url, 0, lastTargetHost);
       }
     }
-    return (curUrl, 0, lastTargetHost);
+    return (url, 0, lastTargetHost);
   }
 
   static Future<void> _auditDirectHost(
