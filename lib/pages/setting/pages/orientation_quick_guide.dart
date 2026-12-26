@@ -58,6 +58,10 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
     await BrotherOrientationConfig.storage.putAll(entries);
     await OrientationPolicy.compile();
     await OrientationPolicy.restoreApp();
+    await BrotherOrientationConfig.storage.put(
+      OrientationSettingsPage.guideDoneKey,
+      true,
+    );
     if (context.mounted) Navigator.pop(context);
     refresh?.call();
   }
@@ -103,14 +107,16 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
     ),
   );
 
-  static void showPhoneWizard(BuildContext context) =>
-      _showWizard(context, device: _WizardDevice.phone);
+  static void showPhoneWizard(BuildContext context, [VoidCallback? refresh]) =>
+      _showWizard(context, device: _WizardDevice.phone, refresh: refresh);
 
-  static void showTabletWizard(BuildContext context) =>
-      _showWizard(context, device: _WizardDevice.tablet);
+  static void showTabletWizard(BuildContext context, [VoidCallback? refresh]) =>
+      _showWizard(context, device: _WizardDevice.tablet, refresh: refresh);
 
-  static void showFoldableWizard(BuildContext context) =>
-      _showWizard(context, device: _WizardDevice.foldable);
+  static void showFoldableWizard(
+    BuildContext context, [
+    VoidCallback? refresh,
+  ]) => _showWizard(context, device: _WizardDevice.foldable, refresh: refresh);
 
   static void _showWizard(
     BuildContext context, {
@@ -125,6 +131,45 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
         device: device,
         refresh: refresh,
         onSkip: () => _showQuickPresets(context, refresh),
+      ),
+    );
+  }
+
+  static Widget firstRun(BuildContext context, VoidCallback done) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          _entryCard(
+            cs,
+            icon: Icons.smartphone_rounded,
+            title: '我是手机',
+            onTap: () => showPhoneWizard(context, done),
+          ),
+          _entryCard(
+            cs,
+            icon: Icons.tablet_mac_rounded,
+            title: '我是平板',
+            onTap: () => showTabletWizard(context, done),
+          ),
+          _entryCard(
+            cs,
+            icon: Icons.devices_fold_rounded,
+            title: '我是折叠屏',
+            onTap: () => showFoldableWizard(context, done),
+          ),
+          _entryCard(
+            cs,
+            icon: Icons.auto_fix_high_rounded,
+            title: '我什么都不懂',
+            subtitle: '系统自动看着办吧',
+            onTap: () => _showQuickPresets(context, done),
+          ),
+          TextButton(onPressed: done, child: const Text('展开当前模式参数')),
+        ],
       ),
     );
   }
@@ -345,6 +390,10 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
                 subtitle: const Text('应用套用平板预设，宽屏布局自由旋转'),
                 onTap: () async {
                   await DevicePresets.applyTablet(slot: 3);
+                  await BrotherOrientationConfig.storage.put(
+                    OrientationSettingsPage.guideDoneKey,
+                    true,
+                  );
                   if (sheetCtx.mounted) Navigator.pop(sheetCtx);
                   refresh?.call();
                 },
@@ -543,6 +592,10 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
     }
     await OrientationPolicy.compile();
     await OrientationPolicy.restoreApp();
+    await BrotherOrientationConfig.storage.put(
+      OrientationSettingsPage.guideDoneKey,
+      true,
+    );
     if (mounted) Navigator.pop(context);
     widget.refresh?.call();
   }

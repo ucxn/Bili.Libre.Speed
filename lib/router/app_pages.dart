@@ -245,6 +245,7 @@ class _OrientationSettingsBridge extends StatelessWidget {
       child: OrientationSettingsPage(
         appBarActionBuilder: (_, refresh) =>
             OrientationQuickGuideCapsule(refresh: refresh),
+        firstRunBuilder: OrientationQuickGuideCapsule.firstRun,
         slotPresets: [
           ('从手机预设开始', (slot) => DevicePresets.applyPhone(slot: slot)),
           ('从平板预设开始', (slot) => DevicePresets.applyTablet(slot: slot)),
