@@ -253,6 +253,9 @@ jobs:
           "ANDROID_HOME=$sdk" >> $env:GITHUB_ENV
           "ANDROID_SDK_ROOT=$sdk" >> $env:GITHUB_ENV
 
+          $pubCache = Join-Path (Split-Path (Split-Path $env:RUNNER_TEMP -Parent) -Parent) '_pub'
+          "PUB_CACHE=$pubCache" >> $env:GITHUB_ENV
+
           $proxyRaw = @($env:HTTPS_PROXY, $env:HTTP_PROXY) | Where-Object { $_ } | Select-Object -First 1
           if ($proxyRaw) {
             $u = [Uri]($proxyRaw -match '://' ? $proxyRaw : "http://$proxyRaw")
