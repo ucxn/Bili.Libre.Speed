@@ -90,8 +90,9 @@ abstract final class TvRemoteSetup {
                                     SettingBoxKey.hardwareDecoding,
                                     HwDecType.embedWithFallback,
                                   )
-                                : GStorage.setting.delete(
+                                : GStorage.setting.put(
                                     SettingBoxKey.hardwareDecoding,
+                                    HwDecType.androidDefault,
                                   );
                           },
                           child: Text(

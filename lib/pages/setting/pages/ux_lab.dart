@@ -221,8 +221,9 @@ class _UxLabPageState extends State<UxLabPage> {
                         SettingBoxKey.hardwareDecoding,
                         HwDecType.embedWithFallback,
                       )
-                    : await GStorage.setting.delete(
+                    : await GStorage.setting.put(
                         SettingBoxKey.hardwareDecoding,
+                        HwDecType.androidDefault,
                       );
                 setState(() {});
               },

@@ -39,8 +39,8 @@ sync_sparse ucxn/ZTE-Stat_Max <<'EOF' &
 .github/SECURITY.md ZTE/SECURITY.md
 new.user.js ZTE/保留所有权利
 assets/icon.svg ZTE/logo.svg
-README.md ZTE/README.md
-README_EN.md ZTE/README_EN.md
+README.md ZTE/README_EN.md
+.github/README.md ZTE/README.md
 LICENSE.markdown ZTE/LICENSE.markdown
 LICENSE/SUL-1.0.md ZTE/LICENSE/SUL-1.0.md
 LICENSE/suppfile.txt ZTE/LICENSE/名字信息.txt
@@ -53,8 +53,8 @@ pids+=($!)
 
 sync_sparse ucxn/Bro-Stat <<'EOF' &
 .github/Contributing.md 贡献指南.md
-README.md general/README.md
-README_en.md general/README_en.md
+.github/README.md general/README.md
+README.md general/README_en.md
 License.md general/主许可证.md
 Copyright.md general/版权声明.md
 .github/Install.md general/安装.md

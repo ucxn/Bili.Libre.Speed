@@ -26,6 +26,7 @@ import 'package:PiliBro/plugin/pl_player/models/data_status.dart';
 import 'package:PiliBro/plugin/pl_player/models/double_tap_type.dart';
 import 'package:PiliBro/plugin/pl_player/models/duration.dart';
 import 'package:PiliBro/plugin/pl_player/models/heart_beat_type.dart';
+import 'package:PiliBro/plugin/pl_player/models/hwdec_type.dart';
 import 'package:PiliBro/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliBro/plugin/pl_player/models/play_status.dart';
 import 'package:PiliBro/plugin/pl_player/models/video_fit_type.dart';
@@ -2439,8 +2440,11 @@ class PlPlayerController
           );
         } else if (event.startsWith('Could not open codec')) {
           if (mediacodecEmbed && _embedWithFallback) {
-            // 预设写入的直通解不了：改回普通硬解列表，下次进视频生效
-            GStorage.setting.delete(SettingBoxKey.hardwareDecoding);
+            // 直通解不了：改回普通硬解列表，下次进视频生效
+            GStorage.setting.put(
+              SettingBoxKey.hardwareDecoding,
+              HwDecType.androidDefault,
+            );
             SmartDialog.showToast(
               '直通解码失败，已改回常规渲染，退出视频重新进入即可播放',
               displayTime: const Duration(seconds: 4),

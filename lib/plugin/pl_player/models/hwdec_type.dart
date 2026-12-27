@@ -72,7 +72,7 @@ enum HwDecType {
   ].join(',');
 
   static final String kHwdec = Platform.isAndroid
-      ? androidDefault
+      ? embedWithFallback
       : Platform.isWindows
       ? windowsDefault
       : [auto.hwdec, no.hwdec].join(',');
