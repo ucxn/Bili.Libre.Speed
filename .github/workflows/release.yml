@@ -110,7 +110,8 @@ jobs:
             $u = [Uri]($proxy -match '://' ? $proxy : "http://$proxy")
             "JAVA_TOOL_OPTIONS=$env:JAVA_TOOL_OPTIONS -Dhttp.proxyHost=$($u.Host) -Dhttp.proxyPort=$($u.Port) -Dhttps.proxyHost=$($u.Host) -Dhttps.proxyPort=$($u.Port)" >> $env:GITHUB_ENV
           }
-          Add-Content android/gradle.properties "`nkotlin.incremental=false"
+          (Get-Content android/gradle.properties -Raw) -replace '-Xmx4G', '-Xms8G -Xmx16G -XX:+UseParallelGC' | Set-Content android/gradle.properties -NoNewline
+          Add-Content android/gradle.properties "`norg.gradle.daemon=false`norg.gradle.workers.max=16`nkotlin.incremental=false"
 
       - &setup
         uses: ./.github/actions/setup
