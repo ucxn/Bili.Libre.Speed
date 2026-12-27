@@ -25,6 +25,7 @@ a7 = link("android_*_armeabi-v7a.apk")
 ax86 = link("android_*_x86_64.apk")
 win_setup = link("windows_*_x64_AMD64.exe")
 win_portable = link("windows_*_x64_portable.rar")
+win_x86 = link("windows_*_x86_portable.7z")
 win_arm64 = link("WoA_*_aarch64.exe")
 ios = link("ios_*.ipa")
 mac = link("macos_*.dmg")
@@ -83,7 +84,17 @@ Arm V7 老安卓手机、旧电视专用32位（少见，只有远古手机才�
 
 laptop = f"https://raw.githubusercontent.com/{repo}/{tag_url}/.vscode/laptop.svg"
 win_logo = "https://commons.wikimedia.org/wiki/Special:Redirect/file/Unofficial_Windows_logo_variant_-_2002%E2%80%932012_%28Multicolored%29.svg"
-parts.append(f'''Windows x64位（Intel/AMD电脑） [下载]({win_setup})
+if win_x86:
+    # 有 32 位包：老 Windows 徽标让给 32 位那一行，64 位只留两个图标
+    desktop = f"https://raw.githubusercontent.com/ucxn/Bili.Libre.Speed/dev/.vscode/desktop.svg"
+    parts.append(f'''Windows 【64位】电脑版 [下载]({win_setup})（推荐、优选，Intel/AMD x64）
+
+[![AMD](https://img.shields.io/badge/%20-ED1C24?style=for-the-badge&logo=amd&logoColor=white&logoSize=auto)]({win_portable}) <a href="{win_setup}"><img alt="Gaming laptop" height="42" src="{laptop}" /></a>''')
+    parts.append(f'''Windows x86（32 位） [下载]({win_x86})（仅在老电脑且 32位系统 才用；Win7 请看压缩包里的说明）
+
+<a href="{win_x86}"><img alt="Windows" height="28" src="{win_logo}" /></a> <a href="{win_x86}"><img alt="Old desktop" height="42" src="{desktop}" /></a>''')
+else:
+    parts.append(f'''Windows x64位（Intel/AMD电脑） [下载]({win_setup})
 
 <a href="{win_setup}"><img alt="Windows" height="28" src="{win_logo}" /></a> [![AMD](https://img.shields.io/badge/%20-ED1C24?style=for-the-badge&logo=amd&logoColor=white&logoSize=auto)]({win_portable}) <a href="{win_setup}"><img alt="Gaming laptop" height="42" src="{laptop}" /></a>
 

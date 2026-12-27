@@ -9,6 +9,7 @@ $Tmp = Join-Path $env:RUNNER_TEMP "mpv-generic"
 $Archive = Join-Path $Tmp $Name
 
 New-Item -ItemType Directory -Force -Path $Tmp | Out-Null
+# 临时之计（便携包内核）：原地址 https://github.com/1-Reality/BiliVideo-Lab/releases/download/deps-mirror/$Name
 Invoke-WebRequest "https://github.com/My-Responsitories/libmpv-win32-video-cmake/releases/download/20260911/$Name" -OutFile $Archive
 if ((Get-FileHash $Archive -Algorithm MD5).Hash -ne $Md5) { throw "MD5 mismatch: $Name" }
 & "$env:SystemRoot\System32\tar.exe" -xf $Archive -C $Tmp libmpv-2.dll

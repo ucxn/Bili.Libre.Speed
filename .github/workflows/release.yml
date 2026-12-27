@@ -9,6 +9,7 @@ on:
       build_linux_x64: {type: boolean, default: false, description: Build Linux x64}
       build_win_x64: {type: boolean, default: true, description: Build Windows x64 (安装包)}
       build_win_x64_portable: {type: boolean, default: false, description: Build Windows x64 (便携RAR)}
+      # 临时之计（win_x86）：build_win_x86: {type: boolean, default: false, description: Build Windows x86（失败不影响发布）}
       use_local_7940hx: {type: boolean, default: false, description: 使用哥哥科技的 AMD 7940HX 编译}
       build_win_arm64: {type: boolean, default: false, description: Build Windows ARM64 (WoA Native AOT)}
       tag: {type: string, default: "", description: Release tag；留空则只构建，不发布}
@@ -512,9 +513,25 @@ jobs:
           path: PiliBro-Win-ARM64-Setup/PiliBro_WoA_*_aarch64.exe
           retention-days: 7
 
+  # 临时之计（win_x86）：恢复后，去掉本段行首的 “# ”，并放开 build_win_x86 和下面的 needs
+  # 只能整段注释：复用工作流的仓库找不到时，if: false 也拦不住整个工作流报错
+  # win_x86:
+  #   name: Windows x86
+  #   needs: validate
+  #   if: inputs.build_win_x86
+  #   uses: 1-Reality/BiliVideo-Lab/.github/workflows/win_x86_app.yml@dev
+  #   permissions:
+  #     contents: read
+  #   with:
+  #     tag: ${{ inputs.tag }}
+  #     build_number: ${{ inputs.build_number }}
+  #     archive: 7z
+  #     artifact: release-windows-x86
+
   release:
     name: 发布 Release
     needs: [validate, android, ios_arm, ios_intel_fallback, mac_arm, mac_fallback, linux_x64, win_x64, win_arm64]
+    # 临时之计（win_x86）：needs 末尾加 win_x86。只等它出包，下面的 if 不看它成败
     if: >-
       ${{
         !cancelled() &&
