@@ -160,10 +160,11 @@ abstract final class PiliScheme {
               return true;
             }
             return false;
-          case 'video':
+          case 'video' || 'story':
             // bilibili://video/12345678?page=0&h5awaken=random
             // bilibili://video/12345678?dm_progress=123000&cid=12345678&dmid=12345678
             // bilibili://video/{aid}/?comment_root_id=***&comment_secondary_id=***
+            // bilibili://story/12345678?cid=12345678&...
             final queryParameters = uri.queryParameters;
             final (rootRpId, secondRpId) = parseCommentId(queryParameters);
             final aid = uriDigitRegExp.firstMatch(path)?.group(1);
@@ -177,6 +178,7 @@ abstract final class PiliScheme {
                   cid: int.parse(cid),
                   progress: _videoProgress(queryParameters),
                   off: off,
+                  isVertical: host == 'story',
                   rootRpId: rootRpId,
                   secondRpId: secondRpId,
                 );

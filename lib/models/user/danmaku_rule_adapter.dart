@@ -7,22 +7,19 @@ class RuleFilterAdapter extends TypeAdapter<RuleFilter> {
 
   @override
   RuleFilter read(BinaryReader reader) {
-    return RuleFilter(
-      reader.readStringList(),
-      reader
-          .readStringList()
-          .map((i) => RegExp(i, caseSensitive: false))
-          .toList(),
-      reader.readStringList().toSet(),
-    );
+    final keywords = reader.readStringList();
+    reader
+      ..readStringList()
+      ..readStringList();
+    return RuleFilter(keywords);
   }
 
   @override
   void write(BinaryWriter writer, RuleFilter obj) {
     writer
       ..writeStringList(obj.dmFilterString)
-      ..writeStringList(obj.dmRegExp.map((i) => i.pattern).toList())
-      ..writeStringList(obj.dmUid.toList());
+      ..writeStringList(const [])
+      ..writeStringList(const []);
   }
 
   @override

@@ -33,8 +33,9 @@ class RcmdVideoItemAppModel extends BaseRcmdVideoItemModel {
     duration = json['player_args']?['duration'] ?? 0;
     //duration = json['cover_right_text'];
     title = json['title'];
-    goto = json['card_goto'];
-    owner = RcmdOwner.fromJson(json, goto);
+    final String? cardGoto = json['card_goto'];
+    goto = cardGoto == 'vertical_av' ? 'av' : cardGoto;
+    owner = RcmdOwner.fromJson(json, cardGoto);
     rcmdReason = json['rcmd_reason'];
     if (rcmdReason == '竖屏') rcmdReason = null;
     //     json['bottom_rcmd_reason'] ??

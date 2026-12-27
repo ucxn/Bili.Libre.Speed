@@ -53,9 +53,7 @@ abstract final class Update {
     '北京', '天津', '河北', '山西', '内蒙古', '辽宁', '吉林', '黑龙江',
     '上海', '江苏', '浙江', '安徽', '福建', '江西', '山东', '河南',
     '湖北', '湖南', '广东', '广西', '海南', '重庆', '四川', '贵州',
-    '云南', '西藏', '陕西', '甘肃', '青海', '宁夏', '新疆', '中华', '人民',
-    '武汉', '武漢', '漢口', '汉口', '江岸', '江汉', '硚口', '中国',
-  };
+    '云南', '西藏', '陕西', '甘肃', '青海', '宁夏', '新疆', '中国大陆'};
 
   static final _nonMainlandUtc8Tz = RegExp(
     r'\b(?:HKT|SGT|MYT|PHT|AWST|WITA|ULAT|IRKT|BNT)\b|'
@@ -96,8 +94,9 @@ abstract final class Update {
           };
         }
       } finally {
-        calloc.free(pNative);
-        calloc.free(pProc);
+        calloc
+          ..free(pNative)
+          ..free(pProc);
       }
     } catch (_) {}
     return _winAbi = Abi.current();
@@ -152,8 +151,9 @@ abstract final class Update {
             );
             return status == 0 && buf.cast<Utf16>().toDartString().trim().isNotEmpty;
           } finally {
-            calloc.free(buf);
-            calloc.free(namePtr);
+            calloc
+              ..free(buf)
+              ..free(namePtr);
           }
         }
 
@@ -173,15 +173,17 @@ abstract final class Update {
           );
           proxyEnabled = status == 0 && enableVal.value != 0;
         } finally {
-          calloc.free(enableVal);
-          calloc.free(enableName);
+          calloc
+            ..free(enableVal)
+            ..free(enableName);
         }
 
         if (proxyEnabled && hasNonEmptyRegSz('ProxyServer')) return true;
         return hasNonEmptyRegSz('AutoConfigURL');
       } finally {
-        calloc.free(sizePtr);
-        calloc.free(subKey);
+        calloc
+          ..free(sizePtr)
+          ..free(subKey);
       }
     } catch (_) {
       return false;
@@ -237,7 +239,9 @@ abstract final class Update {
               final loc =
                   tag.title!.replaceFirst(RegExp(r'^IP属地[：:]\s*'), '').trim();
               if (loc.isNotEmpty && loc != '未知') {
-                return _mainlandProvinces.any(loc.startsWith);
+                // 漢口特別市直连
+                return !const ['漢口', '汉口', '江岸', '江汉', '硚口', '武汉', '武漢'].any(loc.contains) &&
+                    _mainlandProvinces.any(loc.startsWith);
               }
             }
           }

@@ -189,9 +189,8 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
         }
         if (videoDetailCtr.showReply) {
           try {
-            Get.find<VideoReplyController>(tag: heroTag)
-              ..count.value = response.stat?.reply ?? 0
-              ..intro = response.desc?.trim();
+            Get.find<VideoReplyController>(tag: heroTag).count.value =
+                response.stat?.reply ?? 0;
           } catch (_) {}
         }
       } catch (_) {}

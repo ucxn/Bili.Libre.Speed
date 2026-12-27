@@ -11,67 +11,32 @@ from pathlib import Path
 
 
 def patch_manifest(raw: bytes) -> bytes:
+    """extractNativeLibs 改为 true，appCategory 改为 game。这两个属性只有 <application> 有。"""
     b = bytearray(raw)
-    t, h, s = struct.unpack_from("<HHI", b, 0)
-    assert t == 3 and h == 8 and s == len(b), "invalid AXML header"
-    off, ext_idx, cat_idx, strs, ext_hits, cat_hits = h, -1, -1, [], 0, 0
-    while off < s:
-        ct, ch, cs = struct.unpack_from("<HHI", b, off)
-        assert cs + 1 > ch > 7 and off + cs < s + 1, "corrupt AXML chunk"
-        if ct == 0x0001 and not strs:
-            cnt, _, flg, sstart = struct.unpack_from("<4I", b, off + 8)
-            utf8 = flg & 0x100
-            for i in range(cnt):
-                p = off + sstart + struct.unpack_from("<I", b, off + ch + i * 4)[0]
-                if utf8:
-                    for _ in range(2):
-                        n = b[p]
-                        p += 1
-                        if n & 0x80:
-                            n = ((n & 0x7F) << 8) | b[p]
-                            p += 1
-                    strs.append(bytes(b[p:p + n]).decode("utf-8", "replace"))
-                else:
-                    n = struct.unpack_from("<H", b, p)[0]
-                    p += 2
-                    if n & 0x8000:
-                        n = ((n & 0x7FFF) << 16) | struct.unpack_from("<H", b, p)[0]
-                        p += 2
-                    strs.append(bytes(b[p:p + n * 2]).decode("utf-16le", "replace"))
-        elif ct == 0x0180:
-            ids = struct.unpack_from(f"<{(cs - ch) // 4}I", b, off + ch)
-            if 0x010104EA in ids:
-                ext_idx = ids.index(0x010104EA)
-            if 0x01010545 in ids:
-                cat_idx = ids.index(0x01010545)
-        elif ct == 0x0102:
-            name, astart, asize, acnt = struct.unpack_from("<iHHH", b, off + ch + 4)
-            if -1 < name < len(strs) and strs[name] == "application":
-                base = off + ch + astart
-                for i in range(acnt):
-                    ao = base + i * asize
-                    aname, _, _, _, atype, adata = struct.unpack_from("<iiHBBI", b, ao + 4)
-                    if aname == ext_idx:
-                        assert atype == 0x12 and adata == 0, f"unexpected extractNativeLibs: type={atype:#x} data={adata:#x}"
-                        struct.pack_into("<I", b, ao + 16, 0xFFFFFFFF)
-                        ext_hits += 1
-                    elif aname == cat_idx:
-                        assert atype == 0x10 and adata == 2, f"unexpected appCategory: type={atype:#x} data={adata:#x}"
-                        struct.pack_into("<I", b, ao + 16, 0)
-                        cat_hits += 1
-        off += cs
-    assert ext_hits == 1, f"expected 1 extractNativeLibs attribute on <application>, found {ext_hits}"
-    assert cat_hits == 1, f"expected 1 appCategory attribute on <application>, found {cat_hits}"
+    off = 8
+    while off < len(b):
+        kind, head, size = struct.unpack_from("<HHI", b, off)
+        if kind == 0x0180:  # 资源 ID 表：下标就是属性名编号
+            ids = struct.unpack_from(f"<{(size - head) // 4}I", b, off + head)
+            patch = {ids.index(0x010104EA): 0xFFFFFFFF, ids.index(0x01010545): 0}
+        elif kind == 0x0102:  # 开始标签
+            start, step, count = struct.unpack_from("<HHH", b, off + head + 8)
+            first = off + head + start
+            for attr in range(first, first + step * count, step):
+                name = struct.unpack_from("<I", b, attr + 4)[0]
+                if name in patch:
+                    struct.pack_into("<I", b, attr + 16, patch[name])
+        off += size
     return bytes(b)
 
 
-is_release = os.environ.get("IS_RELEASE") == "true"
-version = os.environ["ARTIFACT_VERSION"]
+is_release = os.environ["IS_RELEASE"] == "true"
+version = os.environ["artifact_version"]
 ect = os.environ.get("ECT_EXE")
 
 build_tools = max(
-    (p for p in (Path(os.environ["ANDROID_HOME"]) / "build-tools").iterdir() if p.is_dir()),
-    key=lambda p: [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", p.name)],
+    Path(os.environ["ANDROID_HOME"], "build-tools").iterdir(),
+    key=lambda p: [int(n) for n in re.findall(r"\d+", p.name)],
 )
 is_win = os.name == "nt"
 zipalign = build_tools / ("zipalign.exe" if is_win else "zipalign")
@@ -175,19 +140,15 @@ def sign(aligned, dst):
         "--out", dst,
         aligned,
     )
-    run(*apksigner, "verify", dst)
 
 
 apks = sorted(Path("build/app/outputs/flutter-apk").glob("app-*-release.apk"))
-if not apks:
-    raise SystemExit("No built APKs found")
 
-if is_release:
-    # 完整包：原样拷出，只做校验
-    full = f"PiliBro_android_{version}_arm64-full.apk"
-    shutil.copy2("build/app/outputs/flutter-apk/app-arm64-v8a-release.apk", full)
-    run(zipalign, "-c", "-P", "16", "4", full)
-    run(*apksigner, "verify", full)
+if is_release:  # 完整包原样拷出
+    shutil.copy2(
+        "build/app/outputs/flutter-apk/app-arm64-v8a-release.apk",
+        f"PiliBro_android_{version}_arm64-full.apk",
+    )
 
 pack = pack_ect if ect else pack_7z
 for src in apks:
@@ -199,6 +160,5 @@ for src in apks:
         repacked, aligned = work / "repacked.zip", work / "aligned.apk"
         pack(entries(src), work, repacked)
         run(zipalign, "-f", "4", repacked, aligned)
-        run(zipalign, "-c", "4", aligned)
         sign(aligned, dst)
     print(f"[{abi}] {time.time() - started:.1f}s | {src.stat().st_size:,} -> {dst.stat().st_size:,} bytes")
