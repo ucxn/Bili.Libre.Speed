@@ -1,10 +1,14 @@
 import 'package:PiliBro/common/constants.dart';
+import 'package:PiliBro/http/loading_state.dart';
+import 'package:PiliBro/http/refresh.dart';
 import 'package:PiliBro/models/common/account_type.dart';
 import 'package:PiliBro/utils/accounts.dart';
 import 'package:PiliBro/utils/accounts/grpc_headers.dart';
 import 'package:PiliBro/utils/bili_device.dart';
 import 'package:PiliBro/utils/id_utils.dart';
+import 'package:PiliBro/utils/login_utils.dart';
 import 'package:cookie_jar/cookie_jar.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:hive_ce/hive.dart';
 
 sealed class Account {
@@ -44,6 +48,8 @@ sealed class Account {
   /// App 端 REST 请求的公共请求头
   Map<String, String> get appHeaders => throw UnimplementedError();
 
+  int? get expiresIn => null;
+
   const Account();
 }
 
@@ -54,12 +60,14 @@ class LoginAccount extends Account {
   @override
   @HiveField(0)
   final DefaultCookieJar cookieJar;
+  String? _accessKey;
   @override
   @HiveField(1)
-  final String? accessKey;
+  String? get accessKey => _accessKey;
+  String? _refresh;
   @override
   @HiveField(2)
-  final String? refresh;
+  String? get refresh => _refresh;
   @override
   @HiveField(3)
   final Set<AccountType> type;
@@ -71,6 +79,11 @@ class LoginAccount extends Account {
   /// 短信、密码登录的账号另用 cookie 换来的 HD token，勾选平板推荐时才换
   @HiveField(5)
   String? hdAccessKey;
+
+  @HiveField(6)
+  int? _expiresIn;
+  @override
+  int? get expiresIn => _expiresIn;
 
   /// 某一端的 token：主 token 归它来历的那一端，HD 另有换来的一份
   String? tokenOf(BiliApp app) => app == this.app
@@ -99,12 +112,11 @@ class LoginAccount extends Account {
   @override
   late final Map<String, String> appHeaders = BiliDevice.appHeaders(app, mid);
 
+  Map<String, String>? _grpcHeaders;
+
   @override
-  late final Map<String, String> grpcHeaders = GrpcHeaders.newHeaders(
-    app,
-    mid,
-    accessKey,
-  );
+  Map<String, String> get grpcHeaders =>
+      _grpcHeaders ??= GrpcHeaders.newHeaders(app, mid, accessKey);
 
   Map<String, String>? _replyGrpcHeaders;
 
@@ -112,8 +124,10 @@ class LoginAccount extends Account {
   Map<String, String> get replyGrpcHeaders => _replyGrpcHeaders ??=
       GrpcHeaders.replyHeaders(tokenOf(BiliApp.hd) ?? accessKey);
 
+  String? _csrf;
+
   @override
-  late final String csrf =
+  String get csrf => _csrf ??=
       cookieJar.domainCookies['bilibili.com']!['/']!['bili_jct']!.cookie.value;
 
   bool _hasDelete = false;
@@ -126,7 +140,9 @@ class LoginAccount extends Account {
 
   @override
   Future<void>? onChange() {
-    _replyGrpcHeaders = null; // 换来 HD token 后评论请求头要跟着换
+    _grpcHeaders = null;
+    _replyGrpcHeaders = null; // 换来 HD token 或刷新 token 后请求头要跟着换
+    _csrf = null;
     if (_hasDelete) return null;
     return _box.put(_midStr, this);
   }
@@ -139,6 +155,7 @@ class LoginAccount extends Account {
     'type': type.map((i) => i.index).toList(),
     'phone': phone,
     'hdAccessKey': hdAccessKey,
+    'expires_in': ?expiresIn,
   };
 
   late final String _midStr = cookieJar
@@ -150,12 +167,14 @@ class LoginAccount extends Account {
 
   LoginAccount(
     this.cookieJar,
-    this.accessKey,
-    this.refresh, {
+    this._accessKey,
+    this._refresh, {
     Set<AccountType>? type,
     this.phone = false,
     this.hdAccessKey,
-  }) : type = type ?? {} {
+    int? expiresIn,
+  }) : type = type ?? {},
+       _expiresIn = expiresIn {
     cookieJar.setBuvid3();
   }
 
@@ -168,7 +187,87 @@ class LoginAccount extends Account {
         .toSet(),
     phone: json['phone'] ?? false,
     hdAccessKey: json['hdAccessKey'],
+    expiresIn: json['expires_in'],
   );
+
+  // 2^21 秒 = 2,097,152 秒 ≈ 24.27 天；180 天有效期下约第 155.7 天刷新
+  static const int _refreshAheadSeconds = 1 << 21;
+
+  static int get _nowInSeconds => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+  Future<void> refreshTokenIfNeeded() async {
+    if (_accessKey == null || _refresh == null) return;
+    try {
+      var expiresIn = _expiresIn;
+      if (expiresIn == null) {
+        final oauthInfo = await RefreshHttp.oauthInfo(this);
+        if (oauthInfo case Success(:final response)) {
+          _expiresIn = expiresIn =
+              _nowInSeconds + (response['expires_in'] as int);
+          await onChange();
+        }
+      }
+      if (expiresIn == null) return;
+      if (expiresIn - _nowInSeconds >= _refreshAheadSeconds) return;
+
+      final refreshToken = await RefreshHttp.refreshToken(this);
+      if (refreshToken case Success(:final response)) {
+        if (response['status'] != 0) return;
+
+        final cookieInfo = response['cookie_info'] as Map;
+        final cookies = cookieInfo['cookies'] as List;
+        final sessdata =
+            cookies.firstWhere((e) => e['name'] == 'SESSDATA')['value']
+                as String;
+
+        final confirm = await RefreshHttp.confirmRefresh(
+          this,
+          session: sessdata,
+        );
+        if (confirm.isSuccess) {
+          final nowInSeconds = _nowInSeconds;
+          final tokenInfo = response['token_info'] as Map;
+          _accessKey = tokenInfo['access_token'] as String;
+          _refresh = tokenInfo['refresh_token'] as String;
+          _expiresIn = nowInSeconds + (tokenInfo['expires_in'] as int);
+
+          final domainCookies = (cookieJar.domainCookies['bilibili.com'] ??= {
+            '/': {},
+          })['/']!;
+
+          void onSaveCookie(String key, String value) {
+            domainCookies[key] = SerializableCookie(
+              Cookie(key, value)..setBiliDomain(),
+            );
+          }
+
+          onSaveCookie('SESSDATA', sessdata);
+          for (final cookie in cookies) {
+            final value = cookie['value'];
+            switch (cookie['name']) {
+              case 'bili_jct':
+                onSaveCookie('bili_jct', value);
+              case 'DedeUserID':
+                onSaveCookie('DedeUserID', value);
+              case 'DedeUserID__ckMd5':
+                onSaveCookie('DedeUserID__ckMd5', value);
+              case 'sid':
+                onSaveCookie('sid', value);
+            }
+          }
+          onSaveCookie('b_nut', nowInSeconds.toString());
+
+          await onChange();
+
+          if (type.contains(AccountType.main)) {
+            await LoginUtils.setWebCookie(this);
+          }
+        }
+      }
+    } catch (_) {
+      if (kDebugMode) rethrow;
+    }
+  }
 
   @override
   int get hashCode => mid.hashCode;

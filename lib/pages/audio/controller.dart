@@ -260,7 +260,9 @@ class AudioController extends GetxController
       ..onPause = onPause
       ..onSeek = onSeek
       ..onSkipToNext = playNext
-      ..onSkipToPrevious = playPrev;
+      ..onSkipToPrevious = playPrev
+      ..hasEpisodes = (() =>
+          (_offlineEntries?.length ?? playlist?.length ?? 0) > 1);
     if (shutdownTimerService.isActive) {
       shutdownTimerService
         ..onPause = onPause
@@ -477,8 +479,11 @@ class AudioController extends GetxController
         final index = response.list.indexWhere((e) => e.item.oid == oid);
         if (index != -1) {
           this.index = index;
-          _updateCurrItem(response.list[index]);
           playlist = response.list;
+          _updateCurrItem(response.list[index]);
+          if (response.list.length > 1) {
+            _updatePlaybackState();
+          }
         }
       } else if (isLoadPrev) {
         _prev = response.reachStart ? null : response.paginationReply.prev;
@@ -1196,6 +1201,7 @@ class AudioController extends GetxController
       ..onSeek = null
       ..onSkipToNext = null
       ..onSkipToPrevious = null
+      ..hasEpisodes = null
       ..onVideoDetailDispose(hashCode.toString())
       ..clearIfNeeded();
     _subscriptions?.forEach((e) => e.cancel());

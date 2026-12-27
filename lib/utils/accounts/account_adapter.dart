@@ -20,13 +20,14 @@ class LoginAccountAdapter extends TypeAdapter<LoginAccount> {
       type: (fields[3] as List?)?.cast<AccountType>().toSet(),
       phone: fields[4] as bool? ?? false,
       hdAccessKey: fields[5] as String?,
+      expiresIn: fields[6] as int?,
     );
   }
 
   @override
   void write(BinaryWriter writer, LoginAccount obj) {
     writer
-      ..writeByte(6)
+      ..writeByte(7)
       ..writeByte(0)
       ..write(obj.cookieJar)
       ..writeByte(1)
@@ -38,7 +39,9 @@ class LoginAccountAdapter extends TypeAdapter<LoginAccount> {
       ..writeByte(4)
       ..write(obj.phone)
       ..writeByte(5)
-      ..write(obj.hdAccessKey);
+      ..write(obj.hdAccessKey)
+      ..writeByte(6)
+      ..write(obj.expiresIn);
   }
 
   @override

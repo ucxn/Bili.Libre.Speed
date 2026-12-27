@@ -1028,4 +1028,13 @@ abstract final class Api {
 
   static const String liveMasterInfo =
       '${HttpString.liveBaseUrl}/live_user/v1/Master/info';
+
+  static const String oauthInfo =
+      '${HttpString.passBaseUrl}/x/passport-login/oauth2/info';
+
+  static const String refreshToken =
+      '${HttpString.passBaseUrl}/x/passport-login/oauth2/refresh_token';
+
+  static const String confirmRefresh =
+      '${HttpString.passBaseUrl}/x/passport-login/confirm/refresh';
 }

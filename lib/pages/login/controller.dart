@@ -910,19 +910,8 @@ class LoginPageController extends GetxController
                           crossAxisAlignment: .start,
                           children: options.entries
                               .map(
-                                (entry) => RadioWidget<Account>(
-                                  value: entry.key,
-                                  title: entry.value,
-                                  onActivate: submit,
-                                  mainAxisSize: .max,
-                                  padding: PlatformUtils.isDesktop
-                                      ? const .only(left: 12)
-                                      : const .only(
-                                          left: 12,
-                                          top: 2,
-                                          bottom: 2,
-                                        ),
-                                ),
+                                (entry) =>
+                                    _buildAccount(entry, colorScheme, submit),
                               )
                               .toList(),
                         ),
@@ -962,6 +951,40 @@ class LoginPageController extends GetxController
           ],
         );
       },
+    );
+  }
+
+  static Widget _buildAccount(
+    MapEntry<Account, String> entry,
+    ColorScheme colorScheme,
+    VoidCallback submit,
+  ) {
+    List<InlineSpan>? spans;
+    final expiresIn = entry.key.expiresIn;
+    if (expiresIn != null) {
+      final remainInDays =
+          (expiresIn - (DateTime.now().millisecondsSinceEpoch ~/ 1000)) ~/
+          Duration.secondsPerDay;
+      spans = [
+        TextSpan(
+          text:
+              '\n${remainInDays < 0 ? '${remainInDays.abs()} 天前' : '$remainInDays 天后'}到期',
+          style: TextStyle(
+            height: 1.2,
+            fontSize: 12,
+            color: colorScheme.outline,
+          ),
+        ),
+      ];
+    }
+    return RadioWidget<Account>(
+      value: entry.key,
+      title: Text.rich(TextSpan(text: entry.value, children: spans)),
+      onActivate: submit,
+      mainAxisSize: .max,
+      padding: PlatformUtils.isDesktop
+          ? const .only(left: 12)
+          : const .only(left: 12, top: 2, bottom: 2),
     );
   }
 }

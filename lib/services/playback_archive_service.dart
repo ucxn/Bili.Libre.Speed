@@ -1,4 +1,4 @@
-import 'dart:async' show Completer;
+import 'dart:async' show Completer, unawaited;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate' show Isolate;
@@ -6,6 +6,7 @@ import 'dart:isolate' show Isolate;
 import 'package:PiliBro/services/playback_stats_service.dart';
 import 'package:PiliBro/services/audio_log_service.dart';
 import 'package:PiliBro/services/watch_log_service.dart';
+import 'package:PiliBro/utils/accounts.dart';
 import 'package:PiliBro/utils/storage.dart';
 import 'package:hive_ce/hive.dart';
 
@@ -95,6 +96,9 @@ abstract final class PlaybackArchiveService {
     await _mergePending();
     await Hive.deleteBoxFromDisk('playbackStatsPending');
     await GStorage.finishPlaybackArchive();
+    for (final account in Accounts.account.values) {
+      unawaited(account.refreshTokenIfNeeded());
+    }
   }
 
   // Per-shard merge. No archive.toMap(), no cumulative composite recopy.
