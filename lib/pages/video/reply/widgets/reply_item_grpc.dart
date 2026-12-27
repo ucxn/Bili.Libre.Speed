@@ -541,7 +541,7 @@ class ReplyItemGrpc extends StatelessWidget {
       depth: depth,
       needDivider: needDivider,
       onTap: replyReply == null ? null : () => replyReply!(replyItem, null),
-      onLongPress: replyLevel == 0 ? null : () => _showMore(context),
+      onLongPress: () => _showMore(context),
       onTapLine: toggleCollapse,
       onScrollLeft: onScrollLeft,
       content: _replyContentLayout(

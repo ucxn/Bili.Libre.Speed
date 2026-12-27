@@ -35,7 +35,7 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               Text(
-                '小白快速配置',
+                '新手快速配置',
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
@@ -161,14 +161,19 @@ class OrientationQuickGuideCapsule extends StatelessWidget {
             title: '我是折叠屏',
             onTap: () => showFoldableWizard(context, done),
           ),
-          _entryCard(
-            cs,
-            icon: Icons.auto_fix_high_rounded,
-            title: '我什么都不懂',
-            subtitle: '系统自动看着办吧',
-            onTap: () => _showQuickPresets(context, done),
+          TextButton(
+            onPressed: () async {
+              await BrotherOrientationConfig.storage.putAll({
+                OrientationKeys.orientationPolicyMode:
+                    OrientationPolicyMode.simple.index,
+                OrientationSettingsPage.guideDoneKey: true,
+              });
+              await OrientationPolicy.compile();
+              done();
+              if (context.mounted) _showQuickPresets(context, done);
+            },
+            child: const Text('我是小白，只需要简单功能'),
           ),
-          TextButton(onPressed: done, child: const Text('展开当前模式参数')),
         ],
       ),
     );
