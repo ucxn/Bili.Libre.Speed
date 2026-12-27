@@ -527,7 +527,7 @@ class _OrientationWizardSheetState extends State<_OrientationWizardSheet> {
         (
           3,
           '全屏看视频期间，转动平板要跟着转吗？',
-          const ['跟着系统旋转锁自由转', '锁死当前方向不乱转', '不知道'],
+          const ['跟着系统旋转锁自由转', '锁住当前方向不乱转', '不知道'],
         ),
       if (_ans.containsKey(3))
         (
