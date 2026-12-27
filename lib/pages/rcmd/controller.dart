@@ -223,7 +223,9 @@ class RcmdController extends CommonListController {
 
   @override
   bool handleError(String? errMsg) {
-    return enableSaveLastData;
+    if (!enableSaveLastData || loadingState.value is! Success) return false;
+    page = 1; // 旧内容还在，下次上滑接着往后翻
+    return true;
   }
 
   @override
