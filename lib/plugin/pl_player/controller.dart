@@ -2440,7 +2440,7 @@ class PlPlayerController
           );
         } else if (event.startsWith('Could not open codec')) {
           if (mediacodecEmbed && _embedWithFallback) {
-            // 直通解不了：改回普通硬解列表，下次进视频生效
+            // 预设写入的直通解不了：改回普通硬解列表，下次进视频生效
             GStorage.setting.put(
               SettingBoxKey.hardwareDecoding,
               HwDecType.androidDefault,

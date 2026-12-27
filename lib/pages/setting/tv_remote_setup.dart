@@ -86,9 +86,8 @@ abstract final class TvRemoteSetup {
                           onPressed: () {
                             setDialogState(() => isPassthrough = !isPassthrough);
                             isPassthrough
-                                ? GStorage.setting.put(
+                                ? GStorage.setting.delete(
                                     SettingBoxKey.hardwareDecoding,
-                                    HwDecType.embedWithFallback,
                                   )
                                 : GStorage.setting.put(
                                     SettingBoxKey.hardwareDecoding,

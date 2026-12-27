@@ -217,9 +217,8 @@ class _UxLabPageState extends State<UxLabPage> {
               value: passthrough,
               onChanged: (v) async {
                 v
-                    ? await GStorage.setting.put(
+                    ? await GStorage.setting.delete(
                         SettingBoxKey.hardwareDecoding,
-                        HwDecType.embedWithFallback,
                       )
                     : await GStorage.setting.put(
                         SettingBoxKey.hardwareDecoding,

@@ -361,10 +361,7 @@ List<SettingsModel> get videoSettings => [
             HwDecType.androidDefault,
           );
         } else {
-          await GStorage.setting.put(
-            SettingBoxKey.hardwareDecoding,
-            HwDecType.embedWithFallback,
-          );
+          await GStorage.setting.delete(SettingBoxKey.hardwareDecoding);
         }
         setState();
       },
