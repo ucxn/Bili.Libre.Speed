@@ -97,6 +97,7 @@ class _UpowerRankPageState extends State<UpowerRankPage>
                 parameters: {
                   'url':
                       'https://member.bilibili.com/mall/upower-pay?mid=$_upMid&oid=$_upMid',
+                  'uaType': 'mob',
                 },
               ),
               style: TextButton.styleFrom(visualDensity: VisualDensity.compact),

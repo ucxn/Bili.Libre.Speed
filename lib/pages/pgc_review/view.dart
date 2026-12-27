@@ -145,6 +145,7 @@ class _PgcReviewPageState extends State<PgcReviewPage>
                       parameters: {
                         'url':
                             'https://member.bilibili.com/article-text/mobile?theme=${theme.isDark ? 1 : 0}&media_id=${widget.mediaId}',
+                        'uaType': 'mob',
                       },
                     ),
                 ),

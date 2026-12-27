@@ -355,6 +355,7 @@ abstract final class RequestUtils {
                         parameters: {
                           'url':
                               'https://www.bilibili.com/h5/comment/appeal?${ThemeUtils.themeUrl(colorScheme.isDark)}',
+                          'uaType': 'mob',
                         },
                       );
                     },

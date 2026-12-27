@@ -207,6 +207,7 @@ TextSpan? richNode(
                       parameters: {
                         'url':
                             'https://www.bilibili.com/h5/lottery/result?business_id=${item.idStr}',
+                        'uaType': 'mob',
                       },
                     ),
                 ),

@@ -201,7 +201,10 @@ abstract final class PageUtils {
   static void reportVideo(int aid) {
     Get.toNamed(
       '/webview',
-      parameters: {'url': 'https://www.bilibili.com/appeal/?avid=$aid'},
+      parameters: {
+        'url': 'https://www.bilibili.com/appeal/?avid=$aid',
+        'uaType': 'mob',
+      },
     );
   }
 
@@ -462,13 +465,14 @@ abstract final class PageUtils {
   static void inAppWebview(
     String url, {
     bool off = false,
+    String? uaType,
   }) {
     if (Pref.openInBrowser) {
       launchURL(url);
     } else {
       Get.offOrToNamed(
         '/webview',
-        parameters: {'url': url},
+        parameters: {'url': url, 'uaType': ?uaType},
         arguments: const {'inApp': true},
         off: off,
       );

@@ -483,9 +483,11 @@ class _LoginPageState extends State<LoginPage> {
                           ..toNamed(
                             '/webview',
                             parameters: {
-                              'url': 'https://passport.bilibili.com/h5-app/passport/login/findPassword',
+                              'url':
+                                  'https://passport.bilibili.com/h5-app/passport/login/findPassword',
                               'type': 'url',
                               'pageTitle': '忘记密码',
+                              'uaType': 'mob',
                             },
                           ),
                       ),

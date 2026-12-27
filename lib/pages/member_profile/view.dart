@@ -212,6 +212,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
             title: '头像挂件',
             onTap: () => PageUtils.inAppWebview(
               'https://www.bilibili.com/h5/mall/pendant/home',
+              uaType: 'mob',
             ),
           ),
           divider1,
@@ -226,6 +227,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
             title: '哔哩哔哩认证',
             onTap: () => PageUtils.inAppWebview(
               'https://account.bilibili.com/official/mobile/home',
+              uaType: 'mob',
             ),
           ),
           divider1,

@@ -104,6 +104,7 @@ class OpusContent extends StatelessWidget {
                       parameters: {
                         'url':
                             'https://www.bilibili.com/h5/lottery/result?business_id=$opusId',
+                        'uaType': 'mob',
                       },
                     ),
                 ),

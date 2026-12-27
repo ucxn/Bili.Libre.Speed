@@ -369,6 +369,7 @@ class _MemberPageState extends State<MemberPage>
                                             '/webview',
                                             parameters: {
                                               'url': lottery.jumpUrl!,
+                                              'uaType': 'mob',
                                             },
                                           ))
                                       : null,

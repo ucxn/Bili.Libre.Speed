@@ -40,6 +40,7 @@ class _WhisperPageState extends State<WhisperPage> {
               parameters: {
                 'url':
                     'https://www.bilibili.com/h5/follow/newFans?navhide=1&${ThemeUtils.themeUrl(theme.isDark)}',
+                'uaType': 'mob',
               },
             ),
             icon: const Icon(Icons.account_circle_outlined),

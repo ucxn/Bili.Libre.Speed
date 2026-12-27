@@ -338,6 +338,7 @@ class _DynTopicPageState extends State<DynTopicPage>
                     }
                     PageUtils.inAppWebview(
                       '${HttpString.baseUrl}/h5/topic-active/topic-report?topic_id=${_controller.topicId}&topic_name=${_controller.topicName}&${ThemeUtils.themeUrl(colorScheme.isDark)}',
+                      uaType: 'mob',
                     );
                   },
                 ),

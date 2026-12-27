@@ -55,8 +55,10 @@ Future<void> autoWrapReportDialog(
         iconButton(
           iconSize: 21,
           tooltip: '网页举报',
-          onPressed: () =>
-              Get.toNamed('/webview', parameters: {'url': reportUrl}),
+          onPressed: () => Get.toNamed(
+            '/webview',
+            parameters: {'url': reportUrl, 'uaType': 'mob'},
+          ),
           icon: const Icon(MdiIcons.web, size: 22),
         ),
       ],

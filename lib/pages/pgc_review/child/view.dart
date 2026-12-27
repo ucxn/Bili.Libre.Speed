@@ -175,6 +175,7 @@ class _PgcReviewChildPageState extends State<PgcReviewChildPage>
                 parameters: {
                   'url':
                       'https://www.bilibili.com/appeal/?reviewId=${item.reviewId}&type=shortComment&mediaId=${widget.mediaId}',
+                  'uaType': 'mob',
                 },
               ),
           ),
