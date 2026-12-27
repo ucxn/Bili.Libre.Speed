@@ -175,7 +175,7 @@ jobs:
     name: iOS (ARM preferred)
     needs: validate
     if: inputs.build_ios
-    runs-on: macos-26
+    runs-on: macos-15
     outputs:
       runner_started: ${{ steps.marker.outputs.started }}
     env: &ios_env
@@ -184,7 +184,10 @@ jobs:
       - &marker
         id: marker
         shell: bash
-        run: echo "started=true" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "started=true" >> "$GITHUB_OUTPUT"
+          for x in /Applications/Xcode_26*.app; do if [ -d "$x" ]; then xcode="$x"; fi; done
+          if [ -n "${xcode:-}" ]; then sudo xcode-select -s "$xcode/Contents/Developer"; fi
       - *checkout
       - *setup
       - run: lib/scripts/build.ps1 ios
@@ -248,7 +251,7 @@ jobs:
     name: macOS (fallback)
     needs: [validate, mac_arm]
     if: ${{ !cancelled() && inputs.build_mac && needs.validate.result == 'success' && !needs.mac_arm.outputs.runner_started }}
-    runs-on: macos-15
+    runs-on: macos-26-intel
     env: *mac_env
     steps: *mac_steps
 
