@@ -120,7 +120,8 @@ class PlPlayerController
   final RxDouble _playbackSpeed = Pref.playSpeedDefault.obs;
   late final RxDouble _longPressSpeed = Pref.longPressSpeedDefault.obs;
 
-  final RxDouble volume = RxDouble(1.0);
+  final double maxVolume = PlatformUtils.isDesktop ? Pref.maxVolume : 1.0;
+  late final RxDouble volume = RxDouble(maxVolume < 1.0 ? maxVolume : 1.0);
   final setSystemBrightness = Pref.setSystemBrightness;
 
   final RxDouble brightness = (-1.0).obs;
@@ -2708,7 +2709,6 @@ class PlPlayerController
   Timer? volumeTimer;
   bool volumeInterceptEventStream = false;
 
-  final double maxVolume = PlatformUtils.isDesktop ? Pref.maxVolume : 1.0;
   bool _volumeSyncing = false;
   double? _pendingDesktopVolume;
 

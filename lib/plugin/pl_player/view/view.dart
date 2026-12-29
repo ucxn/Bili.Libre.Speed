@@ -88,6 +88,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:media_kit/media_kit.dart' show Player, Subtitle;
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:screen_brightness_platform_interface/screen_brightness_platform_interface.dart';
 
@@ -1886,13 +1887,13 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
             child: fixedProgress ? ClipRect(child: danmaku) : danmaku,
           ),
 
-        if (!isLive && plPlayerController.videoController != null)
+        if (!isLive && plPlayerController.videoPlayerController != null)
           Positioned.fill(
             child: IgnorePointer(
               ignoring: !plPlayerController.enableDragSubtitle,
               child: Obx(
-                () => SubtitleView(
-                  controller: plPlayerController.videoController!,
+                () => _PlayerSubtitleView(
+                  player: plPlayerController.videoPlayerController!,
                   configuration: plPlayerController.subtitleConfig.value,
                   enableDragSubtitle: plPlayerController.enableDragSubtitle,
                   onUpdatePadding: plPlayerController.onUpdatePadding,
@@ -2983,6 +2984,104 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
             ],
           },
         ),
+      ),
+    );
+  }
+}
+
+class _PlayerSubtitleView extends StatefulWidget {
+  const _PlayerSubtitleView({
+    required this.player,
+    required this.configuration,
+    this.enableDragSubtitle = false,
+    this.onUpdatePadding,
+  });
+
+  final Player player;
+  final SubtitleViewConfiguration configuration;
+  final bool enableDragSubtitle;
+  final ValueChanged<EdgeInsets>? onUpdatePadding;
+
+  @override
+  State<_PlayerSubtitleView> createState() => _PlayerSubtitleViewState();
+}
+
+class _PlayerSubtitleViewState extends State<_PlayerSubtitleView> {
+  late Subtitle _subtitle;
+  late EdgeInsets _padding = widget.configuration.padding;
+  StreamSubscription<Subtitle>? _sub;
+
+  void _listen() {
+    _sub?.cancel();
+    _subtitle = widget.player.state.subtitle;
+    _sub = widget.player.stream.subtitle.listen((value) {
+      if (mounted && value != _subtitle) setState(() => _subtitle = value);
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _listen();
+  }
+
+  @override
+  void didUpdateWidget(_PlayerSubtitleView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.player, widget.player)) {
+      _listen();
+    }
+    if (oldWidget.configuration.padding != widget.configuration.padding) {
+      _padding = widget.configuration.padding;
+    }
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_subtitle.isEmpty) return const SizedBox.shrink();
+    final content = _subtitle.toString();
+    final cfg = widget.configuration;
+    Widget buildText(TextStyle style) => Text(
+      content,
+      style: style,
+      textAlign: cfg.textAlign,
+      textScaler: TextScaler.noScaling,
+    );
+    final Widget textWidget = cfg.strokeStyle != null
+        ? Stack(
+            clipBehavior: Clip.none,
+            children: [buildText(cfg.strokeStyle!), buildText(cfg.style)],
+          )
+        : buildText(cfg.style);
+    return Padding(
+      padding: _padding,
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: widget.enableDragSubtitle
+            ? GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onVerticalDragUpdate: (details) {
+                  setState(() {
+                    _padding = _padding.copyWith(
+                      bottom: clampDouble(
+                        _padding.bottom - details.delta.dy,
+                        0,
+                        200,
+                      ),
+                    );
+                  });
+                },
+                onVerticalDragEnd: (_) =>
+                    widget.onUpdatePadding?.call(_padding),
+                child: textWidget,
+              )
+            : textWidget,
       ),
     );
   }
