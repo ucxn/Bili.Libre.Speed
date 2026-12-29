@@ -11,6 +11,7 @@ on:
       build_win_x64_portable: {type: boolean, default: false, description: Build Windows x64 (便携RAR)}
       # 临时之计（win_x86）：build_win_x86: {type: boolean, default: false, description: Build Windows x86（失败不影响发布）}
       use_local_7940hx: {type: boolean, default: false, description: 使用哥哥科技的 AMD 7940HX 编译}
+      use_local_android: {type: boolean, default: false, description: 强制使用本机自托管编译 Android}
       build_win_arm64: {type: boolean, default: false, description: Build Windows ARM64 (WoA Native AOT)}
       tag: {type: string, default: "", description: Release tag；留空则只构建，不发布}
       build_number: {type: string, default: "0", description: Build number；0 = 自动}
@@ -82,8 +83,8 @@ jobs:
     name: Android
     needs: validate
     if: inputs.build_android
-    # 本机只有一台：勾了 Windows 就让给 Windows
-    runs-on: ${{ inputs.use_local_7940hx && !inputs.build_win_x64 && !inputs.build_win_x64_portable && 'self-hosted' || 'ubuntu-latest' }}
+    # 本机只有一台：勾了 Windows 就让给 Windows；单独勾了强制本机编译 Android 时无条件走自托管
+    runs-on: ${{ (inputs.use_local_android || (inputs.use_local_7940hx && !inputs.build_win_x64 && !inputs.build_win_x64_portable)) && 'self-hosted' || 'ubuntu-latest' }}
     env:
       IS_RELEASE: ${{ needs.validate.outputs.is_release }}
     steps:
@@ -412,6 +413,16 @@ jobs:
           New-Item -ItemType Directory -Force assets/BroTech/general/COPYING/License
           flutter build windows --release --dart-define-from-file=pili_release.json --no-pub
 
+      - name: ECT 无损压缩素材
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $ect = "$env:RUNNER_TEMP\ect-0.9.5\ect.exe"
+          if (-not (Test-Path $ect)) {
+            Invoke-WebRequest https://github.com/fhanau/Efficient-Compression-Tool/releases/download/v0.9.5/ect-0.9.5-win64.zip -OutFile "$env:RUNNER_TEMP\ect.zip"
+            Expand-Archive "$env:RUNNER_TEMP\ect.zip" (Split-Path $ect) -Force
+          }
+          & $ect -9 -recurse -strip -progressive --mt-file build/windows/x64/runner/Release/data/flutter_assets
+
       - name: 编译 CPUID 检查 DLL
         run: |
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
@@ -501,6 +512,16 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force assets/BroTech/general/COPYING/License
           flutter build windows --release --dart-define-from-file=pili_release.json --no-pub
+
+      - name: ECT 无损压缩素材
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $ect = "$env:RUNNER_TEMP\ect-0.9.5\ect.exe"
+          if (-not (Test-Path $ect)) {
+            Invoke-WebRequest https://github.com/fhanau/Efficient-Compression-Tool/releases/download/v0.9.5/ect-0.9.5-win64.zip -OutFile "$env:RUNNER_TEMP\ect.zip"
+            Expand-Archive "$env:RUNNER_TEMP\ect.zip" (Split-Path $ect) -Force
+          }
+          & $ect -9 -recurse -strip -progressive --mt-file build/windows/arm64/runner/Release/data/flutter_assets
 
       - env: *signing
         run: lib/scripts/sign_windows.ps1 -Files build/windows/arm64/runner/Release/pilibro.exe
