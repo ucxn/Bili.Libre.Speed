@@ -17,37 +17,48 @@ import 'package:PiliBro/utils/utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 
-/// 混合推荐里的一端：缓冲区不足一批时才再请求
+/// 混合推荐里的一路仓库。刷新时整批换新实例，迟到的旧请求自然落入旧实例被回收
 class _Feed {
-  _Feed(this.source, this.weight)
-    : cursor = source.app == null ? null : RcmdAppCursor(source.app!);
+  _Feed(this.source, this.weight, this.quota, this.cursor);
 
   final RcmdSource source;
   final int weight;
 
-  /// App 端的翻页游标，Web 端为空
+  /// 单批里本路应占的份额，库存低于此值即触发后台补货
+  final int quota;
+
+  /// App 端翻页游标，Web 端为空
   final RcmdAppCursor? cursor;
   final buffer = Queue<BaseRcmdVideoItemModel>();
 
-  /// 正在飞行中的请求，避免同一路重复并发拉取
-  Future<LoadingState<List<BaseRcmdVideoItemModel>>>? inflight;
+  /// 正在途中的请求，保证同一路同时只飞一个
+  Future<void>? inflight;
 
-  /// 平滑加权轮转的当前值
+  /// 上一次请求的错误；非空时续页不再让其他好源干等它，恢复成功自动清零
+  String? error;
+
+  /// 平滑加权轮转当前值
   int current = 0;
 
-  /// 本轮刷新后请求过几次，Web 端当作 fresh_idx
+  /// 成功拉取页数，Web 端用作 fresh_idx
   int fetched = 0;
+
+  _Feed fresh() => _Feed(source, weight, quota, cursor);
 }
 
 class RcmdController extends CommonListController {
+  static const _batch = 20;
+  static const _firstBatch = 6;
+
   late bool enableSaveLastData = Pref.enableSaveLastData;
   late List<_Feed> _feeds = _parse(Pref.rcmdSources);
-
-  // 混合推荐每批条数、首屏起跑门槛与跨页去重
-  static const _batch = 20;
-  static const _minReady = 8;
   final _seen = <int>{};
-  int _gen = 0;
+
+  /// 首屏仅先出一部分时，暂存待补齐的仓库批次与已出条数
+  (List<_Feed>, int)? _rest;
+  bool _filling = false;
+  bool _again = false;
+  bool _asking = false;
 
   int? lastRefreshAt;
   late bool savedRcmdTip = Pref.savedRcmdTip;
@@ -62,10 +73,26 @@ class RcmdController extends CommonListController {
     queryData();
   }
 
-  static List<_Feed> _parse(int sources) => [
-    for (final source in RcmdSource.values)
-      if (sources & source.bit != 0) _Feed(source, source.weightOf(sources)),
-  ];
+  static List<_Feed> _parse(int sources) {
+    var total = 0;
+    for (final source in RcmdSource.values) {
+      if (sources & source.bit != 0) total += source.weightOf(sources);
+    }
+    final feeds = <_Feed>[];
+    for (final source in RcmdSource.values) {
+      if (sources & source.bit == 0) continue;
+      final weight = source.weightOf(sources);
+      feeds.add(
+        _Feed(
+          source,
+          weight,
+          (_batch * weight + total - 1) ~/ total,
+          source.app == null ? null : RcmdAppCursor(source.app!),
+        ),
+      );
+    }
+    return feeds;
+  }
 
   /// 改推荐来源：存下，首页已打开就按新来源重刷
   static void saveSources(int sources) {
@@ -76,6 +103,160 @@ class RcmdController extends CommonListController {
         ..onRefresh();
     }
   }
+
+  @override
+  Future<void> onRefresh() {
+    if (_filling) {
+      _filling = false;
+      isLoading = false;
+    }
+    page = 0;
+    isEnd = false;
+    return queryData();
+  }
+
+  @override
+  Future<void> queryData([bool isRefresh = true]) async {
+    if (isLoading) {
+      _again |= isRefresh;
+      return;
+    }
+    await super.queryData(isRefresh);
+    final rest = _rest;
+    _rest = null;
+    if (_again) {
+      _again = false;
+      return onRefresh();
+    }
+    if (rest != null) unawaited(_fill(rest.$1, rest.$2));
+  }
+
+  /// 后台等其余几路到齐，把首屏这一批按权重公平补满
+  Future<void> _fill(List<_Feed> feeds, int head) async {
+    final inflight = [
+      for (final feed in feeds) ?feed.inflight,
+    ];
+    if (inflight.isNotEmpty) {
+      isLoading = _filling = true;
+      await Future.wait(inflight);
+      if (!identical(feeds, _feeds)) return;
+      isLoading = _filling = false;
+    }
+
+    if (loadingState.value case Success(:final response?)) {
+      final extra = _drain(feeds, _batch - head);
+      if (extra.isEmpty) return;
+      final pos = (lastRefreshAt ?? head).clamp(0, response.length);
+      response.insertAll(pos, extra);
+      if (lastRefreshAt != null) lastRefreshAt = pos + extra.length;
+      loadingState.refresh();
+    }
+  }
+
+  @override
+  Future<LoadingState> customGetData() async {
+    try {
+      return await _loadRcmd();
+    } catch (e, s) {
+      _toast(e);
+      Utils.reportError(e, s);
+      return Error('推荐加载失败：$e');
+    }
+  }
+
+  Future<LoadingState> _loadRcmd() async {
+    if (_feeds.length == 1) {
+      return switch (await _fetch(_feeds.first, page)) {
+        Success(:final response) => Success(
+          List<BaseRcmdVideoItemModel>.of(response),
+        ),
+        final other => other,
+      };
+    }
+
+    final List<_Feed> feeds;
+    final bool cold = page == 0;
+    if (cold) {
+      feeds = _feeds = [for (final feed in _feeds) feed.fresh()];
+      _seen.clear();
+      await _fastest(feeds);
+    } else {
+      feeds = _feeds;
+      List<Future<void>>? waits;
+      var anyBuffered = false;
+      for (final feed in feeds) {
+        if (feed.buffer.length < feed.quota) _kick(feed);
+        if (feed.buffer.isNotEmpty) {
+          anyBuffered = true;
+        } else if (feed.error == null) {
+          if (feed.inflight case final task?) (waits ??= []).add(task);
+        }
+      }
+      if (waits == null && !anyBuffered) {
+        for (final feed in feeds) {
+          if (feed.inflight case final task?) (waits ??= []).add(task);
+        }
+      }
+      if (waits != null) await Future.wait(waits);
+    }
+
+    final partial = cold && feeds.any((feed) => feed.inflight != null);
+    final list = _drain(feeds, partial ? _firstBatch : _batch);
+    if (list.isEmpty) {
+      for (final feed in feeds) {
+        if (feed.error case final error?) return Error(error);
+      }
+    } else if (partial) {
+      _rest = (feeds, list.length);
+    }
+    return Success(list);
+  }
+
+  /// 全部源并行出发，任意一路带货回来立刻放行；全军覆没也放行
+  Future<void> _fastest(List<_Feed> feeds) {
+    final done = Completer<void>();
+    var left = feeds.length;
+    for (final feed in feeds) {
+      _kick(feed).then((_) {
+        if (!done.isCompleted && (feed.buffer.isNotEmpty || --left == 0)) {
+          done.complete();
+        }
+      });
+    }
+    return done.future;
+  }
+
+  Future<void> _kick(_Feed feed) => feed.inflight ??= _load(feed);
+
+  Future<void> _load(_Feed feed) async {
+    String? error;
+    try {
+      switch (await _fetch(feed, feed.fetched)) {
+        case Success(:final response):
+          feed
+            ..buffer.addAll(response)
+            ..fetched += 1;
+        case Error(:final errMsg):
+          error = errMsg ?? '加载失败';
+        case final other:
+          error = '$other';
+      }
+    } catch (e, s) {
+      error = '$e';
+      Utils.reportError(e, s);
+    }
+    // 仅在由好变坏时弹一次提示，避免后续反复刷屏
+    if (error != null && feed.error == null) _toast(error);
+    feed
+      ..error = error
+      ..inflight = null;
+  }
+
+  static void _toast(Object error) => showCdnSwitchToast(
+    '推荐出错：$error',
+    style: CdnToastStyle.error,
+    displayTime: const Duration(seconds: 5),
+  );
 
   Future<LoadingState<List<BaseRcmdVideoItemModel>>> _fetch(
     _Feed feed,
@@ -102,7 +283,25 @@ class RcmdController extends CommonListController {
     return res;
   }
 
-  bool _asking = false;
+  /// 平滑加权轮转：有货的各路加上自身权重，最大者出牌并减去本轮总权重
+  List<BaseRcmdVideoItemModel> _drain(List<_Feed> feeds, int limit) {
+    final list = <BaseRcmdVideoItemModel>[];
+    while (list.length < limit) {
+      _Feed? next;
+      var total = 0;
+      for (final feed in feeds) {
+        if (feed.buffer.isEmpty) continue;
+        feed.current += feed.weight;
+        total += feed.weight;
+        if (next == null || feed.current > next.current) next = feed;
+      }
+      if (next == null) break;
+      next.current -= total;
+      final item = next.buffer.removeFirst();
+      if (item.aid == null || _seen.add(item.aid!)) list.add(item);
+    }
+    return list;
+  }
 
   void _askInterest(RcmdAppCursor cursor, Map<String, dynamic> choose) {
     if (_asking) return;
@@ -123,7 +322,6 @@ class RcmdController extends CommonListController {
 
   /// 重新选择兴趣：以新设备、未登录的身份请求一次推荐，拿新用户才有的兴趣选择
   /// 当场弹，选完带着结果用自己的身份重刷 App 推荐；拿不到就用存过的那份。
-  /// 已完成标记先清掉，之后服务端再下发时还会再问
   static Future<void> redoInterest() async {
     GStorage.setting.put(SettingBoxKey.rcmdInterestDone, false);
     final controller = Get.isRegistered<RcmdController>()
@@ -164,120 +362,6 @@ class RcmdController extends CommonListController {
   }
 
   @override
-  Future<LoadingState> customGetData() async {
-    try {
-      return await _loadRcmd();
-    } catch (e, s) {
-      showCdnSwitchToast(
-        '推荐出错：$e',
-        style: CdnToastStyle.error,
-        displayTime: const Duration(seconds: 5),
-      );
-      Utils.reportError(e, s);
-      return Error('推荐加载失败：$e');
-    }
-  }
-
-  Future<LoadingState<List<BaseRcmdVideoItemModel>>> _kick(
-    _Feed feed,
-    int gen,
-  ) {
-    late final Future<LoadingState<List<BaseRcmdVideoItemModel>>> task;
-    task = _fetch(feed, feed.fetched)
-        .onError<Object>((e, s) {
-          showCdnSwitchToast(
-            '推荐出错：$e',
-            style: CdnToastStyle.error,
-            displayTime: const Duration(seconds: 5),
-          );
-          Utils.reportError(e, s);
-          return Error('$e');
-        })
-        .then((res) {
-          if (gen == _gen) {
-            if (identical(feed.inflight, task)) feed.inflight = null;
-            if (res case Success(:final response)) {
-              feed
-                ..buffer.addAll(response)
-                ..fetched += 1;
-            }
-          }
-          return res;
-        });
-    return feed.inflight = task;
-  }
-
-  Future<LoadingState> _loadRcmd() async {
-    if (_feeds.length == 1) {
-      return switch (await _fetch(_feeds.first, page)) {
-        Success(:final response) => Success(
-          List<BaseRcmdVideoItemModel>.of(response),
-        ),
-        final other => other,
-      };
-    }
-    final gen = page == 0 ? ++_gen : _gen;
-    if (page == 0) {
-      _seen.clear();
-      for (final feed in _feeds) {
-        feed
-          ..buffer.clear()
-          ..inflight = null
-          ..current = 0
-          ..fetched = 0;
-      }
-    }
-    // 只为余量低于本批权重份额且未在请求中的端补货，不阻塞已有库存
-    final totalWeight = _feeds.fold(0, (sum, f) => sum + f.weight);
-    var buffered = 0;
-    final pending = <Future<LoadingState<List<BaseRcmdVideoItemModel>>>>[];
-    for (final feed in _feeds) {
-      buffered += feed.buffer.length;
-      final quota = (_batch * feed.weight + totalWeight - 1) ~/ totalWeight;
-      if (feed.buffer.length < quota) {
-        pending.add(feed.inflight ?? _kick(feed, gen));
-      } else if (feed.inflight case final task?) {
-        pending.add(task);
-      }
-    }
-    // 库存不足首屏时只等最快一路有货即上屏，其余各路后台继续进池
-    LoadingState? error;
-    if (buffered < _minReady && pending.isNotEmpty) {
-      final done = Completer<void>();
-      var left = pending.length;
-      for (final task in pending) {
-        task.then((res) {
-          if (res case Success(:final response)) {
-            if (response.isNotEmpty && !done.isCompleted) done.complete();
-          } else {
-            error ??= res;
-          }
-          if (--left == 0 && !done.isCompleted) done.complete();
-        });
-      }
-      await done.future;
-    }
-    // 平滑加权轮转：每出一张，有货的各端加上自己的权重，最大的出牌并减去这些权重之和
-    final list = <BaseRcmdVideoItemModel>[];
-    while (list.length < _batch) {
-      _Feed? next;
-      var total = 0;
-      for (final feed in _feeds) {
-        if (feed.buffer.isEmpty) continue;
-        feed.current += feed.weight;
-        total += feed.weight;
-        if (next == null || feed.current > next.current) next = feed;
-      }
-      if (next == null) break;
-      next.current -= total;
-      final item = next.buffer.removeFirst();
-      if (_seen.add(item.aid ?? 0)) list.add(item);
-    }
-    if (list.isEmpty && error != null) return error!;
-    return Success(list);
-  }
-
-  @override
   bool handleError(String? errMsg) {
     if (!enableSaveLastData || loadingState.value is! Success) return false;
     page = 1; // 旧内容还在，下次上滑接着往后翻
@@ -286,26 +370,11 @@ class RcmdController extends CommonListController {
 
   @override
   void handleListResponse(List dataList) {
-    if (enableSaveLastData && page == 0) {
-      if (loadingState.value case Success(:final response)) {
-        if (response != null && response.isNotEmpty) {
-          if (savedRcmdTip) {
-            lastRefreshAt = dataList.length;
-          }
-          if (response.length > 200) {
-            dataList.addAll(response.take(50));
-          } else {
-            dataList.addAll(response);
-          }
-        }
-      }
+    if (!enableSaveLastData || page != 0) return;
+    if (loadingState.value case Success(:final response?)
+        when response.isNotEmpty) {
+      if (savedRcmdTip) lastRefreshAt = dataList.length;
+      dataList.addAll(response.length > 200 ? response.take(50) : response);
     }
-  }
-
-  @override
-  Future<void> onRefresh() {
-    page = 0;
-    isEnd = false;
-    return queryData();
   }
 }

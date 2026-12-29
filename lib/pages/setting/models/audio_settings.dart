@@ -49,10 +49,16 @@ List<SettingsModel> get audioSettings => [
     leading: const Icon(Icons.picture_in_picture_alt_outlined),
     getTrailing: (_) => Obx(() {
       _miniPipSync.value;
-      return IgnorePointer(
-        child: Switch(
-          value: Pref.enableInAppPip,
-          onChanged: (_) {},
+      return ExcludeFocus(
+        child: Transform.scale(
+          scale: 0.8,
+          alignment: .centerRight,
+          child: IgnorePointer(
+            child: Switch(
+              value: Pref.enableInAppPip,
+              onChanged: (_) {},
+            ),
+          ),
         ),
       );
     }),

@@ -172,11 +172,17 @@ Future<void> sealedExport(
     if (!context.mounted) return;
     final password = await askBackupPassword(context, export: true);
     if (password == null) return;
-    SmartDialog.showLoading(msg: '生成密钥');
-    try {
-      seal = await BackupSeal.create(password);
-    } finally {
-      SmartDialog.dismiss();
+    if (password.isEmpty) {
+      parts.remove(BackupPart.accounts);
+      if (parts.isEmpty) return;
+    }
+    if (parts.any(BackupPart.sealed.contains)) {
+      SmartDialog.showLoading(msg: '生成密钥');
+      try {
+        seal = await BackupSeal.create(password);
+      } finally {
+        SmartDialog.dismiss();
+      }
     }
   }
   await export(seal);
