@@ -108,6 +108,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   late final VideoDetailController videoDetailController;
   late final VideoReplyController _videoReplyController;
   PlPlayerController? plPlayerController;
+  Object? _pausedDataSource;
 
   // intro ctr
   late final CommonIntroController introController;
@@ -305,16 +306,27 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     videoDetailController.introScrollCtr?.jumpToTop();
   }
 
-  late final bool _autoInAppPip =
-      Pref.enableInAppPip && !videoDetailController.isFileSource;
-
   // 返回优先级：播放器状态（全屏、桌面小窗、横屏）由 PopScope 拦截 >
   // 路由本地历史（面板、相关视频，按时间先后）> 页面出栈。
-  // 自动小窗挂在最底层：页面真正出栈时正在播放才进小窗，不再用 canPop 抢先拦截
+  // 自动小窗与底栏实时小窗在设置 UI 已互斥，这里直接按开关分派，零运行期仲裁
   void _onPopInvoked(bool didPop, Object? result) {
     final c = videoDetailController.plPlayerController;
-    if (didPop && _autoInAppPip && !c.isCloseAll && c.playerStatus.isPlaying) {
-      PipOverlayService.start(videoDetailController);
+    if (didPop && !c.isCloseAll && !videoDetailController.isFileSource) {
+      if (Pref.enableInAppPip && c.playerStatus.isPlaying) {
+        PipOverlayService.start(videoDetailController);
+      } else if (PlaybackBar.videoEnabled &&
+          plPlayerController != null &&
+          !c.playerStatus.isCompleted &&
+          !(c.onlyPlayAudio.value && Pref.listenContinueOnExit)) {
+        final mode = Pref.videoMiniPlayerMode;
+        if (mode >= 2) {
+          PipOverlayService.startInBar(
+            videoDetailController,
+            meta: _snapshotLastVideo(),
+            pause: mode == 2,
+          );
+        }
+      }
     }
     c.onPopInvokedWithResult(didPop, result);
   }
@@ -596,6 +608,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     );
 
     if (PlaybackBar.videoEnabled &&
+        !toPip &&
         !continueListening &&
         !videoDetailController.isFileSource &&
         !playerController.isCloseAll) {
@@ -660,6 +673,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       ..playerStatus = plPlayerController?.playerStatus
       ..brightness = plPlayerController?.brightness.value;
     if (plPlayerController != null) {
+      _pausedDataSource = plPlayerController!.videoPlayerController != null
+          ? plPlayerController!.dataSource
+          : null;
       videoDetailController.makeHeartBeat();
       plPlayerController!
         ..removeStatusLister(playerListener)
@@ -714,10 +730,23 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       }
     }
 
-    plPlayerController
+    final pausedDs = _pausedDataSource;
+    _pausedDataSource = null;
+    final pc = plPlayerController;
+    final sameSource =
+        pausedDs != null &&
+        pc != null &&
+        pc.videoPlayerController != null &&
+        identical(pc.dataSource, pausedDs);
+    pc
       ?..addStatusLister(playerListener)
       ..addPositionListener(positionListener);
-    if (videoDetailController.autoPlay) {
+    if (sameSource) {
+      videoDetailController.videoState.value = true;
+      if (videoDetailController.playerStatus?.isPlaying ?? false) {
+        pc.play();
+      }
+    } else if (videoDetailController.autoPlay) {
       videoDetailController.playerInit(
         autoplay: videoDetailController.playerStatus?.isPlaying ?? false,
       );

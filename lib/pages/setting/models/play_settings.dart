@@ -58,11 +58,10 @@ List<SettingsModel> get playSettings => [
             ? null
             : theme.colorScheme.outline,
         onChanged: (_) async {
+          final next = !(Pref.showAudioMiniPlayer && Pref.showVideoMiniPlayer);
           await GStorage.setting.putAll({
-            SettingBoxKey.showAudioMiniPlayer:
-                !(Pref.showAudioMiniPlayer && Pref.showVideoMiniPlayer),
-            SettingBoxKey.showVideoMiniPlayer:
-                !(Pref.showAudioMiniPlayer && Pref.showVideoMiniPlayer),
+            SettingBoxKey.showAudioMiniPlayer: next,
+            SettingBoxKey.showVideoMiniPlayer: next ? 1 : 0,
           });
           SmartDialog.showToast('重启生效');
           setState(() {});

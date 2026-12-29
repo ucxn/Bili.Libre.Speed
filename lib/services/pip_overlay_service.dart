@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' show max, min;
 
+import 'package:PiliBro/pages/audio/mini_player.dart' show LastVideo;
 import 'package:PiliBro/pages/video/controller.dart';
 import 'package:PiliBro/plugin/pl_player/models/play_status.dart';
 import 'package:PiliBro/services/playback_stats_service.dart';
@@ -20,6 +21,10 @@ abstract final class PipOverlayService {
   static const _kLeft = 'pipLeft', _kTop = 'pipTop', _kScale = 'pipScale';
   static VideoDetailController? _ctr;
   static OverlayEntry? _entry;
+
+  /// 底栏实时小窗模式下托管的视频控制器与元信息；未启用或悬浮窗模式为 null。
+  static final liveBarCtr = Rxn<VideoDetailController>();
+  static LastVideo? liveBarMeta;
   static bool _loaded = false;
   static bool _dirty = false;
   static double? _savedLeft;
@@ -65,6 +70,8 @@ abstract final class PipOverlayService {
   static void start(VideoDetailController ctr) {
     if (_ctr != null) return;
     _ctr = ctr;
+    liveBarMeta = null;
+    liveBarCtr.value = null;
     _entry = OverlayEntry(builder: (_) => const _PipWindow());
     scheduleMicrotask(() {
       Get.until((route) => route.settings.name != '/videoV');
@@ -76,12 +83,34 @@ abstract final class PipOverlayService {
     });
   }
 
+  /// 嵌入首页底栏的实时小窗模式：共用同一套所有权托管，不建悬浮 Overlay。
+  static void startInBar(
+    VideoDetailController ctr, {
+    required LastVideo? meta,
+    required bool pause,
+  }) {
+    if (_ctr != null) return;
+    if (pause) ctr.plPlayerController.pause();
+    _ctr = ctr;
+    liveBarMeta = meta;
+    scheduleMicrotask(() {
+      Get.until((route) => route.settings.name != '/videoV');
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (identical(_ctr, ctr)) {
+          liveBarCtr.value = ctr;
+        }
+      });
+    });
+  }
+
   /// 点击返回：撤掉小窗，用原参数重新打开视频页，页面发现控制器仍在就复用
   static void restore() {
     final ctr = _ctr;
     if (ctr == null) return;
     _entry?.remove();
     _entry = null;
+    liveBarCtr.value = null;
+    liveBarMeta = null;
     _ctr = null;
     Get.toNamed<void>('/videoV', arguments: ctr.args);
   }
@@ -93,6 +122,8 @@ abstract final class PipOverlayService {
     if (ctr == null) return;
     _entry?.remove();
     _entry = null;
+    liveBarCtr.value = null;
+    liveBarMeta = null;
     _ctr = null;
     final player = ctr.plPlayerController;
     videoPlayerServiceHandler?.onVideoDetailDispose(ctr.heroTag);

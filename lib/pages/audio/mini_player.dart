@@ -8,7 +8,12 @@ import 'package:PiliBro/models/common/video/video_type.dart';
 import 'package:PiliBro/pages/audio/controller.dart';
 import 'package:PiliBro/pages/audio/session.dart';
 import 'package:PiliBro/pages/audio/view.dart';
+import 'package:PiliBro/pages/video/controller.dart';
+import 'package:PiliBro/plugin/pl_player/models/play_status.dart';
 import 'package:PiliBro/services/audio_log_service.dart';
+import 'package:PiliBro/services/pip_overlay_service.dart';
+import 'package:PiliBro/services/playback_stats_service.dart';
+import 'package:PiliBro/utils/desktop/win_video_host.dart';
 import 'package:PiliBro/utils/page_utils.dart';
 import 'package:PiliBro/utils/path_utils.dart';
 import 'package:PiliBro/utils/storage.dart';
@@ -16,6 +21,7 @@ import 'package:PiliBro/utils/storage_key.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:media_kit_video/media_kit_video.dart';
 import 'package:path/path.dart' as path;
 
 typedef LastVideo = ({
@@ -61,6 +67,7 @@ abstract final class PlaybackBar {
 
   static bool _videoDirty = false;
   static int _videoStageTs = 0;
+  static int get videoStageTs => _videoStageTs;
 
   /// Pure in-memory staging when leaving a video page: zero encode, zero disk I/O.
   static void stageLastVideo(LastVideo video) {
@@ -199,6 +206,7 @@ abstract final class PlaybackBar {
     if (a != null && (v == null || a.tsMs > v.$1)) {
       lastAudio.value = a;
     } else if (v != null) {
+      _videoStageTs = v.$1;
       lastVideo.value = v.$2;
     }
   }
@@ -238,14 +246,25 @@ class PlaybackMiniBar extends StatelessWidget {
       }
       return _audio(context, controller);
     }
-    if (PlaybackBar.audioEnabled &&
-        AudioPlaybackSession.visiblePages.value == 0) {
-      final savedAudio = PlaybackBar.lastAudio.value;
-      if (savedAudio != null) return _savedAudio(context, savedAudio);
+    final liveVideo = PipOverlayService.liveBarCtr.value;
+    if (liveVideo != null) {
+      return _LiveVideoBar(
+        ctr: liveVideo,
+        meta: PipOverlayService.liveBarMeta,
+        bottomInset: bottomInset,
+      );
     }
+    final savedAudio =
+        PlaybackBar.audioEnabled && AudioPlaybackSession.visiblePages.value == 0
+        ? PlaybackBar.lastAudio.value
+        : null;
     final video = PlaybackBar.lastVideo.value;
-    if (video == null) return const SizedBox.shrink();
-    return _video(context, video);
+    if (savedAudio != null &&
+        (video == null || savedAudio.tsMs >= PlaybackBar.videoStageTs)) {
+      return _savedAudio(context, savedAudio);
+    }
+    if (video != null) return _video(context, video);
+    return const SizedBox.shrink();
   });
 
   Widget _audio(BuildContext context, AudioController controller) {
@@ -423,70 +442,235 @@ class PlaybackMiniBar extends StatelessWidget {
     required String? avatar,
     required VoidCallback onTap,
     required List<Widget> actions,
-  }) {
-    final colorScheme = ColorScheme.of(context);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(12, 0, 12, 8 + bottomInset),
-      child: Material(
-        color: colorScheme.surfaceContainerHigh,
-        elevation: 3,
-        shape: const StadiumBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox(
-            height: 64,
-            child: Row(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(left: 10, right: 10),
-                  child: cover,
-                ),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      if (artist != null && artist.isNotEmpty)
-                        Row(
-                          spacing: 6,
-                          children: [
-                            if (avatar != null && avatar.isNotEmpty)
-                              NetworkImgLayer(
-                                src: avatar,
-                                width: 16,
-                                height: 16,
-                                type: .avatar,
-                              ),
-                            Flexible(
-                              child: Text(
-                                artist,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: colorScheme.outline,
-                                ),
+  }) => _buildPlaybackBarCapsule(
+    context,
+    bottomInset: bottomInset,
+    cover: cover,
+    title: title,
+    artist: artist,
+    avatar: avatar,
+    onTap: onTap,
+    actions: actions,
+  );
+}
+
+Widget _buildPlaybackBarCapsule(
+  BuildContext context, {
+  required double bottomInset,
+  required Widget cover,
+  required String title,
+  required String? artist,
+  required String? avatar,
+  required VoidCallback onTap,
+  required List<Widget> actions,
+}) {
+  final colorScheme = ColorScheme.of(context);
+  return Padding(
+    padding: EdgeInsets.fromLTRB(12, 0, 12, 8 + bottomInset),
+    child: Material(
+      color: colorScheme.surfaceContainerHigh,
+      elevation: 3,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 64,
+          child: Row(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 10, right: 10),
+                child: cover,
+              ),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    if (artist != null && artist.isNotEmpty)
+                      Row(
+                        spacing: 6,
+                        children: [
+                          if (avatar != null && avatar.isNotEmpty)
+                            NetworkImgLayer(
+                              src: avatar,
+                              width: 16,
+                              height: 16,
+                              type: .avatar,
+                            ),
+                          Flexible(
+                            child: Text(
+                              artist,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: colorScheme.outline,
                               ),
                             ),
-                          ],
-                        ),
-                    ],
-                  ),
+                          ),
+                        ],
+                      ),
+                  ],
                 ),
-                ...actions,
-                const SizedBox(width: 6),
-              ],
-            ),
+              ),
+              ...actions,
+              const SizedBox(width: 6),
+            ],
           ),
         ),
       ),
+    ),
+  );
+}
+
+class _LiveVideoBar extends StatefulWidget {
+  const _LiveVideoBar({
+    required this.ctr,
+    required this.meta,
+    required this.bottomInset,
+  });
+
+  final VideoDetailController ctr;
+  final LastVideo? meta;
+  final double bottomInset;
+
+  @override
+  State<_LiveVideoBar> createState() => _LiveVideoBarState();
+}
+
+class _LiveVideoBarState extends State<_LiveVideoBar> {
+  late final _player = widget.ctr.plPlayerController;
+  late PlayerStatus _status = _player.playerStatus;
+
+  @override
+  void initState() {
+    super.initState();
+    _player.addStatusLister(_onStatus);
+  }
+
+  @override
+  void dispose() {
+    _player.removeStatusLister(_onStatus);
+    super.dispose();
+  }
+
+  void _onStatus(PlayerStatus status) {
+    if (mounted) setState(() => _status = status);
+  }
+
+  void _togglePlay() {
+    if (_status.isPlaying) {
+      PlaybackStatsService.markUserPause();
+      _player.pause();
+    } else {
+      _player.play();
+    }
+  }
+
+  void _switchToAudio() {
+    final ctr = widget.ctr;
+    final meta = widget.meta;
+    final progressMs = _player.positionInMilliseconds;
+    PipOverlayService.close();
+    PlaybackBar.clearLastVideo();
+    if (ctr.videoType != VideoType.ugc) {
+      PageUtils.toVideoPage(
+        videoType: ctr.videoType,
+        aid: ctr.aid,
+        bvid: ctr.bvid,
+        cid: ctr.cid.value,
+        epId: ctr.epId,
+        seasonId: ctr.seasonId,
+        cover: meta?.cover ?? ctr.cover.value,
+        title: meta?.title,
+        progress: progressMs,
+        forceVideo: true,
+        extraArguments: const {'audioOnly': true},
+      );
+      return;
+    }
+    AudioPage.toAudioPage(
+      oid: ctr.aid,
+      subId: [ctr.cid.value],
+      itemType: 1,
+      from: PlaylistSource.UP_ARCHIVE,
+      bvid: ctr.bvid,
+      start: progressMs > 0 ? Duration(milliseconds: progressMs) : null,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = _player.videoPlayerController?.state;
+    final rawW = state?.width ?? 0;
+    final rawH = state?.height ?? 0;
+    final aspect = rawW > 0 && rawH > 0
+        ? rawW / rawH
+        : (widget.ctr.isVertical.value ? 9 / 16 : 16 / 9);
+    final thumbW = (52 * aspect).clamp(30.0, 92.0);
+
+    final Widget videoSurface;
+    if (_player.winNativeVideo) {
+      videoSurface = const ClipRRect(
+        borderRadius: BorderRadius.all(Radius.circular(6)),
+        child: WinNativeVideoHole(disableRasterCache: true),
+      );
+    } else {
+      final controller = _player.videoController;
+      final inner = controller == null
+          ? const SizedBox.shrink()
+          : FittedBox(
+              child: SimpleVideo(
+                controller: controller,
+                fill: Colors.black,
+              ),
+            );
+      videoSurface = _player.mediacodecEmbed
+          ? inner
+          : ClipRRect(
+              borderRadius: const BorderRadius.all(Radius.circular(6)),
+              child: inner,
+            );
+    }
+
+    final meta = widget.meta;
+    return _buildPlaybackBarCapsule(
+      context,
+      bottomInset: widget.bottomInset,
+      cover: SizedBox(width: thumbW, height: 52, child: videoSurface),
+      title: meta?.title ?? widget.ctr.bvid,
+      artist: meta?.upName,
+      avatar: meta?.upFace,
+      onTap: PipOverlayService.restore,
+      actions: [
+        IconButton(
+          tooltip: _status.isPlaying ? '暂停' : '播放',
+          icon: Icon(
+            _status.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+          ),
+          onPressed: _togglePlay,
+        ),
+        IconButton(
+          tooltip: '切换为音频收听',
+          icon: const Icon(Icons.queue_music_rounded),
+          onPressed: _switchToAudio,
+        ),
+        IconButton(
+          tooltip: '关闭',
+          icon: const Icon(Icons.close_rounded),
+          onPressed: () {
+            PipOverlayService.close();
+            PlaybackBar.clearLastVideo(immediate: true);
+          },
+        ),
+      ],
     );
   }
 }

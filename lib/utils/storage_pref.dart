@@ -1447,8 +1447,18 @@ abstract final class Pref {
 
   static bool get showAudioMiniPlayer =>
       _setting.get(SettingBoxKey.showAudioMiniPlayer, defaultValue: true);
-  static bool get showVideoMiniPlayer =>
-      _setting.get(SettingBoxKey.showVideoMiniPlayer, defaultValue: true);
+  /// 视频播放条模式：0=关闭，1=书签（退出释放），2=小窗（返回暂停，保缓存），3=小窗（保持原态，保缓存）
+  /// 兼容旧版布尔值：false -> 0，true -> 1
+  static int get videoMiniPlayerMode => switch (_setting.get(
+    SettingBoxKey.showVideoMiniPlayer,
+    defaultValue: 1,
+  )) {
+    final int v => v.clamp(0, 3),
+    true => 1,
+    _ => 0,
+  };
+
+  static bool get showVideoMiniPlayer => videoMiniPlayerMode > 0;
 
   static Set<int> get danmakuBlockType => Set<int>.from(
     _setting.get(SettingBoxKey.danmakuBlockType, defaultValue: const <int>{}),

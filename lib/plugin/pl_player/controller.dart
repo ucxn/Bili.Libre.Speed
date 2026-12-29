@@ -138,7 +138,7 @@ class PlPlayerController
   static Future<void>? flushDesktopVolume() {
     final raw = _desktopVolume;
     if (raw == null) return null;
-    final v = raw.toPrecision(3);
+    final v = (raw * 1000).round() / 1000;
     final box = GStorage.setting;
     if (v == 1.0) {
       return box.containsKey(SettingBoxKey.desktopVolume)

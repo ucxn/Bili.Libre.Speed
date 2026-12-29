@@ -43,12 +43,27 @@ List<SettingsModel> get audioSettings => [
     needReboot: true,
     onChanged: AudioFirstMode.onEnabledChanged,
   ),
-  SwitchModel(
+  NormalModel(
     title: '返回时自动进入应用内小窗',
     subtitle: '视频播放中按返回，视频缩成可拖动、可缩放的悬浮小窗，点小窗无缝回到视频页；暂停时照常退出。双指捏合或滚轮调大小，双击切换三档大小',
     leading: const Icon(Icons.picture_in_picture_alt_outlined),
-    setKey: SettingBoxKey.enableInAppPip,
-    defaultVal: Pref.enableInAppPip,
+    getTrailing: (_) => Obx(() {
+      _miniPipSync.value;
+      return IgnorePointer(
+        child: Switch(
+          value: Pref.enableInAppPip,
+          onChanged: (_) {},
+        ),
+      );
+    }),
+    onTap: (_, _) async {
+      final next = !Pref.enableInAppPip;
+      await GStorage.setting.put(SettingBoxKey.enableInAppPip, next);
+      if (next && Pref.videoMiniPlayerMode >= 2) {
+        await GStorage.setting.put(SettingBoxKey.showVideoMiniPlayer, 1);
+      }
+      _miniPipSync.value++;
+    },
   ),
   SwitchModel(
     title: '音频播放条',
@@ -58,13 +73,14 @@ List<SettingsModel> get audioSettings => [
     defaultVal: Pref.showAudioMiniPlayer,
     needReboot: true,
   ),
-  SwitchModel(
+  NormalModel(
     title: '视频播放条',
-    subtitle: '离开视频页后，在首页底栏上方显示一条：点主体回到该视频，点音符转为音频收听。关闭后不记录离开的视频',
     leading: const Icon(Icons.smart_display_outlined),
-    setKey: SettingBoxKey.showVideoMiniPlayer,
-    defaultVal: Pref.showVideoMiniPlayer,
-    needReboot: true,
+    getSubtitle: () {
+      _miniPipSync.value;
+      return '当前：${_videoMiniPlayerLabels[Pref.videoMiniPlayerMode]}';
+    },
+    onTap: _showVideoMiniPlayerDialog,
   ),
   SwitchModel(
     title: '启动时恢复底部播放条',
@@ -179,15 +195,57 @@ class AudioSettingsPage extends StatelessWidget {
     final settings = audioSettings;
     return SimpleScaffold(
       appBar: AppBar(title: const Text('特色播放~ 哥哥的播放器工具箱')),
-      body: ListView.builder(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
-        ),
-        itemCount: settings.length,
-        itemBuilder: (context, index) => settings[index].widget,
-      ),
+      body: Obx(() {
+        _miniPipSync.value;
+        return ListView.builder(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
+          ),
+          itemCount: settings.length,
+          itemBuilder: (context, index) => settings[index].widget,
+        );
+      }),
     );
   }
+}
+
+final _miniPipSync = 0.obs;
+
+const _videoMiniPlayerLabels = [
+  '关闭',
+  '书签（退出释放）',
+  '小窗（返回暂停，保缓存）',
+  '小窗（保持原态，保缓存）',
+];
+
+Future<void> _showVideoMiniPlayerDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  final oldMode = Pref.videoMiniPlayerMode;
+  final value = await showDialog<int>(
+    context: context,
+    builder: (context) => SelectDialog<int>(
+      title: '视频播放条',
+      value: oldMode,
+      values: const [
+        (0, '关闭'),
+        (1, '书签（退出释放）'),
+        (2, '小窗（返回暂停，保缓存）'),
+        (3, '小窗（保持原态，保缓存）'),
+      ],
+    ),
+  );
+  if (value == null || value == oldMode) return;
+  await GStorage.setting.put(SettingBoxKey.showVideoMiniPlayer, value);
+  if (value >= 2 && Pref.enableInAppPip) {
+    await GStorage.setting.put(SettingBoxKey.enableInAppPip, false);
+  }
+  if ((oldMode == 0) != (value == 0)) {
+    SmartDialog.showToast('重启生效');
+  }
+  _miniPipSync.value++;
+  setState();
 }
 
 const _minimizePipLabels = [
