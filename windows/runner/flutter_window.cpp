@@ -65,7 +65,61 @@ bool FlutterWindow::OnCreate() {
         result->NotImplemented();
       });
 
-  SetChildContent(flutter_controller_->view()->GetNativeWindow());
+  HWND flutter_hwnd = flutter_controller_->view()->GetNativeWindow();
+  SetChildContent(flutter_hwnd);
+  IDXGIAdapter* flutter_adapter =
+      flutter_controller_->view()->GetGraphicsAdapter();
+  mpv_video_host_.Init(GetHandle(), flutter_adapter);
+
+  win_video_host_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "org.brotech.pilibro/win_video_host",
+          &flutter::StandardMethodCodec::GetInstance());
+  win_video_host_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        if (call.method_name() == "attach") {
+          int64_t handle = 0;
+          if (const auto* i64 = std::get_if<int64_t>(call.arguments())) {
+            handle = *i64;
+          } else if (const auto* i32 = std::get_if<int32_t>(call.arguments())) {
+            handle = *i32;
+          }
+          result->Success(
+              flutter::EncodableValue(mpv_video_host_.Attach(handle)));
+          return;
+        }
+        if (call.method_name() == "detach") {
+          mpv_video_host_.Detach();
+          result->Success();
+          return;
+        }
+        if (call.method_name() == "setRect") {
+          if (const auto* list =
+                  std::get_if<flutter::EncodableList>(call.arguments());
+              list && list->size() == 4) {
+            auto to_int = [](const flutter::EncodableValue& v) -> int {
+              if (const auto* i32 = std::get_if<int32_t>(&v)) return *i32;
+              if (const auto* i64 = std::get_if<int64_t>(&v)) {
+                return static_cast<int>(*i64);
+              }
+              return 0;
+            };
+            mpv_video_host_.SetRect(to_int((*list)[0]), to_int((*list)[1]),
+                                    to_int((*list)[2]), to_int((*list)[3]));
+          }
+          result->Success();
+          return;
+        }
+        if (call.method_name() == "hide") {
+          mpv_video_host_.Hide();
+          result->Success();
+          return;
+        }
+        result->NotImplemented();
+      });
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
@@ -80,7 +134,9 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  mpv_video_host_.Destroy();
   if (flutter_controller_) {
+    win_video_host_channel_.reset();
     network_traffic_channel_.reset();
     flutter_controller_ = nullptr;
   }
@@ -135,6 +191,11 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   }
 
   switch (message) {
+    case WM_ERASEBKGND:
+      return 1;
+    case WM_DWMCOMPOSITIONCHANGED:
+      mpv_video_host_.OnDwmCompositionChanged();
+      return 0;
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();
       break;

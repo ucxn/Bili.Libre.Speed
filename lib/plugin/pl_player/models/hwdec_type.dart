@@ -1,6 +1,8 @@
 // mpv --hwdec=help
 import 'dart:io' show Platform;
 
+import 'package:bro_rotate/bro_rotate.dart' show OrientationPolicy;
+
 enum HwDecType {
   no('no', '启用软解'),
   auto('auto', '启用任意可用解码器'),
@@ -72,7 +74,9 @@ enum HwDecType {
   ].join(',');
 
   static final String kHwdec = Platform.isAndroid
-      ? embedWithFallback
+      ? (OrientationPolicy.supportsProposedRotation
+            ? embedWithFallback
+            : androidDefault)
       : Platform.isWindows
       ? windowsDefault
       : [auto.hwdec, no.hwdec].join(',');

@@ -9,6 +9,7 @@ project(runner LANGUAGES CXX)
 add_executable(${BINARY_NAME} WIN32
   "flutter_window.cpp"
   "main.cpp"
+  "mpv_video_host.cpp"
   "network_traffic_meter.cpp"
   "pc_check.cpp"
   "utils.cpp"
@@ -38,7 +39,7 @@ target_compile_definitions(${BINARY_NAME} PRIVATE
 # Add dependency libraries and include directories. Add any application-specific
 # dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
-target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
+target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib" "d3d11.lib" "dcomp.lib")
 target_link_libraries(${BINARY_NAME} PRIVATE "iphlpapi.lib" "ws2_32.lib" "dxgi.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 

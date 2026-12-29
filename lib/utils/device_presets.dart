@@ -156,8 +156,6 @@ abstract final class DevicePresets {
           FullScreenAllowedOrientation.all.index,
       SettingBoxKey.advancedExitOrientationMode:
           ExitOrientationMode.restoreApp.index,
-      if (Platform.isAndroid)
-        SettingBoxKey.hardwareDecoding: HwDecType.embedWithFallback,
     },
     applyNow: applyNow,
     slot: slot,

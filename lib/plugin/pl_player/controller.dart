@@ -41,6 +41,7 @@ import 'package:PiliBro/utils/android/android_helper.dart';
 import 'package:PiliBro/utils/android/bindings.g.dart';
 import 'package:PiliBro/utils/asset_utils.dart';
 import 'package:PiliBro/utils/connectivity_utils.dart';
+import 'package:PiliBro/utils/desktop/win_video_host.dart';
 import 'package:PiliBro/utils/desktop/window_controller.dart';
 import 'package:PiliBro/utils/device_utils.dart';
 import 'package:PiliBro/utils/duration_utils.dart';
@@ -214,6 +215,10 @@ class PlPlayerController
 
   /// [videoController] instance of Player
   VideoController? get videoController => _videoController;
+
+  bool _winNativeVideo = false;
+  bool get winNativeVideo => _winNativeVideo;
+  bool get hasVideoOutput => _videoController != null || _winNativeVideo;
 
   bool isMuted = false;
 
@@ -1940,8 +1945,16 @@ class PlPlayerController
     if (Pref.decoderFramedrop) opt['framedrop'] = 'decoder+vo';
     if (!Pref.hrSeek) opt['hr-seek'] = 'no';
 
+    final tryWinDirect = Platform.isWindows && enableHardwareRender;
+    if (tryWinDirect) {
+      opt['vid'] = 'auto';
+      opt['hwdec'] = hwdec;
+      opt['keepaspect'] = 'yes';
+    }
+
     final player = await Player.create(
       configuration: PlayerConfiguration(
+        vo: tryWinDirect ? 'libmpv' : null,
         logLevel: kDebugMode ? .warn : .error,
         options: opt,
       ),
@@ -1955,25 +1968,32 @@ class PlPlayerController
 
     assert(_videoController == null);
 
-    _videoController = await VideoController.create(
-      player,
-      configuration: VideoControllerConfiguration(
-        width: Platform.isWindows
-            ? (enableHardwareRender && !_hasKnownVideoOutputSize
-                  ? 1
-                  : (_hasKnownVideoOutputSize ? width : null))
-            : null,
-        height: Platform.isWindows
-            ? (enableHardwareRender && !_hasKnownVideoOutputSize
-                  ? 1
-                  : (_hasKnownVideoOutputSize ? height : null))
-            : null,
-        enableHardwareAcceleration: enableHardwareRender,
-        androidAttachSurfaceAfterVideoParameters: false,
-        vo: mediacodecEmbed || dolbyPassthrough ? 'mediacodec_embed' : null,
-        hwdec: mediacodecEmbed || dolbyPassthrough ? 'mediacodec' : hwdec,
-      ),
-    );
+    _winNativeVideo =
+        tryWinDirect && await WinVideoHost.attach(await player.handle);
+
+    if (_winNativeVideo) {
+      _syncWinNativeVideoFit(videoFit.value, player);
+    } else {
+      _videoController = await VideoController.create(
+        player,
+        configuration: VideoControllerConfiguration(
+          width: Platform.isWindows
+              ? (enableHardwareRender && !_hasKnownVideoOutputSize
+                    ? 1
+                    : (_hasKnownVideoOutputSize ? width : null))
+              : null,
+          height: Platform.isWindows
+              ? (enableHardwareRender && !_hasKnownVideoOutputSize
+                    ? 1
+                    : (_hasKnownVideoOutputSize ? height : null))
+              : null,
+          enableHardwareAcceleration: enableHardwareRender,
+          androidAttachSurfaceAfterVideoParameters: false,
+          vo: mediacodecEmbed || dolbyPassthrough ? 'mediacodec_embed' : null,
+          hwdec: mediacodecEmbed || dolbyPassthrough ? 'mediacodec' : hwdec,
+        ),
+      );
+    }
 
     if (Platform.isAndroid) {
       // Avoid sizing the surface using mpv's idle window between media loads.
@@ -2172,7 +2192,7 @@ class PlPlayerController
     assert(_subscriptions == null);
     final stream = player.stream;
     _subscriptions = [
-      if (Platform.isWindows && enableHardwareRender)
+      if (Platform.isWindows && enableHardwareRender && !_winNativeVideo)
         stream.videoParams.listen((params) {
           final dw = params.dw;
           final dh = params.dh;
@@ -2438,20 +2458,21 @@ class PlPlayerController
               });
             },
           );
+        } else if (mediacodecEmbed &&
+            _embedWithFallback &&
+            (event.startsWith('Could not open codec') ||
+                event.startsWith('amediacodec:'))) {
+          // 预设写入的直通解不了：改回普通硬解列表，下次进视频生效
+          GStorage.setting.put(
+            SettingBoxKey.hardwareDecoding,
+            HwDecType.androidDefault,
+          );
+          SmartDialog.showToast(
+            '直通解码失败，已改回常规渲染，退出视频重新进入即可播放',
+            displayTime: const Duration(seconds: 4),
+          );
         } else if (event.startsWith('Could not open codec')) {
-          if (mediacodecEmbed && _embedWithFallback) {
-            // 预设写入的直通解不了：改回普通硬解列表，下次进视频生效
-            GStorage.setting.put(
-              SettingBoxKey.hardwareDecoding,
-              HwDecType.androidDefault,
-            );
-            SmartDialog.showToast(
-              '直通解码失败，已改回常规渲染，退出视频重新进入即可播放',
-              displayTime: const Duration(seconds: 4),
-            );
-          } else {
-            SmartDialog.showToast('解码器打开失败：$event，按硬解列表尝试下一项');
-          }
+          SmartDialog.showToast('解码器打开失败：$event，按硬解列表尝试下一项');
         } else if (!onlyPlayAudio.value) {
           // A damaged/partial access unit is an FFmpeg decoder diagnostic,
           // not a Dart crash. Do not send its full signed playlist to Catcher.
@@ -2733,7 +2754,40 @@ class PlPlayerController
   /// Toggle Change the videofit accordingly
   void toggleVideoFit(VideoFitType value) {
     _prefFit = videoFit.value = value;
+    _syncWinNativeVideoFit(value);
     video.put(VideoBoxKey.cacheVideoFit, value.index);
+  }
+
+  void _syncWinNativeVideoFit(VideoFitType fit, [Player? target]) {
+    final pp = target ?? _videoPlayerController;
+    if (!_winNativeVideo || pp == null) return;
+    switch (fit) {
+      case VideoFitType.fill:
+        pp
+          ..setProperty('keepaspect', 'no')
+          ..setProperty('panscan', '0')
+          ..setProperty('video-aspect-override', '-1');
+      case VideoFitType.cover:
+        pp
+          ..setProperty('keepaspect', 'yes')
+          ..setProperty('panscan', '1')
+          ..setProperty('video-aspect-override', '-1');
+      case VideoFitType.ratio_4x3:
+        pp
+          ..setProperty('keepaspect', 'yes')
+          ..setProperty('panscan', '0')
+          ..setProperty('video-aspect-override', '4:3');
+      case VideoFitType.ratio_16x9:
+        pp
+          ..setProperty('keepaspect', 'yes')
+          ..setProperty('panscan', '0')
+          ..setProperty('video-aspect-override', '16:9');
+      default:
+        pp
+          ..setProperty('keepaspect', 'yes')
+          ..setProperty('panscan', '0')
+          ..setProperty('video-aspect-override', '-1');
+    }
   }
 
   /// 读取fit
@@ -2744,6 +2798,7 @@ class PlPlayerController
     } else {
       videoFit.value = _prefFit;
     }
+    _syncWinNativeVideoFit(videoFit.value);
   }
 
   /// 设置后台播放
@@ -3839,9 +3894,15 @@ class PlPlayerController
     PlaybackStatsService.endMedia(
       _videoPlayerController?.state.position ?? Duration.zero,
     );
-    _videoPlayerController?.dispose();
+    final oldPlayer = _videoPlayerController;
     _videoPlayerController = null;
     _videoController = null;
+    if (_winNativeVideo) {
+      _winNativeVideo = false;
+      unawaited(WinVideoHost.detach().whenComplete(() => oldPlayer?.dispose()));
+    } else {
+      oldPlayer?.dispose();
+    }
     _instance = null;
     videoPlayerServiceHandler?.clear();
   }

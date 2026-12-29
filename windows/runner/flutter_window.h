@@ -8,6 +8,7 @@
 
 #include <memory>
 
+#include "mpv_video_host.h"
 #include "win32_window.h"
 
 inline UINT ActivateWindowMessage() {
@@ -38,6 +39,9 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       network_traffic_channel_;
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      win_video_host_channel_;
+  MpvVideoHost mpv_video_host_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

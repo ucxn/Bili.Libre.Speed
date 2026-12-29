@@ -57,6 +57,7 @@ import 'package:PiliBro/services/playback_focus.dart';
 import 'package:PiliBro/services/playback_stats_service.dart';
 import 'package:PiliBro/utils/android/bindings.g.dart';
 import 'package:PiliBro/utils/cache_manager.dart';
+import 'package:PiliBro/utils/desktop/win_video_host.dart';
 import 'package:PiliBro/utils/desktop/window_controller.dart';
 import 'package:PiliBro/utils/duration_utils.dart';
 import 'package:PiliBro/utils/extension/num_ext.dart';
@@ -1885,21 +1886,17 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
             child: fixedProgress ? ClipRect(child: danmaku) : danmaku,
           ),
 
-        if (!isLive)
+        if (!isLive && plPlayerController.videoController != null)
           Positioned.fill(
             child: IgnorePointer(
               ignoring: !plPlayerController.enableDragSubtitle,
               child: Obx(
-                () {
-                  final controller = plPlayerController.videoController;
-                  if (controller == null) return const SizedBox.shrink();
-                  return SubtitleView(
-                    controller: controller,
-                    configuration: plPlayerController.subtitleConfig.value,
-                    enableDragSubtitle: plPlayerController.enableDragSubtitle,
-                    onUpdatePadding: plPlayerController.onUpdatePadding,
-                  );
-                },
+                () => SubtitleView(
+                  controller: plPlayerController.videoController!,
+                  configuration: plPlayerController.subtitleConfig.value,
+                  enableDragSubtitle: plPlayerController.enableDragSubtitle,
+                  onUpdatePadding: plPlayerController.onUpdatePadding,
+                ),
               ),
             ),
           ),
@@ -2569,11 +2566,12 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   }
 
   Widget get _videoWidget {
+    final winNative = plPlayerController.winNativeVideo;
     return Container(
       clipBehavior: .none,
       width: maxWidth,
       height: maxHeight,
-      color: widget.fill,
+      color: winNative ? null : widget.fill,
       child: Obx(
         () => MouseInteractiveViewer(
           scaleEnabled: !plPlayerController.controlsLock.value,
@@ -2599,29 +2597,36 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
           panAxis: .aligned,
           transformationController: _transformationController,
           childKey: _videoKey,
-          child: RepaintBoundary(
-            key: _videoKey,
-            child: Obx(
-              () {
-                final videoFit = plPlayerController.videoFit.value;
-                final controller = plPlayerController.videoController;
-                if (controller == null) return const SizedBox.shrink();
-                return Transform.flip(
-                  flipX: plPlayerController.flipX.value,
-                  flipY: plPlayerController.flipY.value,
-                  child: FittedBox(
-                    fit: videoFit.boxFit,
-                    alignment: widget.alignment,
-                    child: SimpleVideo(
-                      controller: controller,
-                      fill: widget.fill,
-                      aspectRatio: videoFit.aspectRatio,
-                    ),
+          child: winNative
+              ? SizedBox(
+                  key: _videoKey,
+                  width: maxWidth,
+                  height: maxHeight,
+                  child: const WinNativeVideoHole(),
+                )
+              : RepaintBoundary(
+                  key: _videoKey,
+                  child: Obx(
+                    () {
+                      final videoFit = plPlayerController.videoFit.value;
+                      final controller = plPlayerController.videoController;
+                      if (controller == null) return const SizedBox.shrink();
+                      return Transform.flip(
+                        flipX: plPlayerController.flipX.value,
+                        flipY: plPlayerController.flipY.value,
+                        child: FittedBox(
+                          fit: videoFit.boxFit,
+                          alignment: widget.alignment,
+                          child: SimpleVideo(
+                            controller: controller,
+                            fill: widget.fill,
+                            aspectRatio: videoFit.aspectRatio,
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
-          ),
+                ),
         ),
       ),
     );
