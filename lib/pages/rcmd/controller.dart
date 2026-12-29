@@ -29,6 +29,9 @@ class _Feed {
   final RcmdAppCursor? cursor;
   final buffer = Queue<BaseRcmdVideoItemModel>();
 
+  /// 正在飞行中的请求，避免同一路重复并发拉取
+  Future<LoadingState<List<BaseRcmdVideoItemModel>>>? inflight;
+
   /// 平滑加权轮转的当前值
   int current = 0;
 
@@ -40,9 +43,11 @@ class RcmdController extends CommonListController {
   late bool enableSaveLastData = Pref.enableSaveLastData;
   late List<_Feed> _feeds = _parse(Pref.rcmdSources);
 
-  // 混合推荐每批条数与跨页去重
+  // 混合推荐每批条数、首屏起跑门槛与跨页去重
   static const _batch = 20;
+  static const _minReady = 8;
   final _seen = <int>{};
+  int _gen = 0;
 
   int? lastRefreshAt;
   late bool savedRcmdTip = Pref.savedRcmdTip;
@@ -173,6 +178,35 @@ class RcmdController extends CommonListController {
     }
   }
 
+  Future<LoadingState<List<BaseRcmdVideoItemModel>>> _kick(
+    _Feed feed,
+    int gen,
+  ) {
+    late final Future<LoadingState<List<BaseRcmdVideoItemModel>>> task;
+    task = _fetch(feed, feed.fetched)
+        .onError<Object>((e, s) {
+          showCdnSwitchToast(
+            '推荐出错：$e',
+            style: CdnToastStyle.error,
+            displayTime: const Duration(seconds: 5),
+          );
+          Utils.reportError(e, s);
+          return Error('$e');
+        })
+        .then((res) {
+          if (gen == _gen) {
+            if (identical(feed.inflight, task)) feed.inflight = null;
+            if (res case Success(:final response)) {
+              feed
+                ..buffer.addAll(response)
+                ..fetched += 1;
+            }
+          }
+          return res;
+        });
+    return feed.inflight = task;
+  }
+
   Future<LoadingState> _loadRcmd() async {
     if (_feeds.length == 1) {
       return switch (await _fetch(_feeds.first, page)) {
@@ -182,41 +216,46 @@ class RcmdController extends CommonListController {
         final other => other,
       };
     }
+    final gen = page == 0 ? ++_gen : _gen;
     if (page == 0) {
       _seen.clear();
       for (final feed in _feeds) {
         feed
           ..buffer.clear()
+          ..inflight = null
           ..current = 0
           ..fetched = 0;
       }
     }
-    // 缓冲不足一批的端才请求；一端失败就只用其余几端
-    final hungry = [
-      for (final feed in _feeds)
-        if (feed.buffer.length < _batch) feed,
-    ];
-    final results = await Future.wait([
-      for (final feed in hungry)
-        _fetch(feed, feed.fetched).onError<Object>((e, s) {
-          showCdnSwitchToast(
-            '推荐出错：$e',
-            style: CdnToastStyle.error,
-            displayTime: const Duration(seconds: 5),
-          );
-          Utils.reportError(e, s);
-          return Error('$e');
-        }),
-    ]);
-    LoadingState? error;
-    for (var i = 0; i < hungry.length; i++) {
-      if (results[i] case Success(:final response)) {
-        hungry[i]
-          ..buffer.addAll(response)
-          ..fetched += 1;
-      } else {
-        error ??= results[i];
+    // 只为余量低于本批权重份额且未在请求中的端补货，不阻塞已有库存
+    final totalWeight = _feeds.fold(0, (sum, f) => sum + f.weight);
+    var buffered = 0;
+    final pending = <Future<LoadingState<List<BaseRcmdVideoItemModel>>>>[];
+    for (final feed in _feeds) {
+      buffered += feed.buffer.length;
+      final quota = (_batch * feed.weight + totalWeight - 1) ~/ totalWeight;
+      if (feed.buffer.length < quota) {
+        pending.add(feed.inflight ?? _kick(feed, gen));
+      } else if (feed.inflight case final task?) {
+        pending.add(task);
       }
+    }
+    // 库存不足首屏时只等最快一路有货即上屏，其余各路后台继续进池
+    LoadingState? error;
+    if (buffered < _minReady && pending.isNotEmpty) {
+      final done = Completer<void>();
+      var left = pending.length;
+      for (final task in pending) {
+        task.then((res) {
+          if (res case Success(:final response)) {
+            if (response.isNotEmpty && !done.isCompleted) done.complete();
+          } else {
+            error ??= res;
+          }
+          if (--left == 0 && !done.isCompleted) done.complete();
+        });
+      }
+      await done.future;
     }
     // 平滑加权轮转：每出一张，有货的各端加上自己的权重，最大的出牌并减去这些权重之和
     final list = <BaseRcmdVideoItemModel>[];
@@ -234,7 +273,8 @@ class RcmdController extends CommonListController {
       final item = next.buffer.removeFirst();
       if (_seen.add(item.aid ?? 0)) list.add(item);
     }
-    return list.isEmpty && error != null ? error : Success(list);
+    if (list.isEmpty && error != null) return error!;
+    return Success(list);
   }
 
   @override
