@@ -1891,14 +1891,17 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
           Positioned.fill(
             child: IgnorePointer(
               ignoring: !plPlayerController.enableDragSubtitle,
-              child: Obx(
-                () => _PlayerSubtitleView(
-                  player: plPlayerController.videoPlayerController!,
-                  configuration: plPlayerController.subtitleConfig.value,
+              child: Obx(() {
+                final config = plPlayerController.subtitleConfig.value;
+                final player = plPlayerController.videoPlayerController;
+                if (player == null) return const SizedBox.shrink();
+                return _PlayerSubtitleView(
+                  player: player,
+                  configuration: config,
                   enableDragSubtitle: plPlayerController.enableDragSubtitle,
                   onUpdatePadding: plPlayerController.onUpdatePadding,
-                ),
-              ),
+                );
+              }),
             ),
           ),
 

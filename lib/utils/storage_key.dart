@@ -126,6 +126,7 @@ abstract final class SettingBoxKey {
       showBatteryLevel = 'showBatteryLevel',
       playerVolume = 'playerVolume',
       maxVolume = 'maxVolume',
+      desktopVolume = 'desktopVolume',
       vivoFixedVolume = 'vivoFixedVolume',
       audioLogKeepCycles = 'audioLogKeepCycles',
       restorePlaybackBarOnLaunch = 'restorePlaybackBarOnLaunch',

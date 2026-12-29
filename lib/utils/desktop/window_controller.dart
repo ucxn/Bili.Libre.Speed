@@ -165,6 +165,7 @@ class WindowController {
       await PlaybackStatsService.flush();
       await PlaybackArchiveService.waitForMaintenance();
       await TrafficStatsService.instance.dispose();
+      await PlPlayerController.flushDesktopVolume();
       await GStorage.close();
       TrayController.instance.dispose();
     }().timeout(_closeCleanupTimeout, onTimeout: () {}).catchError((_) {});

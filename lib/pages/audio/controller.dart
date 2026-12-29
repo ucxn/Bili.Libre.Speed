@@ -182,7 +182,7 @@ class AudioController extends GetxController
 
   double? _lastVolume;
   late final RxDouble desktopVolume = RxDouble(
-    PlPlayerController.instance?.volume.value ?? 1.0,
+    PlatformUtils.isDesktop ? PlPlayerController.getDesktopVolume() : 1.0,
   );
 
   Timer? _statusTimer;
@@ -214,6 +214,9 @@ class AudioController extends GetxController
       _lastVolume = null;
     }
     desktopVolume.value = volume;
+    if (PlatformUtils.isDesktop) {
+      PlPlayerController.setDesktopVolumeMemory(volume);
+    }
     setVolumeCapped(player, volume);
   }
 
@@ -720,10 +723,12 @@ class AudioController extends GetxController
       return;
     }
     // >100% 的音量走 af 增益+限幅，避免直接放大 mpv volume 导致削波
-    await setVolumeCapped(
-      player,
-      PlatformUtils.isDesktop ? desktopVolume.value : Pref.playerVolume * 0.01,
-    );
+    final initVolume = PlatformUtils.isDesktop
+        ? desktopVolume.value
+        : Pref.playerVolume * 0.01;
+    if (initVolume != 1.0) {
+      await setVolumeCapped(player, initVolume);
+    }
     final stream = player!.stream;
     _subscriptions = [
       stream.position.listen((position) {

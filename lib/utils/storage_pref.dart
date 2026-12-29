@@ -1954,6 +1954,9 @@ abstract final class Pref {
   static double get maxVolume => // desktop
       _setting.get(SettingBoxKey.maxVolume, defaultValue: 1.0);
 
+  static double get desktopVolume => // desktop
+      _setting.get(SettingBoxKey.desktopVolume, defaultValue: 1.0);
+
   // 只在 vivo 上读；默认按上游的判断，Android 16 起才开
   static bool get vivoFixedVolume => _setting.get(
     SettingBoxKey.vivoFixedVolume,

@@ -120,8 +120,39 @@ class PlPlayerController
   final RxDouble _playbackSpeed = Pref.playSpeedDefault.obs;
   late final RxDouble _longPressSpeed = Pref.longPressSpeedDefault.obs;
 
+  static double? _desktopVolume;
+
+  static double getDesktopVolume([double? max]) {
+    final m = max ?? Pref.maxVolume;
+    final v = _desktopVolume;
+    if (v != null) return v > m ? m : v;
+    final saved = Pref.desktopVolume;
+    if (saved == 1.0 && m >= 1.0) return _desktopVolume = 1.0;
+    return _desktopVolume = saved > m ? m : saved;
+  }
+
+  static void setDesktopVolumeMemory(double volume) {
+    _desktopVolume = volume;
+  }
+
+  static Future<void>? flushDesktopVolume() {
+    final raw = _desktopVolume;
+    if (raw == null) return null;
+    final v = raw.toPrecision(3);
+    final box = GStorage.setting;
+    if (v == 1.0) {
+      return box.containsKey(SettingBoxKey.desktopVolume)
+          ? box.delete(SettingBoxKey.desktopVolume)
+          : null;
+    }
+    if (box.get(SettingBoxKey.desktopVolume) == v) return null;
+    return box.put(SettingBoxKey.desktopVolume, v);
+  }
+
   final double maxVolume = PlatformUtils.isDesktop ? Pref.maxVolume : 1.0;
-  late final RxDouble volume = RxDouble(maxVolume < 1.0 ? maxVolume : 1.0);
+  late final RxDouble volume = RxDouble(
+    PlatformUtils.isDesktop ? getDesktopVolume(maxVolume) : 1.0,
+  );
   final setSystemBrightness = Pref.setSystemBrightness;
 
   final RxDouble brightness = (-1.0).obs;
@@ -1963,10 +1994,12 @@ class PlPlayerController
     );
 
     // >100% 的音量走 af 增益+限幅，避免直接放大 mpv volume 导致削波
-    await setVolumeCapped(
-      player,
-      PlatformUtils.isMobile ? Pref.playerVolume * 0.01 : volume.value,
-    );
+    final initVolume = PlatformUtils.isMobile
+        ? Pref.playerVolume * 0.01
+        : volume.value;
+    if (initVolume != 1.0) {
+      await setVolumeCapped(player, initVolume);
+    }
 
     assert(_videoController == null);
 
@@ -2731,6 +2764,7 @@ class PlPlayerController
       this.volume.value = volume;
       try {
         if (PlatformUtils.isDesktop) {
+          _desktopVolume = volume;
           _pendingDesktopVolume = volume;
           await _flushDesktopVolume();
         } else {
