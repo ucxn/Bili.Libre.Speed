@@ -1829,9 +1829,10 @@ class PlPlayerController
 
       if (_playerCount == 0) {
         _removeListeners();
-        _videoPlayerController?.dispose();
+        final oldPlayer = _videoPlayerController;
         _videoPlayerController = null;
         _videoController = null;
+        _disposePlayer(oldPlayer);
         return;
       }
 
@@ -1945,7 +1946,7 @@ class PlPlayerController
     if (Pref.decoderFramedrop) opt['framedrop'] = 'decoder+vo';
     if (!Pref.hrSeek) opt['hr-seek'] = 'no';
 
-    final tryWinDirect = Platform.isWindows && enableHardwareRender;
+    final tryWinDirect = Platform.isWindows && Pref.winDirectOutput;
     if (tryWinDirect) {
       opt['vid'] = 'auto';
       opt['hwdec'] = hwdec;
@@ -1969,7 +1970,7 @@ class PlPlayerController
     assert(_videoController == null);
 
     _winNativeVideo =
-        tryWinDirect && await WinVideoHost.attach(await player.handle);
+        tryWinDirect && await WinVideoHost.attach(player.handle);
 
     if (_winNativeVideo) {
       _syncWinNativeVideoFit(videoFit.value, player);
@@ -2040,9 +2041,9 @@ class PlPlayerController
       player = await _initPlayer();
       if (_playerCount == 0) {
         _removeListeners();
-        player.dispose();
-        player = null;
         _videoController = null;
+        _disposePlayer(player);
+        player = null;
         return;
       }
       _videoPlayerController = player;
@@ -3897,14 +3898,18 @@ class PlPlayerController
     final oldPlayer = _videoPlayerController;
     _videoPlayerController = null;
     _videoController = null;
+    _disposePlayer(oldPlayer);
+    _instance = null;
+    videoPlayerServiceHandler?.clear();
+  }
+
+  void _disposePlayer(Player? oldPlayer) {
     if (_winNativeVideo) {
       _winNativeVideo = false;
       unawaited(WinVideoHost.detach().whenComplete(() => oldPlayer?.dispose()));
     } else {
       oldPlayer?.dispose();
     }
-    _instance = null;
-    videoPlayerServiceHandler?.clear();
   }
 
   static void updatePlayCount() {

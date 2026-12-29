@@ -1442,6 +1442,9 @@ abstract final class Pref {
   static bool get enableHA =>
       _setting.get(SettingBoxKey.enableHA, defaultValue: true);
 
+  static bool get winDirectOutput =>
+      _setting.get(SettingBoxKey.winDirectOutput, defaultValue: true);
+
   static bool get showAudioMiniPlayer =>
       _setting.get(SettingBoxKey.showAudioMiniPlayer, defaultValue: true);
   static bool get showVideoMiniPlayer =>

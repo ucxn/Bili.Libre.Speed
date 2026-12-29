@@ -5,6 +5,7 @@ import 'package:PiliBro/pages/video/controller.dart';
 import 'package:PiliBro/plugin/pl_player/models/play_status.dart';
 import 'package:PiliBro/services/playback_stats_service.dart';
 import 'package:PiliBro/services/service_locator.dart';
+import 'package:PiliBro/utils/desktop/win_video_host.dart';
 import 'package:PiliBro/utils/platform_utils.dart';
 import 'package:PiliBro/utils/storage.dart';
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
@@ -221,8 +222,11 @@ class _PipWindowState extends State<_PipWindow> {
               ? (_) => setState(() => _showControls = false)
               : null,
           child: Material(
-            color: Colors.black,
-            elevation: 8,
+            type: _player.winNativeVideo
+                ? MaterialType.transparency
+                : MaterialType.canvas,
+            color: _player.winNativeVideo ? null : Colors.black,
+            elevation: _player.winNativeVideo ? 0 : 8,
             borderRadius: const BorderRadius.all(Radius.circular(12)),
             clipBehavior: Clip.antiAlias,
             child: Stack(
@@ -248,16 +252,19 @@ class _PipWindowState extends State<_PipWindow> {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      Builder(builder: (_) {
-                        final controller = _player.videoController;
-                        if (controller == null) return const SizedBox.shrink();
-                        return FittedBox(
-                          child: SimpleVideo(
-                            controller: controller,
-                            fill: Colors.black,
-                          ),
-                        );
-                      }),
+                      if (_player.winNativeVideo)
+                        const WinNativeVideoHole(disableRasterCache: true)
+                      else
+                        Builder(builder: (_) {
+                          final controller = _player.videoController;
+                          if (controller == null) return const SizedBox.shrink();
+                          return FittedBox(
+                            child: SimpleVideo(
+                              controller: controller,
+                              fill: Colors.black,
+                            ),
+                          );
+                        }),
                       if (_showControls)
                         const ColoredBox(color: Colors.black38),
                     ],

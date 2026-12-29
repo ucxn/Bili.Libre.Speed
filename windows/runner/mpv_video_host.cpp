@@ -7,6 +7,8 @@
 
 namespace {
 
+constexpr wchar_t kVideoHostClassName[] = L"PiliBroMpvVideoHost";
+
 // Minimal libmpv render API ABI (resolved dynamically from already-loaded
 // libmpv-2.dll to avoid build-time header/link coupling).
 constexpr int kMpvRenderParamInvalid = 0;
@@ -67,38 +69,30 @@ struct MpvRenderApi {
 
 MpvRenderApi g_mpv;
 
-struct AccentPolicy {
-  int accent_state;
-  int accent_flags;
-  int gradient_color;
-  int animation_id;
-};
-
-struct WindowCompositionAttribData {
-  int attrib;
-  void* pv_data;
-  size_t cb_data;
-};
-
-using FnSetWindowCompositionAttribute =
-    BOOL(WINAPI*)(HWND, WindowCompositionAttribData*);
-
 void EnableTransparentComposition(HWND hwnd) {
   if (!hwnd) return;
-  const MARGINS margins = {-1, -1, -1, -1};
-  ::DwmExtendFrameIntoClientArea(hwnd, &margins);
+  // Empty blur region enables per-pixel alpha transparency through the client
+  // area on Windows 10/11 without blur cost or frosted-grey DWM glass, while
+  // keeping the standard titlebar and frame intact.
+  HRGN region = ::CreateRectRgn(0, 0, -1, -1);
+  DWM_BLURBEHIND bb{};
+  bb.dwFlags = DWM_BB_ENABLE | DWM_BB_BLURREGION;
+  bb.fEnable = TRUE;
+  bb.hRgnBlur = region;
+  ::DwmEnableBlurBehindWindow(hwnd, &bb);
+  if (region) ::DeleteObject(region);
+}
 
-  if (HMODULE user32 = ::GetModuleHandleW(L"user32.dll")) {
-    auto set_wca = reinterpret_cast<FnSetWindowCompositionAttribute>(
-        ::GetProcAddress(user32, "SetWindowCompositionAttribute"));
-    if (set_wca) {
-      // WCA_ACCENT_POLICY (19), ACCENT_ENABLE_TRANSPARENTGRADIENT (2),
-      // GradientColor = 0x00000000 (fully transparent, clears grey glass).
-      AccentPolicy policy = {2, 2, 0x00000000, 0};
-      WindowCompositionAttribData data = {19, &policy, sizeof(policy)};
-      set_wca(hwnd, &data);
-    }
-  }
+void RegisterVideoHostClass(HINSTANCE hinst) {
+  static bool registered = false;
+  if (registered) return;
+  WNDCLASSEXW wc{};
+  wc.cbSize = sizeof(wc);
+  wc.lpfnWndProc = ::DefWindowProcW;
+  wc.hInstance = hinst;
+  wc.lpszClassName = kVideoHostClassName;
+  ::RegisterClassExW(&wc);
+  registered = true;
 }
 
 }  // namespace
@@ -107,11 +101,34 @@ MpvVideoHost::~MpvVideoHost() {
   Destroy();
 }
 
-bool MpvVideoHost::Init(HWND parent_hwnd, IDXGIAdapter* flutter_adapter) {
+void MpvVideoHost::SetHostWindow(HWND parent_hwnd,
+                                 IDXGIAdapter* flutter_adapter) {
   parent_hwnd_ = parent_hwnd;
+  flutter_adapter_ = flutter_adapter;
+}
+
+bool MpvVideoHost::EnsureInitialized() {
+  if (initialized_) return true;
   if (!parent_hwnd_) return false;
 
   EnableTransparentComposition(parent_hwnd_);
+
+  HINSTANCE hinst = ::GetModuleHandleW(nullptr);
+  RegisterVideoHostClass(hinst);
+
+  // Unowned borderless popup window: allows SetWindowPos(video_hwnd_,
+  // parent_hwnd_, ...) to lock it strictly BEHIND the Flutter window in Z-order
+  // (owned windows are forced above their owner by Win32).
+  video_hwnd_ = ::CreateWindowExW(
+      WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT |
+          WS_EX_NOREDIRECTIONBITMAP,
+      kVideoHostClassName, L"", WS_POPUP, 0, 0, 2, 2, nullptr, nullptr, hinst,
+      nullptr);
+  if (!video_hwnd_) {
+    std::cerr << "MpvVideoHost: CreateWindowExW failed err="
+              << ::GetLastError() << std::endl;
+    return false;
+  }
 
   const D3D_FEATURE_LEVEL levels[] = {
       D3D_FEATURE_LEVEL_11_1,
@@ -120,12 +137,14 @@ bool MpvVideoHost::Init(HWND parent_hwnd, IDXGIAdapter* flutter_adapter) {
       D3D_FEATURE_LEVEL_10_0,
   };
   D3D_DRIVER_TYPE driver_type =
-      flutter_adapter ? D3D_DRIVER_TYPE_UNKNOWN : D3D_DRIVER_TYPE_HARDWARE;
+      flutter_adapter_ ? D3D_DRIVER_TYPE_UNKNOWN : D3D_DRIVER_TYPE_HARDWARE;
 
   HRESULT hr = ::D3D11CreateDevice(
-      flutter_adapter, driver_type, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
-      levels, static_cast<UINT>(std::size(levels)), D3D11_SDK_VERSION,
+      flutter_adapter_.Get(), driver_type, nullptr,
+      D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels,
+      static_cast<UINT>(std::size(levels)), D3D11_SDK_VERSION,
       d3d11_device_.GetAddressOf(), nullptr, d3d11_context_.GetAddressOf());
+  flutter_adapter_.Reset();
   if (FAILED(hr)) {
     std::cerr << "MpvVideoHost: D3D11CreateDevice failed hr=0x" << std::hex
               << hr << std::dec << std::endl;
@@ -151,8 +170,7 @@ bool MpvVideoHost::Init(HWND parent_hwnd, IDXGIAdapter* flutter_adapter) {
     return false;
   }
 
-  // topmost = FALSE places this visual strictly BELOW child HWNDs (FLUTTERVIEW).
-  hr = dcomp_device_->CreateTargetForHwnd(parent_hwnd_, FALSE, &dcomp_target_);
+  hr = dcomp_device_->CreateTargetForHwnd(video_hwnd_, TRUE, &dcomp_target_);
   if (FAILED(hr)) {
     std::cerr << "MpvVideoHost: CreateTargetForHwnd failed hr=0x" << std::hex
               << hr << std::dec << std::endl;
@@ -163,7 +181,6 @@ bool MpvVideoHost::Init(HWND parent_hwnd, IDXGIAdapter* flutter_adapter) {
   if (FAILED(hr)) return false;
   dcomp_target_->SetRoot(video_visual_.Get());
 
-  // Initial minimal composition swap chain (resized on first SetRect).
   DXGI_SWAP_CHAIN_DESC1 sc_desc{};
   sc_desc.Width = 2;
   sc_desc.Height = 2;
@@ -191,6 +208,7 @@ bool MpvVideoHost::Init(HWND parent_hwnd, IDXGIAdapter* flutter_adapter) {
   thread_running_ = true;
   stop_thread_ = false;
   render_thread_ = std::thread(&MpvVideoHost::RenderThreadMain, this);
+  initialized_ = true;
   return true;
 }
 
@@ -216,65 +234,117 @@ void MpvVideoHost::Destroy() {
   dxgi_factory_.Reset();
   d3d11_context_.Reset();
   d3d11_device_.Reset();
+  flutter_adapter_.Reset();
+  if (video_hwnd_) {
+    ::DestroyWindow(video_hwnd_);
+    video_hwnd_ = nullptr;
+  }
   parent_hwnd_ = nullptr;
+  initialized_ = false;
+  attached_ = false;
+  visible_ = false;
+}
+
+void MpvVideoHost::ApplyVideoWindowBounds() {
+  if (!video_hwnd_ || !parent_hwnd_) return;
+  if (!attached_ || !visible_ || width_ <= 0 || height_ <= 0 ||
+      !::IsWindowVisible(parent_hwnd_) || ::IsIconic(parent_hwnd_)) {
+    ::ShowWindow(video_hwnd_, SW_HIDE);
+    return;
+  }
+  POINT pt = {x_, y_};
+  ::ClientToScreen(parent_hwnd_, &pt);
+  ::SetWindowPos(video_hwnd_, parent_hwnd_, pt.x, pt.y, width_, height_,
+                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
 }
 
 bool MpvVideoHost::Attach(int64_t mpv_handle) {
-  if (!thread_running_ || mpv_handle == 0 || !swap_chain_) return false;
+  if (mpv_handle == 0) return false;
+  if (!EnsureInitialized() || !swap_chain_) return false;
   if (!g_mpv.EnsureLoaded()) return false;
 
-  std::unique_lock<std::mutex> lock(mutex_);
-  pending_attach_handle_ = mpv_handle;
-  attach_requested_ = true;
-  attach_result_ = false;
-  cv_.notify_all();
-  op_done_cv_.wait(lock, [this]() { return !attach_requested_ || stop_thread_; });
-  return attach_result_;
+  bool ok = false;
+  {
+    std::unique_lock<std::mutex> lock(mutex_);
+    pending_attach_handle_ = mpv_handle;
+    attach_requested_ = true;
+    attach_result_ = false;
+    cv_.notify_all();
+    op_done_cv_.wait(lock,
+                     [this]() { return !attach_requested_ || stop_thread_; });
+    ok = attach_result_;
+    attached_ = ok;
+  }
+  ApplyVideoWindowBounds();
+  return ok;
 }
 
 void MpvVideoHost::Detach() {
   if (!thread_running_) return;
-  std::unique_lock<std::mutex> lock(mutex_);
-  visible_ = false;
-  detach_requested_ = true;
-  cv_.notify_all();
-  op_done_cv_.wait(lock, [this]() { return !detach_requested_ || stop_thread_; });
+  {
+    std::unique_lock<std::mutex> lock(mutex_);
+    attached_ = false;
+    visible_ = false;
+    detach_requested_ = true;
+    cv_.notify_all();
+    op_done_cv_.wait(lock,
+                     [this]() { return !detach_requested_ || stop_thread_; });
+  }
+  ApplyVideoWindowBounds();
 }
 
 void MpvVideoHost::SetRect(int x, int y, int width, int height) {
-  if (!thread_running_) return;
   if (width <= 0 || height <= 0) {
     Hide();
     return;
   }
+  bool size_changed = false;
+  bool became_visible = false;
   {
     std::lock_guard<std::mutex> lock(mutex_);
     if (visible_ && x == x_ && y == y_ && width == width_ &&
         height == height_) {
       return;
     }
+    size_changed = (width != width_ || height != height_);
+    became_visible = !visible_;
     x_ = x;
     y_ = y;
     width_ = width;
     height_ = height;
     visible_ = true;
-    resize_requested_ = true;
+    if (thread_running_ && (size_changed || became_visible)) {
+      resize_requested_ = true;
+    }
   }
-  cv_.notify_all();
+  if (!thread_running_) return;
+  ApplyVideoWindowBounds();
+  if (size_changed || became_visible) {
+    cv_.notify_all();
+  }
 }
 
 void MpvVideoHost::Hide() {
-  if (!thread_running_) return;
   {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!visible_) return;
     visible_ = false;
-    resize_requested_ = true;
+    if (thread_running_) {
+      resize_requested_ = true;
+    }
   }
+  if (!thread_running_) return;
+  ApplyVideoWindowBounds();
   cv_.notify_all();
 }
 
+void MpvVideoHost::SyncWindowPosition() {
+  if (!thread_running_) return;
+  ApplyVideoWindowBounds();
+}
+
 void MpvVideoHost::OnDwmCompositionChanged() {
+  if (!initialized_) return;
   EnableTransparentComposition(parent_hwnd_);
   if (dcomp_device_) dcomp_device_->Commit();
 }
@@ -328,8 +398,6 @@ void MpvVideoHost::UpdateVisualLocked() {
     return;
   }
   EnsureSwapChainSizeLocked(width_, height_);
-  video_visual_->SetOffsetX(static_cast<float>(x_));
-  video_visual_->SetOffsetY(static_cast<float>(y_));
   video_visual_->SetContent(swap_chain_.Get());
   dcomp_device_->Commit();
 }

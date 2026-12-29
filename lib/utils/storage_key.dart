@@ -18,6 +18,7 @@ abstract final class SettingBoxKey {
       defaultToastOp = 'defaultToastOp',
       defaultPicQa = 'defaultPicQa',
       enableHA = 'enableHA',
+      winDirectOutput = 'winDirectOutput',
       showAudioMiniPlayer = 'showAudioMiniPlayer',
       showVideoMiniPlayer = 'showVideoMiniPlayer',
       audioOutput = 'audioOutput',

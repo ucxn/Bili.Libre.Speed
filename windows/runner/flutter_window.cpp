@@ -69,7 +69,7 @@ bool FlutterWindow::OnCreate() {
   SetChildContent(flutter_hwnd);
   IDXGIAdapter* flutter_adapter =
       flutter_controller_->view()->GetGraphicsAdapter();
-  mpv_video_host_.Init(GetHandle(), flutter_adapter);
+  mpv_video_host_.SetHostWindow(GetHandle(), flutter_adapter);
 
   win_video_host_channel_ =
       std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
@@ -193,6 +193,10 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   switch (message) {
     case WM_ERASEBKGND:
       return 1;
+    case WM_WINDOWPOSCHANGED:
+    case WM_SHOWWINDOW:
+      mpv_video_host_.SyncWindowPosition();
+      break;
     case WM_DWMCOMPOSITIONCHANGED:
       mpv_video_host_.OnDwmCompositionChanged();
       return 0;

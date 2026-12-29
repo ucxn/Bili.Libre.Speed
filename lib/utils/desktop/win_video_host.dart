@@ -2,12 +2,13 @@ import 'dart:async' show unawaited;
 import 'dart:io' show Platform;
 import 'dart:ui' show BlendMode, Paint, PlatformDispatcher;
 
+import 'package:flutter/rendering.dart' show PipelineOwner;
 import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter/widgets.dart';
 
-/// Windows DirectComposition（topmost = FALSE）底层 SwapChain 宿主控制通道。
-/// libmpv 经 MPV_RENDER_API_TYPE_DXGI 直接 Present 到 DirectComposition，
-/// 彻底绕过 Flutter 纹理注册与 ANGLE 4K 重绘，弹幕/UI 留在上层透明层。
+/// Windows DirectComposition 底层独立视频窗控制通道。
+/// libmpv 经 MPV_RENDER_API_TYPE_DXGI 直接 Present 到系统合成交换链，
+/// 彻底绕过 Flutter 纹理注册与 ANGLE 4K 重绘，弹幕/UI 留在上层透明窗。
 abstract final class WinVideoHost {
   static const _channel = MethodChannel('org.brotech.pilibro/win_video_host');
 
@@ -17,6 +18,10 @@ abstract final class WinVideoHost {
   static int _lastW = -1;
   static int _lastH = -1;
   static bool _visible = false;
+
+  /// 当前挂载的挖洞节点栈；始终由最新挂载的节点（例如应用内小窗或新视频页）
+  /// 控制底层视频窗，避免退场动画中的旧视频页抢回位置或卸载时误隐藏。
+  static final List<_RenderWinNativeVideoHole> _holes = [];
 
   static Future<bool> attach(int mpvHandle) async {
     if (!Platform.isWindows || mpvHandle == 0) return false;
@@ -60,19 +65,49 @@ abstract final class WinVideoHost {
     _lastX = _lastY = _lastW = _lastH = -1;
     unawaited(_channel.invokeMethod<void>('hide'));
   }
+
+  static void _register(_RenderWinNativeVideoHole hole) {
+    _holes
+      ..remove(hole)
+      ..add(hole);
+  }
+
+  static void _unregister(_RenderWinNativeVideoHole hole) {
+    final wasTop = _holes.isNotEmpty && identical(_holes.last, hole);
+    _holes.remove(hole);
+    if (_holes.isEmpty) {
+      hide();
+    } else if (wasTop) {
+      _holes.last.markNeedsPaint();
+    }
+  }
+
+  static bool _isTop(_RenderWinNativeVideoHole hole) =>
+      _holes.isNotEmpty && identical(_holes.last, hole);
 }
 
-/// 在 Flutter 视频区域挖出透明洞（BlendMode.clear），并同步像素矩形到底层 DComp 节点。
+/// 在 Flutter 视频区域挖出透明洞（BlendMode.clear），并同步像素矩形到底层视频窗。
 class WinNativeVideoHole extends LeafRenderObjectWidget {
-  const WinNativeVideoHole({super.key});
+  const WinNativeVideoHole({super.key, this.disableRasterCache = false});
+
+  final bool disableRasterCache;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderWinNativeVideoHole();
+      _RenderWinNativeVideoHole(disableRasterCache: disableRasterCache);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) {
+    (renderObject as _RenderWinNativeVideoHole).disableRasterCache =
+        disableRasterCache;
+  }
 }
 
 class _RenderWinNativeVideoHole extends RenderBox {
+  _RenderWinNativeVideoHole({required this.disableRasterCache});
+
   static final _clearPaint = Paint()..blendMode = BlendMode.clear;
+  bool disableRasterCache;
 
   @override
   bool get sizedByParent => true;
@@ -81,21 +116,31 @@ class _RenderWinNativeVideoHole extends RenderBox {
   Size computeDryLayout(BoxConstraints constraints) => constraints.biggest;
 
   @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    WinVideoHost._register(this);
+  }
+
+  @override
   void paint(PaintingContext context, Offset offset) {
-    final topLeft = localToGlobal(Offset.zero);
-    final dpr = PlatformDispatcher.instance.views.first.devicePixelRatio;
-    WinVideoHost.setRect(
-      (topLeft.dx * dpr).round(),
-      (topLeft.dy * dpr).round(),
-      (size.width * dpr).round(),
-      (size.height * dpr).round(),
-    );
-    context.canvas.drawRect(offset & size, _clearPaint);
+    // 仅应用内小窗（独立浮层叠在首页之上）需要禁离屏光栅缓存，正常视频页零税。
+    if (disableRasterCache) context.setWillChangeHint();
+    if (WinVideoHost._isTop(this)) {
+      final topLeft = localToGlobal(Offset.zero);
+      final dpr = PlatformDispatcher.instance.views.first.devicePixelRatio;
+      WinVideoHost.setRect(
+        (topLeft.dx * dpr).round(),
+        (topLeft.dy * dpr).round(),
+        (size.width * dpr).round(),
+        (size.height * dpr).round(),
+      );
+      context.canvas.drawRect(offset & size, _clearPaint);
+    }
   }
 
   @override
   void detach() {
-    WinVideoHost.hide();
+    WinVideoHost._unregister(this);
     super.detach();
   }
 }

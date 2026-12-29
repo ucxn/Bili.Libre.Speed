@@ -7,15 +7,15 @@
 #include <windows.h>
 #include <wrl/client.h>
 
-#include <atomic>
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
 #include <thread>
 
-// DirectComposition (topmost = FALSE) SwapChain host positioned strictly below
-// FLUTTERVIEW, fed directly by libmpv's MPV_RENDER_API_TYPE_DXGI without
-// Flutter texture registration or ANGLE 4K resampling.
+// Borderless DirectComposition SwapChain host window positioned strictly behind
+// the Flutter top-level window in Win32 Z-order, fed directly by libmpv's
+// MPV_RENDER_API_TYPE_DXGI. All Flutter UI (controls, danmaku, dialogs) stays
+// in the top transparent window and composites cleanly over the video via DWM.
 class MpvVideoHost {
  public:
   MpvVideoHost() = default;
@@ -24,24 +24,30 @@ class MpvVideoHost {
   MpvVideoHost(const MpvVideoHost&) = delete;
   MpvVideoHost& operator=(const MpvVideoHost&) = delete;
 
-  bool Init(HWND parent_hwnd, IDXGIAdapter* flutter_adapter);
+  void SetHostWindow(HWND parent_hwnd, IDXGIAdapter* flutter_adapter);
   void Destroy();
 
   bool Attach(int64_t mpv_handle);
   void Detach();
   void SetRect(int x, int y, int width, int height);
   void Hide();
+  void SyncWindowPosition();
   void OnDwmCompositionChanged();
 
  private:
+  bool EnsureInitialized();
   void RenderThreadMain();
   void EnsureSwapChainSizeLocked(int width, int height);
   void UpdateVisualLocked();
   void DetachInternal();
+  void ApplyVideoWindowBounds();
 
   static void OnMpvRenderUpdate(void* ctx);
 
   HWND parent_hwnd_ = nullptr;
+  HWND video_hwnd_ = nullptr;
+  Microsoft::WRL::ComPtr<IDXGIAdapter> flutter_adapter_;
+  bool initialized_ = false;
 
   Microsoft::WRL::ComPtr<ID3D11Device> d3d11_device_;
   Microsoft::WRL::ComPtr<ID3D11DeviceContext> d3d11_context_;
@@ -66,6 +72,7 @@ class MpvVideoHost {
   bool attach_result_ = false;
   std::condition_variable op_done_cv_;
 
+  // Client-area rect inside parent_hwnd_ (physical pixels).
   int x_ = 0;
   int y_ = 0;
   int width_ = 0;
@@ -73,6 +80,7 @@ class MpvVideoHost {
   int swap_width_ = 0;
   int swap_height_ = 0;
   bool visible_ = false;
+  bool attached_ = false;
 };
 
 #endif  // RUNNER_MPV_VIDEO_HOST_H_

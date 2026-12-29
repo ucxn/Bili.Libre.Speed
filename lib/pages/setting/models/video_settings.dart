@@ -23,6 +23,15 @@ import 'package:material_design_icons_flutter/material_design_icons_flutter.dart
 import 'package:material_ui/material_ui.dart';
 
 List<SettingsModel> get videoSettings => [
+  if (Platform.isWindows)
+    const SwitchModel(
+      title: '直通解码',
+      subtitle:
+          '默认开启。经系统合成通道直出画面、绕过界面纹理拷贝，大幅降低 3D 占用；与下方硬解模式正交，可任意组合。画面异常时请先尝试关闭此开关，下一个视频起生效',
+      leading: Icon(Icons.bolt_outlined),
+      setKey: SettingBoxKey.winDirectOutput,
+      defaultVal: true,
+    ),
   SwitchModel(
     title: '硬件渲染输出（GPU 纹理）',
     subtitle: '默认开启，以低功耗原分辨率输出画面；关闭将退回 CPU 软渲染且直通硬解不可用，仅在画面异常时关闭',
