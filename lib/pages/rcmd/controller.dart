@@ -43,7 +43,7 @@ class _Feed {
   /// 成功拉取页数，Web 端用作 fresh_idx
   int fetched = 0;
 
-  _Feed fresh() => _Feed(source, weight, quota, cursor);
+  _Feed fresh() => _Feed(source, weight, quota, cursor)..error = error;
 }
 
 class RcmdController extends CommonListController {
@@ -109,6 +109,9 @@ class RcmdController extends CommonListController {
     if (_filling) {
       _filling = false;
       isLoading = false;
+    } else if (isLoading) {
+      _again = true;
+      return Future.value();
     }
     page = 0;
     isEnd = false;
@@ -134,7 +137,8 @@ class RcmdController extends CommonListController {
   /// 后台等其余几路到齐，把首屏这一批按权重公平补满
   Future<void> _fill(List<_Feed> feeds, int head) async {
     final inflight = [
-      for (final feed in feeds) ?feed.inflight,
+      for (final feed in feeds)
+        if (feed.error == null) ?feed.inflight,
     ];
     if (inflight.isNotEmpty) {
       isLoading = _filling = true;
@@ -200,7 +204,9 @@ class RcmdController extends CommonListController {
       if (waits != null) await Future.wait(waits);
     }
 
-    final partial = cold && feeds.any((feed) => feed.inflight != null);
+    final partial =
+        cold &&
+        feeds.any((feed) => feed.error == null && feed.inflight != null);
     final list = _drain(feeds, partial ? _firstBatch : _batch);
     if (list.isEmpty) {
       for (final feed in feeds) {

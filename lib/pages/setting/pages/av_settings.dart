@@ -32,6 +32,7 @@ class AvSettingsPage extends StatelessWidget {
     '蜂窝网络直播默认画质',
     '硬解模式',
     '直通解码',
+    'GPU 着色器档位',
     '硬解状态检查',
   };
   static const _buffer = {

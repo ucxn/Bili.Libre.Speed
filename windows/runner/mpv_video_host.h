@@ -7,6 +7,7 @@
 #include <windows.h>
 #include <wrl/client.h>
 
+#include <atomic>
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
@@ -28,6 +29,7 @@ class MpvVideoHost {
   void Destroy();
 
   bool Attach(int64_t mpv_handle);
+  double GetDisplayRefreshRate() const;
   void Detach();
   void SetRect(int x, int y, int width, int height);
   void Hide();
@@ -81,6 +83,7 @@ class MpvVideoHost {
   int swap_height_ = 0;
   bool visible_ = false;
   bool attached_ = false;
+  std::atomic<bool> can_present_{false};
 };
 
 #endif  // RUNNER_MPV_VIDEO_HOST_H_

@@ -14,6 +14,7 @@ constexpr wchar_t kVideoHostClassName[] = L"PiliBroMpvVideoHost";
 constexpr int kMpvRenderParamInvalid = 0;
 constexpr int kMpvRenderParamApiType = 1;
 constexpr int kMpvRenderParamAdvancedControl = 10;
+constexpr int kMpvRenderParamSkipRendering = 13;
 constexpr int kMpvRenderParamDxgiInitParams = 21;
 constexpr uint64_t kMpvRenderUpdateFrame = 1;
 constexpr const char* kMpvRenderApiTypeDxgi = "dxgi";
@@ -141,14 +142,19 @@ bool MpvVideoHost::EnsureInitialized() {
 
   HRESULT hr = ::D3D11CreateDevice(
       flutter_adapter_.Get(), driver_type, nullptr,
-      D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels,
-      static_cast<UINT>(std::size(levels)), D3D11_SDK_VERSION,
+      D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT,
+      levels, static_cast<UINT>(std::size(levels)), D3D11_SDK_VERSION,
       d3d11_device_.GetAddressOf(), nullptr, d3d11_context_.GetAddressOf());
   flutter_adapter_.Reset();
   if (FAILED(hr)) {
     std::cerr << "MpvVideoHost: D3D11CreateDevice failed hr=0x" << std::hex
               << hr << std::dec << std::endl;
     return false;
+  }
+
+  Microsoft::WRL::ComPtr<ID3D10Multithread> mt;
+  if (SUCCEEDED(d3d11_device_.As(&mt))) {
+    mt->SetMultithreadProtected(TRUE);
   }
 
   Microsoft::WRL::ComPtr<IDXGIDevice> dxgi_device;
@@ -186,11 +192,10 @@ bool MpvVideoHost::EnsureInitialized() {
   sc_desc.Height = 2;
   sc_desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
   sc_desc.SampleDesc.Count = 1;
-  sc_desc.BufferUsage =
-      DXGI_USAGE_RENDER_TARGET_OUTPUT | DXGI_USAGE_SHADER_INPUT;
-  sc_desc.BufferCount = 2;
+  sc_desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+  sc_desc.BufferCount = 3;
   sc_desc.Scaling = DXGI_SCALING_STRETCH;
-  sc_desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+  sc_desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
   sc_desc.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
 
   hr = dxgi_factory_->CreateSwapChainForComposition(
@@ -243,12 +248,14 @@ void MpvVideoHost::Destroy() {
   initialized_ = false;
   attached_ = false;
   visible_ = false;
+  can_present_.store(false, std::memory_order_relaxed);
 }
 
 void MpvVideoHost::ApplyVideoWindowBounds() {
   if (!video_hwnd_ || !parent_hwnd_) return;
   if (!attached_ || !visible_ || width_ <= 0 || height_ <= 0 ||
       !::IsWindowVisible(parent_hwnd_) || ::IsIconic(parent_hwnd_)) {
+    can_present_.store(false, std::memory_order_relaxed);
     ::ShowWindow(video_hwnd_, SW_HIDE);
     return;
   }
@@ -256,6 +263,13 @@ void MpvVideoHost::ApplyVideoWindowBounds() {
   ::ClientToScreen(parent_hwnd_, &pt);
   ::SetWindowPos(video_hwnd_, parent_hwnd_, pt.x, pt.y, width_, height_,
                  SWP_NOACTIVATE | SWP_SHOWWINDOW);
+  if (!can_present_.exchange(true, std::memory_order_relaxed)) {
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      resize_requested_ = true;
+    }
+    cv_.notify_one();
+  }
 }
 
 bool MpvVideoHost::Attach(int64_t mpv_handle) {
@@ -277,6 +291,23 @@ bool MpvVideoHost::Attach(int64_t mpv_handle) {
   }
   ApplyVideoWindowBounds();
   return ok;
+}
+
+double MpvVideoHost::GetDisplayRefreshRate() const {
+  if (!parent_hwnd_) return 0.0;
+  HMONITOR monitor =
+      ::MonitorFromWindow(parent_hwnd_, MONITOR_DEFAULTTONEAREST);
+  if (!monitor) return 0.0;
+  MONITORINFOEXW mi{};
+  mi.cbSize = sizeof(mi);
+  if (!::GetMonitorInfoW(monitor, &mi)) return 0.0;
+  DEVMODEW dm{};
+  dm.dmSize = sizeof(dm);
+  if (!::EnumDisplaySettingsW(mi.szDevice, ENUM_CURRENT_SETTINGS, &dm)) {
+    return 0.0;
+  }
+  return dm.dmDisplayFrequency > 1 ? static_cast<double>(dm.dmDisplayFrequency)
+                                   : 0.0;
 }
 
 void MpvVideoHost::Detach() {
@@ -378,7 +409,7 @@ void MpvVideoHost::EnsureSwapChainSizeLocked(int width, int height) {
   d3d11_context_->OMSetRenderTargets(0, nullptr, nullptr);
   d3d11_context_->Flush();
 
-  HRESULT hr = swap_chain_->ResizeBuffers(2, static_cast<UINT>(w),
+  HRESULT hr = swap_chain_->ResizeBuffers(3, static_cast<UINT>(w),
                                           static_cast<UINT>(h),
                                           DXGI_FORMAT_B8G8R8A8_UNORM, 0);
   if (SUCCEEDED(hr)) {
@@ -494,9 +525,19 @@ void MpvVideoHost::RenderThreadMain() {
 
     if (do_frame && render_context_) {
       uint64_t flags = g_mpv.update(render_context_);
-      if ((flags & kMpvRenderUpdateFrame) || do_resize) {
-        g_mpv.render(render_context_, nullptr);
-        swap_chain_->Present(0, 0);
+      const bool can_present = can_present_.load(std::memory_order_relaxed);
+      if ((flags & kMpvRenderUpdateFrame) || (do_resize && can_present)) {
+        if (can_present) {
+          g_mpv.render(render_context_, nullptr);
+          swap_chain_->Present(0, 0);
+        } else {
+          int skip = 1;
+          MpvRenderParam skip_params[] = {
+              {kMpvRenderParamSkipRendering, &skip},
+              {kMpvRenderParamInvalid, nullptr},
+          };
+          g_mpv.render(render_context_, skip_params);
+        }
         g_mpv.report_swap(render_context_);
       }
     }

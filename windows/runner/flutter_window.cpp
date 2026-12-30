@@ -87,8 +87,12 @@ bool FlutterWindow::OnCreate() {
           } else if (const auto* i32 = std::get_if<int32_t>(call.arguments())) {
             handle = *i32;
           }
-          result->Success(
-              flutter::EncodableValue(mpv_video_host_.Attach(handle)));
+          if (mpv_video_host_.Attach(handle)) {
+            const double hz = mpv_video_host_.GetDisplayRefreshRate();
+            result->Success(flutter::EncodableValue(hz > 0.0 ? hz : -1.0));
+          } else {
+            result->Success(flutter::EncodableValue(0.0));
+          }
           return;
         }
         if (call.method_name() == "detach") {

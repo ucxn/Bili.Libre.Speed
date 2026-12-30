@@ -1445,6 +1445,24 @@ abstract final class Pref {
   static bool get winDirectOutput =>
       _setting.get(SettingBoxKey.winDirectOutput, defaultValue: true);
 
+  /// mpv GPU 着色器档位：0=标准（默认），1=快速（硬件双线性无抖动），2=极限单趟（gpu-dumb-mode）
+  static int get gpuShaderMode => _setting.get(
+    SettingBoxKey.gpuShaderMode,
+    defaultValue: Platform.isWindows ? 1 : 0,
+  );
+
+  /// 高倍速主动跳帧阈值（倍速）；0 表示关闭
+  static double get highSpeedSkipFrameSpeed => _setting.get(
+    SettingBoxKey.highSpeedSkipFrameSpeed,
+    defaultValue: 0.0,
+  );
+
+  /// 高倍速跳帧策略（mpv --vd-lavc-skipframe）：nonref / bidir / nonkey
+  static String get highSpeedSkipFrameMode => _setting.get(
+    SettingBoxKey.highSpeedSkipFrameMode,
+    defaultValue: 'nonref',
+  );
+
   static bool get showAudioMiniPlayer =>
       _setting.get(SettingBoxKey.showAudioMiniPlayer, defaultValue: true);
   /// 视频播放条模式：0=关闭，1=书签（退出释放），2=小窗（返回暂停，保缓存），3=小窗（保持原态，保缓存）

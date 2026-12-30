@@ -623,6 +623,9 @@ class PlPlayerController
   late final double _operatingRateFromSpeed =
       Platform.isAndroid && hwdec != 'no' ? Pref.operatingRateFromSpeed : 0;
   int _operatingRate = 0;
+  late final double _skipFrameFromSpeed = Pref.highSpeedSkipFrameSpeed;
+  late final String _skipFrameMode = Pref.highSpeedSkipFrameMode;
+  String _activeSkipFrame = 'default';
   // The list is taken literally: mpv tries the entries in order and decodes in
   // software only where 'no' is listed. Without 'no', a file none of them can
   // decode fails to play.
@@ -1977,6 +1980,24 @@ class PlPlayerController
     }
     if (Pref.decoderFramedrop) opt['framedrop'] = 'decoder+vo';
     if (!Pref.hrSeek) opt['hr-seek'] = 'no';
+    switch (Pref.gpuShaderMode) {
+      case 1:
+        opt['scale'] = 'bilinear';
+        opt['dscale'] = 'bilinear';
+        opt['cscale'] = 'bilinear';
+        opt['correct-downscaling'] = 'no';
+        opt['linear-downscaling'] = 'no';
+        opt['sigmoid-upscaling'] = 'no';
+        opt['dither-depth'] = 'no';
+      case 2:
+        opt['gpu-dumb-mode'] = 'yes';
+    }
+    if (_skipFrameFromSpeed > 0 && playbackSpeed >= _skipFrameFromSpeed) {
+      opt['vd-lavc-skipframe'] = _skipFrameMode;
+      _activeSkipFrame = _skipFrameMode;
+    } else {
+      _activeSkipFrame = 'default';
+    }
 
     final tryWinDirect = Platform.isWindows && Pref.winDirectOutput;
     if (tryWinDirect) {
@@ -2003,10 +2024,18 @@ class PlPlayerController
 
     assert(_videoController == null);
 
-    _winNativeVideo =
-        tryWinDirect && await WinVideoHost.attach(player.handle);
+    final winDisplayFps = tryWinDirect
+        ? await WinVideoHost.attach(player.handle)
+        : 0.0;
+    _winNativeVideo = winDisplayFps != 0.0;
 
     if (_winNativeVideo) {
+      if (winDisplayFps > 0) {
+        player.setProperty(
+          'display-fps-override',
+          winDisplayFps.toStringAsFixed(0),
+        );
+      }
       _syncWinNativeVideoFit(videoFit.value, player);
     } else {
       _videoController = await VideoController.create(
@@ -2067,6 +2096,7 @@ class PlPlayerController
         _videoPlayerController = null;
         _videoController = null;
         _operatingRate = 0;
+        _activeSkipFrame = 'default';
         player = null;
       }
     }
@@ -2631,6 +2661,14 @@ class PlPlayerController
     }
   }
 
+  void _applySkipFrame(Player player, double speed) {
+    final target = speed >= _skipFrameFromSpeed ? _skipFrameMode : 'default';
+    if (target != _activeSkipFrame) {
+      _activeSkipFrame = target;
+      player.setProperty('vd-lavc-skipframe', target);
+    }
+  }
+
   /// 设置倍速
   Future<void> setPlaybackSpeed(
     double speed, {
@@ -2658,6 +2696,9 @@ class PlPlayerController
     // 长按的临时倍速不动它：改 vd-lavc-o 会重建解码器，画面顿一下
     if (_operatingRateFromSpeed > 0 && !temporary && player != null) {
       _applyOperatingRate(player, speed);
+    }
+    if (_skipFrameFromSpeed > 0 && player != null) {
+      _applySkipFrame(player, speed);
     }
     _updatePlaybackState();
     final danmaku = danmakuController;

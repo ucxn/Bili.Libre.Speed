@@ -23,11 +23,14 @@ abstract final class WinVideoHost {
   /// 控制底层视频窗，避免退场动画中的旧视频页抢回位置或卸载时误隐藏。
   static final List<_RenderWinNativeVideoHole> _holes = [];
 
-  static Future<bool> attach(int mpvHandle) async {
-    if (!Platform.isWindows || mpvHandle == 0) return false;
-    final ok = await _channel.invokeMethod<bool>('attach', mpvHandle) ?? false;
-    _attached = ok;
-    return ok;
+  /// 返回值：0 表示挂载失败；>0 表示所在显示器刷新率（Hz）；-1 表示挂载成功但未取到刷新率。
+  static Future<double> attach(int mpvHandle) async {
+    if (!Platform.isWindows || mpvHandle == 0) return 0.0;
+    final hz =
+        (await _channel.invokeMethod<num>('attach', mpvHandle))?.toDouble() ??
+        0.0;
+    _attached = hz != 0.0;
+    return hz;
   }
 
   static Future<void> detach() async {

@@ -27,11 +27,21 @@ List<SettingsModel> get videoSettings => [
     const SwitchModel(
       title: '直通解码',
       subtitle:
-          '默认开启。经系统合成通道直出画面、绕过界面纹理拷贝，大幅降低 3D 占用；与下方硬解模式正交，可任意组合。画面异常时请先尝试关闭此开关，下一个视频起生效',
+          '默认开启。经系统合成通道直出画面、绕过界面纹理拷贝，大幅降低 3D 占用；与下方硬解模式及着色器档位正交，可任意组合。画面异常时请先尝试关闭此开关，下一个视频起生效',
       leading: Icon(Icons.bolt_outlined),
       setKey: SettingBoxKey.winDirectOutput,
       defaultVal: true,
     ),
+  NormalModel(
+    title: 'GPU 着色器档位',
+    leading: const Icon(Icons.tune_outlined),
+    getSubtitle: () => switch (Pref.gpuShaderMode) {
+      1 => '当前：快速（硬件双线性 + 关抖动，保留 HDR 与超分，Windows 默认）',
+      2 => '当前：极限单趟（--gpu-dumb-mode=yes，零中间缓冲最低 3D，禁用超分与色彩后处理）',
+      _ => '当前：标准（mpv 默认完整多趟着色器与抖动，完整支持超分）',
+    },
+    onTap: _showGpuShaderModeDialog,
+  ),
   SwitchModel(
     title: '硬件渲染输出（GPU 纹理）',
     subtitle: '默认开启，以低功耗原分辨率输出画面；关闭将退回 CPU 软渲染且直通硬解不可用，仅在画面异常时关闭',
@@ -397,6 +407,16 @@ List<SettingsModel> get videoSettings => [
     leading: const Icon(Icons.fast_forward_outlined),
     setKey: SettingBoxKey.decoderFramedrop,
     defaultVal: Pref.decoderFramedrop,
+  ),
+  NormalModel(
+    title: '高倍速主动跳过非参考帧',
+    leading: const Icon(Icons.double_arrow_outlined),
+    getSubtitle: () => Pref.highSpeedSkipFrameSpeed <= 0
+        ? '当前：关闭（不传 --vd-lavc-skipframe）'
+        : '当前：≥ ${_speedText(Pref.highSpeedSkipFrameSpeed)} 倍时启用 '
+              '--vd-lavc-skipframe=${Pref.highSpeedSkipFrameMode}，'
+              '直接拉高硬解/软解极限倍速上限，低于阈值自动还原',
+    onTap: _showHighSpeedSkipFrameDialog,
   ),
   const SwitchModel(
     title: '精确拖动跳转（hr-seek）',
@@ -1269,6 +1289,170 @@ class _HrSeekFallbackDialogState extends State<_HrSeekFallbackDialog> {
                 parsed == null ? widget.initialSpanMs : (parsed * 1000).round(),
               ),
             );
+          },
+          child: const Text('确定'),
+        ),
+      ],
+    );
+  }
+}
+
+Future<void> _showGpuShaderModeDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  final current = Pref.gpuShaderMode;
+  final res = await showDialog<int>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('GPU 着色器档位'),
+      content: Column(
+        mainAxisSize: .min,
+        children: [
+          for (final (value, title, sub) in const [
+            (0, '标准（mpv 默认）', '保留完整多趟高精度缓冲、抖动与高质量缩放，完整兼容超分'),
+            (
+              1,
+              '快速（硬件双线性，推荐）',
+              '关闭多抽头缩放与色彩抖动，与浏览器同级硬件双线性采样；保留 HDR 色调映射与超分能力，大幅降低 3D 占用',
+            ),
+            (
+              2,
+              '极限单趟（裸画直出）',
+              '--gpu-dumb-mode=yes：绕过所有中间帧缓冲、抖动与色彩后处理，一趟直写交换链，最低 3D 与显存带宽（不支持超分与 HDR 色调映射）',
+            ),
+          ])
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(title),
+              subtitle: Text(sub),
+              trailing: current == value ? const Icon(Icons.check) : null,
+              onTap: () => Get.back(result: value),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: Get.back,
+          child: Text(
+            '取消',
+            style: TextStyle(color: ColorScheme.of(context).outline),
+          ),
+        ),
+      ],
+    ),
+  );
+  if (res == null || res == current) return;
+  await GStorage.setting.put(SettingBoxKey.gpuShaderMode, res);
+  setState();
+}
+
+Future<void> _showHighSpeedSkipFrameDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  final res = await showDialog<(double, String)>(
+    context: context,
+    builder: (context) => _HighSpeedSkipFrameDialog(
+      initialSpeed: Pref.highSpeedSkipFrameSpeed,
+      initialMode: Pref.highSpeedSkipFrameMode,
+    ),
+  );
+  if (res == null) return;
+  await GStorage.setting.putAll({
+    SettingBoxKey.highSpeedSkipFrameSpeed: res.$1,
+    SettingBoxKey.highSpeedSkipFrameMode: res.$2,
+  });
+  setState();
+}
+
+class _HighSpeedSkipFrameDialog extends StatefulWidget {
+  const _HighSpeedSkipFrameDialog({
+    required this.initialSpeed,
+    required this.initialMode,
+  });
+
+  final double initialSpeed;
+  final String initialMode;
+
+  @override
+  State<_HighSpeedSkipFrameDialog> createState() =>
+      _HighSpeedSkipFrameDialogState();
+}
+
+class _HighSpeedSkipFrameDialogState extends State<_HighSpeedSkipFrameDialog> {
+  late final TextEditingController _speed = TextEditingController(
+    text: widget.initialSpeed <= 0 ? '0' : _speedText(widget.initialSpeed),
+  );
+  late String _mode = widget.initialMode;
+
+  @override
+  void dispose() {
+    _speed.dispose();
+    super.dispose();
+  }
+
+  Widget _modeTile(String value, String title, String subtitle) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    title: Text(title),
+    subtitle: Text(subtitle),
+    trailing: _mode == value ? const Icon(Icons.check) : null,
+    onTap: () => setState(() => _mode = value),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('高倍速主动跳过非参考帧'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: .min,
+          children: [
+            TextField(
+              controller: _speed,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
+              ],
+              decoration: const InputDecoration(
+                labelText: '从多少倍速起生效（0 为关闭）',
+                helperText: '例如 4；播放中调速实时切换，不重建解码器',
+                suffixText: '倍',
+              ),
+            ),
+            const SizedBox(height: 8),
+            _modeTile(
+              'nonref',
+              '跳过非参考帧（nonref，推荐）',
+              '不解码无后续依赖的 B 帧，无花屏，直接翻倍拉高硬解/软解上限',
+            ),
+            _modeTile(
+              'bidir',
+              '跳过双向预测帧（bidir）',
+              '跳过所有双向 B 帧，适合激进高倍速',
+            ),
+            _modeTile(
+              'nonkey',
+              '仅解关键帧（nonkey）',
+              '只解 I 帧，极限 16x/24x 速览用',
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: Get.back,
+          child: Text(
+            '取消',
+            style: TextStyle(color: ColorScheme.of(context).outline),
+          ),
+        ),
+        TextButton(
+          onPressed: () {
+            final parsed = double.tryParse(_speed.text) ?? 0.0;
+            Get.back(result: (parsed < 0 ? 0.0 : parsed, _mode));
           },
           child: const Text('确定'),
         ),
