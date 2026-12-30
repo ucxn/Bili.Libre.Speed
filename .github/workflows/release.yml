@@ -14,6 +14,7 @@ on:
       use_local_android: {type: boolean, default: false, description: 强制使用本机自托管编译 Android}
       build_win_arm64: {type: boolean, default: false, description: Build Windows ARM64 (WoA Native AOT)}
       tag: {type: string, default: "", description: Release tag；留空则只构建，不发布}
+      prerelease: {type: boolean, default: false, description: 预发布}
       build_number: {type: string, default: "0", description: Build number；0 = 自动}
       release_notes: {type: string, default: "", description: "Release notes（换行输入两个分号 ;; ，空一行输入 ;;;;）"}
       extra_tags: {type: string, default: "", description: 附带展示的旧版 tag（空格或逗号分隔，网页隐藏、客户端展开）}
@@ -600,7 +601,7 @@ jobs:
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $assets = Get-Content release_assets.txt
-          gh release create $env:TAG --target $env:GITHUB_SHA --title $env:TAG --notes-file release_body.md --draft @assets
+          gh release create $env:TAG --target $env:GITHUB_SHA --title $env:TAG --notes-file release_body.md --draft ${{ inputs.prerelease && '--prerelease' || '' }} @assets
 
           $wait = $env:PUBLISH_EPOCH - [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
           if ($wait -gt 240) {
@@ -616,7 +617,7 @@ jobs:
       # 立即公开走这里；定时公开时本步跳过，由 publish_scheduled 引用同一步
       - &tidy
         name: 精简上一个 Release 正文
-        if: steps.publish.outputs.pending != 'true'
+        if: ${{ !inputs.prerelease && steps.publish.outputs.pending != 'true' }}
         shell: python
         run: |
           import json, os, re, subprocess
