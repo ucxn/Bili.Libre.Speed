@@ -608,7 +608,6 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     );
 
     if (PlaybackBar.videoEnabled &&
-        !toPip &&
         !continueListening &&
         !videoDetailController.isFileSource &&
         !playerController.isCloseAll) {
