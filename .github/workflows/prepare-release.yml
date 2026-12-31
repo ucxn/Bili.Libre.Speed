@@ -176,14 +176,6 @@ jobs:
           path: mpv-build/rustup_root
           key: libmpv-rustup-v1
 
-      - name: Restore source packages cache
-        uses: actions/cache@v4
-        with:
-          path: mpv-build/src_packages
-          key: libmpv-src-${{ hashFiles('lib/scripts/mpv-0002-d3d11-video-processor.patch') }}
-          restore-keys: |
-            libmpv-src-
-
       - name: Configure CMake & prepare clang/rustup toolchain
         shell: bash
         working-directory: mpv-build
