@@ -139,7 +139,8 @@ jobs:
           cp lib/scripts/mpv-0002-d3d11-video-processor.patch mpv-build/packages/mpv-0002-d3d11-video-processor.patch
           find mpv-build/packages -name '*.cmake' -exec sed -i \
             -e 's|https://ftp.gnu.org/pub/gnu/|https://mirrors.kernel.org/gnu/|g' \
-            -e 's|https://ftp.gnu.org/gnu/|https://mirrors.kernel.org/gnu/|g' {} +
+            -e 's|https://ftp.gnu.org/gnu/|https://mirrors.kernel.org/gnu/|g' \
+            -e 's|https://git.videolan.org/git/ffmpeg/nv-codec-headers.git|https://github.com/FFmpeg/nv-codec-headers.git|g' {} +
           ls -la mpv-build/packages/mpv-*.patch
 
       - name: Install prebuilt llvm-mingw UCRT toolchain
@@ -209,11 +210,18 @@ jobs:
         shell: bash
         working-directory: mpv-build
         run: |
-          ninja -C build mpv || {
-            echo "=== Recent package logs ==="
-            ls -t build/packages/*-prefix/src/*-stamp/*.log 2>/dev/null | head -n 6 | xargs -r tail -n 80
+          if ! ninja -C build mpv 2>&1 | tee /tmp/ninja.log; then
+            echo "=== Failed package logs ==="
+            for stamp in $(grep -oE 'packages/[^/]+-prefix/src/[^ ]+' /tmp/ninja.log | sort -u || true); do
+              for f in "build/${stamp}-out.log" "build/${stamp}-err.log"; do
+                if [[ -s "$f" ]]; then
+                  echo "=== $f ==="
+                  tail -n 100 "$f"
+                fi
+              done
+            done
             exit 1
-          }
+          fi
           ninja -C build mpv-packaging
           mkdir -p out
           archive_name="mpv-dev-x86_64.7z"
