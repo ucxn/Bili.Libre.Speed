@@ -1,5 +1,8 @@
 name: 准备发布
 on:
+  push:
+    paths:
+      - 'lib/scripts/mpv-0002-d3d11-video-processor.patch'
   workflow_dispatch:
     inputs:
       title:
@@ -27,6 +30,7 @@ permissions:
 jobs:
   prepare:
     name: 准备发布
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: 迁出分支
@@ -98,3 +102,98 @@ jobs:
           git push origin "HEAD:${GITHUB_REF_NAME}"
           echo "Prepared ${GITHUB_REF_NAME} from: 1-Reality/BiliVideo-Lab@${SOURCE_SHA}" >> "${GITHUB_STEP_SUMMARY}"
           echo "Preserved: README.md and .github/workflows/" >> "${GITHUB_STEP_SUMMARY}"
+
+  build_libmpv:
+    name: 构建 libmpv (${{ matrix.arch }})
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, x86_64_v3]
+    container:
+      image: docker://ghcr.io/shinchiro/archlinux:latest
+    steps:
+      - name: Setup git config
+        shell: bash
+        run: |
+          git config --global user.name "github-actions"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --global --add safe.directory "$PWD"
+
+      - uses: actions/checkout@v4
+
+      - name: Install Meson >= 1.3.0
+        shell: bash
+        run: |
+          python -m pip --version || pacman -Sy --needed --noconfirm python-pip
+          python -m pip install --upgrade --break-system-packages 'meson>=1.3.0'
+          meson --version
+
+      - name: Clone libmpv-win32-video-cmake & inject 0002 patch
+        shell: bash
+        run: |
+          git clone --depth 1 https://github.com/My-Responsitories/libmpv-win32-video-cmake.git mpv-build
+          cp lib/scripts/mpv-0002-d3d11-video-processor.patch mpv-build/packages/mpv-0002-d3d11-video-processor.patch
+          ls -la mpv-build/packages/mpv-*.patch
+
+      - name: Restore GCC toolchain cache
+        id: gcc_cache
+        uses: actions/cache@v4
+        with:
+          path: mpv-build/gcc_root
+          key: libmpv-gcc-${{ matrix.arch }}-v1
+
+      - name: Restore source packages cache
+        uses: actions/cache@v4
+        with:
+          path: mpv-build/src_packages
+          key: libmpv-src-${{ hashFiles('lib/scripts/mpv-0002-d3d11-video-processor.patch') }}
+          restore-keys: |
+            libmpv-src-
+
+      - name: Configure CMake & build toolchain
+        shell: bash
+        working-directory: mpv-build
+        run: |
+          extra_arch=""
+          if [[ "${{ matrix.arch }}" == "x86_64_v3" ]]; then
+            extra_arch="-DGCC_ARCH=x86-64-v3"
+          fi
+          cmake \
+            -DTARGET_ARCH=x86_64-w64-mingw32 \
+            -DCOMPILER_TOOLCHAIN=gcc \
+            $extra_arch \
+            -DCMAKE_INSTALL_PREFIX="$PWD/gcc_root" \
+            -DMINGW_INSTALL_PREFIX="$PWD/gcc_root/x86_64-w64-mingw32" \
+            -DSINGLE_SOURCE_LOCATION="$PWD/src_packages" \
+            -DRUSTUP_LOCATION="$PWD/gcc_root/install_rustup" \
+            -DENABLE_CCACHE=ON \
+            -G Ninja \
+            --fresh \
+            -B build \
+            -S "$PWD"
+
+          if [[ "${{ steps.gcc_cache.outputs.cache-hit }}" != "true" ]]; then
+            ninja -C build gcc
+          fi
+
+      - name: Build & package libmpv
+        shell: bash
+        working-directory: mpv-build
+        run: |
+          ninja -C build mpv
+          ninja -C build mpv-packaging
+          mkdir -p out
+          cp build/mpv-dev-x86_64*/libmpv-2.dll out/
+          cp build/mpv-dev-x86_64*.7z out/
+          ls -lh out/
+          md5sum out/libmpv-2.dll out/*.7z
+
+      - name: Upload libmpv artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: libmpv-win-${{ matrix.arch }}-d3d11-vp
+          path: mpv-build/out/*
+          retention-days: 30

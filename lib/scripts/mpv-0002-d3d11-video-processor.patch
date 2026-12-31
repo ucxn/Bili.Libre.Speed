@@ -1,0 +1,303 @@
+diff --git a/video/out/d3d11/libmpv_d3d11.c b/video/out/d3d11/libmpv_d3d11.c
+index 55348dc..b4c101a 100644
+--- a/video/out/d3d11/libmpv_d3d11.c
++++ b/video/out/d3d11/libmpv_d3d11.c
+@@ -1,4 +1,8 @@
++#include <d3d11_1.h>
++
++#include "common/common.h"
+ #include "common/msg.h"
++#include "video/mp_image.h"
+ #include "ra_d3d11.h"
+ #include "mpv/render_dxgi.h"
+ #include "video/out/gpu/libmpv_gpu.h"
+@@ -9,6 +13,13 @@ struct priv {
+     struct ra_tex *tex;
+     ID3D11Device *device;
+     IDXGISwapChain *swapchain;
++
++    // Fixed-function video processor for the direct path.
++    ID3D11VideoDevice *vdev;
++    ID3D11VideoContext1 *vctx;
++    ID3D11VideoProcessorEnumerator *venum;
++    ID3D11VideoProcessor *vp;
++    UINT in_w, in_h, out_w, out_h;
+ };
+ 
+ static int init(struct libmpv_gpu_context *ctx, mpv_render_param *params)
+@@ -63,6 +74,130 @@ static int wrap_fbo(struct libmpv_gpu_context *ctx, mpv_render_param *params, st
+     return 0;
+ }
+ 
++static bool init_video_device(struct priv *p)
++{
++    if (p->vctx)
++        return true;
++    ID3D11DeviceContext *dc = NULL;
++    ID3D11Device_GetImmediateContext(p->device, &dc);
++    if (!p->vdev)
++        ID3D11Device_QueryInterface(p->device, &IID_ID3D11VideoDevice,
++                                    (void **)&p->vdev);
++    if (p->vdev)
++        ID3D11DeviceContext_QueryInterface(dc, &IID_ID3D11VideoContext1,
++                                           (void **)&p->vctx);
++    SAFE_RELEASE(dc);
++    return p->vctx;
++}
++
++static bool update_processor(struct priv *p, UINT in_w, UINT in_h,
++                             UINT out_w, UINT out_h)
++{
++    if (p->vp && p->in_w == in_w && p->in_h == in_h &&
++        p->out_w == out_w && p->out_h == out_h)
++        return true;
++    SAFE_RELEASE(p->vp);
++    SAFE_RELEASE(p->venum);
++
++    D3D11_VIDEO_PROCESSOR_CONTENT_DESC desc = {
++        .InputFrameFormat = D3D11_VIDEO_FRAME_FORMAT_PROGRESSIVE,
++        .InputWidth = in_w,
++        .InputHeight = in_h,
++        .OutputWidth = out_w,
++        .OutputHeight = out_h,
++        .Usage = D3D11_VIDEO_USAGE_PLAYBACK_NORMAL,
++    };
++    if (FAILED(ID3D11VideoDevice_CreateVideoProcessorEnumerator(p->vdev, &desc,
++                                                                &p->venum)))
++        return false;
++    if (FAILED(ID3D11VideoDevice_CreateVideoProcessor(p->vdev, p->venum, 0,
++                                                      &p->vp)))
++        return false;
++    p->in_w = in_w;
++    p->in_h = in_h;
++    p->out_w = out_w;
++    p->out_h = out_h;
++    ID3D11VideoContext1_VideoProcessorSetStreamAutoProcessingMode(p->vctx, p->vp,
++                                                                  0, FALSE);
++    D3D11_VIDEO_COLOR black = { .RGBA = { .A = 1.0f } };
++    ID3D11VideoContext1_VideoProcessorSetOutputBackgroundColor(p->vctx, p->vp,
++                                                               FALSE, &black);
++    return true;
++}
++
++static bool blit_video(struct libmpv_gpu_context *ctx, struct mp_image *img,
++                       const struct mp_rect *src, const struct mp_rect *dst)
++{
++    struct priv *p = ctx->priv;
++    enum pl_color_system sys = img->params.repr.sys;
++
++    // Zero-copy D3D11 frames only; HDR and rotation stay with the renderer.
++    if (img->imgfmt != IMGFMT_D3D11 || img->params.rotate ||
++        pl_color_transfer_is_hdr(img->params.color.transfer) ||
++        (sys != PL_COLOR_SYSTEM_BT_709 && sys != PL_COLOR_SYSTEM_BT_601) ||
++        !init_video_device(p))
++        return false;
++
++    ID3D11Texture2D *tex = (void *)img->planes[0];
++    UINT slice = (intptr_t)img->planes[1];
++
++    ID3D11Texture2D *back = NULL;
++    if (FAILED(IDXGISwapChain_GetBuffer(p->swapchain, 0, &IID_ID3D11Texture2D,
++                                        (void **)&back)))
++        return false;
++
++    D3D11_TEXTURE2D_DESC in_desc, out_desc;
++    ID3D11Texture2D_GetDesc(tex, &in_desc);
++    ID3D11Texture2D_GetDesc(back, &out_desc);
++
++    bool ok = false;
++    ID3D11VideoProcessorInputView *in = NULL;
++    ID3D11VideoProcessorOutputView *out = NULL;
++    if (!update_processor(p, in_desc.Width, in_desc.Height,
++                          out_desc.Width, out_desc.Height))
++        goto done;
++
++    D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC ivd = {
++        .ViewDimension = D3D11_VPIV_DIMENSION_TEXTURE2D,
++        .Texture2D = { .ArraySlice = slice },
++    };
++    D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC ovd = {
++        .ViewDimension = D3D11_VPOV_DIMENSION_TEXTURE2D,
++    };
++    if (FAILED(ID3D11VideoDevice_CreateVideoProcessorInputView(
++            p->vdev, (ID3D11Resource *)tex, p->venum, &ivd, &in)) ||
++        FAILED(ID3D11VideoDevice_CreateVideoProcessorOutputView(
++            p->vdev, (ID3D11Resource *)back, p->venum, &ovd, &out)))
++        goto done;
++
++    bool full = img->params.repr.levels == PL_COLOR_LEVELS_FULL;
++    DXGI_COLOR_SPACE_TYPE cs = sys == PL_COLOR_SYSTEM_BT_601
++        ? (full ? DXGI_COLOR_SPACE_YCBCR_FULL_G22_LEFT_P601
++                : DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P601)
++        : (full ? DXGI_COLOR_SPACE_YCBCR_FULL_G22_LEFT_P709
++                : DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P709);
++    ID3D11VideoContext1_VideoProcessorSetStreamColorSpace1(p->vctx, p->vp, 0, cs);
++    ID3D11VideoContext1_VideoProcessorSetOutputColorSpace1(
++        p->vctx, p->vp, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709);
++
++    RECT sr = { src->x0, src->y0, src->x1, src->y1 };
++    RECT dr = { dst->x0, dst->y0, dst->x1, dst->y1 };
++    ID3D11VideoContext1_VideoProcessorSetStreamSourceRect(p->vctx, p->vp, 0,
++                                                          TRUE, &sr);
++    ID3D11VideoContext1_VideoProcessorSetStreamDestRect(p->vctx, p->vp, 0,
++                                                        TRUE, &dr);
++
++    D3D11_VIDEO_PROCESSOR_STREAM stream = { .Enable = TRUE, .pInputSurface = in };
++    ok = SUCCEEDED(ID3D11VideoContext1_VideoProcessorBlt(p->vctx, p->vp, out, 0,
++                                                         1, &stream));
++
++done:
++    SAFE_RELEASE(in);
++    SAFE_RELEASE(out);
++    SAFE_RELEASE(back);
++    return ok;
++}
++
+ static void done_frame(struct libmpv_gpu_context *ctx, bool ds)
+ {
+     struct priv *p = ctx->priv;
+@@ -83,6 +218,10 @@ static void destroy(struct libmpv_gpu_context *ctx)
+             p->ra_ctx->spirv->fns->uninit(p->ra_ctx);
+         talloc_free(p->ra_ctx);
+     }
++    SAFE_RELEASE(p->vp);
++    SAFE_RELEASE(p->venum);
++    SAFE_RELEASE(p->vctx);
++    SAFE_RELEASE(p->vdev);
+     SAFE_RELEASE(p->swapchain);
+     SAFE_RELEASE(p->device);
+ }
+@@ -92,5 +231,6 @@ const struct libmpv_gpu_context_fns libmpv_gpu_context_d3d11 = {
+     .init        = init,
+     .wrap_fbo    = wrap_fbo,
+     .done_frame  = done_frame,
++    .blit_video  = blit_video,
+     .destroy     = destroy,
+ };
+diff --git a/video/out/gpu/libmpv_gpu.c b/video/out/gpu/libmpv_gpu.c
+index abeef94..9f3ae97 100644
+--- a/video/out/gpu/libmpv_gpu.c
++++ b/video/out/gpu/libmpv_gpu.c
+@@ -3,6 +3,8 @@
+ #include "libmpv_gpu.h"
+ #include "mpv/render_gl.h"
+ #include "video.h"
++#include "sub/osd.h"
++#include "video/mp_image.h"
+ #include "video/out/libmpv.h"
+ 
+ static const struct libmpv_gpu_context_fns *context_backends[] = {
+@@ -19,6 +21,11 @@ struct priv {
+     struct libmpv_gpu_context *context;
+ 
+     struct gl_video *renderer;
++
++    // Geometry from resize(), used by the direct path.
++    struct mp_rect src, dst;
++    struct mp_osd_res osd_res;
++    struct osd_state *osd;
+ };
+ 
+ struct native_resource_entry {
+@@ -143,7 +150,8 @@ static void update_external(struct render_backend *ctx, struct vo *vo)
+ {
+     struct priv *p = ctx->priv;
+ 
+-    gl_video_set_osd_source(p->renderer, vo ? vo->osd : NULL);
++    p->osd = vo ? vo->osd : NULL;
++    gl_video_set_osd_source(p->renderer, p->osd);
+     if (vo)
+         gl_video_configure_queue(p->renderer, vo);
+ }
+@@ -153,6 +161,9 @@ static void resize(struct render_backend *ctx, struct mp_rect *src,
+ {
+     struct priv *p = ctx->priv;
+ 
++    p->src = *src;
++    p->dst = *dst;
++    p->osd_res = *osd;
+     gl_video_resize(p->renderer, src, dst, osd);
+ }
+ 
+@@ -171,11 +182,32 @@ static int get_target_size(struct render_backend *ctx, mpv_render_param *params,
+     return 0;
+ }
+ 
++// Subtitles have to be drawn by the renderer; only lines actually on screen count.
++static bool subs_on_screen(struct priv *p, double pts)
++{
++    if (!p->osd)
++        return false;
++    bool formats[SUBBITMAP_COUNT];
++    for (int i = 0; i < SUBBITMAP_COUNT; i++)
++        formats[i] = true;
++    struct sub_bitmap_list *list =
++        osd_render(p->osd, p->osd_res, pts, OSD_DRAW_SUB_ONLY, formats);
++    bool any = list->num_items > 0;
++    talloc_free(list);
++    return any;
++}
++
+ static int render(struct render_backend *ctx, mpv_render_param *params,
+                   struct vo_frame *frame)
+ {
+     struct priv *p = ctx->priv;
+ 
++    if (p->context->fns->blit_video && frame->current &&
++        gl_video_can_bypass(p->renderer) &&
++        !subs_on_screen(p, frame->current->pts) &&
++        p->context->fns->blit_video(p->context, frame->current, &p->src, &p->dst))
++        return 0;
++
+     // Mapping the surface is cheap, better than adding new backend entrypoints.
+     struct ra_tex *tex;
+     int err = p->context->fns->wrap_fbo(p->context, params, &tex);
+diff --git a/video/out/gpu/libmpv_gpu.h b/video/out/gpu/libmpv_gpu.h
+index fad1a00..414b8bc 100644
+--- a/video/out/gpu/libmpv_gpu.h
++++ b/video/out/gpu/libmpv_gpu.h
+@@ -15,7 +15,14 @@ struct libmpv_gpu_context {
+ 
+ // Manage backend specific interaction between libmpv and ra backend, that can't
+ // be managed by ra itself (initialization and passing FBOs).
++struct mp_image;
++struct mp_rect;
++
+ struct libmpv_gpu_context_fns {
++    // Optional: put a hardware frame on the target without the shader renderer.
++    // Returning false means "not handled", and the normal renderer runs.
++    bool (*blit_video)(struct libmpv_gpu_context *ctx, struct mp_image *img,
++                       const struct mp_rect *src, const struct mp_rect *dst);
+     // The libmpv API type name, see MPV_RENDER_PARAM_API_TYPE.
+     const char *api_name;
+     // Pretty much works like render_backend_fns.init, except that the
+diff --git a/video/out/gpu/video.c b/video/out/gpu/video.c
+index c0a1be8..1a7add8 100644
+--- a/video/out/gpu/video.c
++++ b/video/out/gpu/video.c
+@@ -3674,6 +3674,12 @@ bool gl_video_check_osd_change(struct gl_video *p, struct mp_osd_res *res,
+     return p->osd ? mpgl_osd_check_change(p->osd, res, pts) : false;
+ }
+ 
++bool gl_video_can_bypass(struct gl_video *p)
++{
++    gl_video_update_options(p);
++    return !(p->opts.user_shaders && p->opts.user_shaders[0]);
++}
++
+ void gl_video_resize(struct gl_video *p,
+                      struct mp_rect *src, struct mp_rect *dst,
+                      struct mp_osd_res *osd)
+diff --git a/video/out/gpu/video.h b/video/out/gpu/video.h
+index f8e05b1..00c3700 100644
+--- a/video/out/gpu/video.h
++++ b/video/out/gpu/video.h
+@@ -202,6 +202,8 @@ bool gl_video_check_format(struct gl_video *p, int mp_format);
+ void gl_video_config(struct gl_video *p, struct mp_image_params *params);
+ void gl_video_render_frame(struct gl_video *p, struct vo_frame *frame,
+                            const struct ra_fbo *fbo, int flags);
++// False when user shaders (e.g. upscalers) need the frame to pass the renderer.
++bool gl_video_can_bypass(struct gl_video *p);
+ void gl_video_resize(struct gl_video *p,
+                      struct mp_rect *src, struct mp_rect *dst,
+                      struct mp_osd_res *osd);
