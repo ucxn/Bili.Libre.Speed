@@ -250,6 +250,7 @@ class PlPlayerController
 
   bool _winNativeVideo = false;
   bool get winNativeVideo => _winNativeVideo;
+  String? winDirectError; // 直通挂载失败的原因，播放信息里显示
   bool get hasVideoOutput => _videoController != null || _winNativeVideo;
 
   bool isMuted = false;
@@ -2025,9 +2026,11 @@ class PlPlayerController
     assert(_videoController == null);
 
     double winDisplayFps = 0.0;
+    winDirectError = null;
     if (tryWinDirect) {
       final (hz, err) = await WinVideoHost.attach(player.handle);
       winDisplayFps = hz;
+      winDirectError = err;
       if (err != null) {
         SmartDialog.showToast(
           'Windows 直通挂载失败（$err），已退回常规渲染',

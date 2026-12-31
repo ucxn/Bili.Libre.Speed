@@ -19,6 +19,9 @@ abstract final class WinVideoHost {
   static int _lastH = -1;
   static bool _visible = false;
 
+  /// 底层视频窗当前的像素尺寸
+  static String get size => '${_lastW}x$_lastH';
+
   /// 当前挂载的挖洞节点栈；始终由最新挂载的节点（例如应用内小窗或新视频页）
   /// 控制底层视频窗，避免退场动画中的旧视频页抢回位置或卸载时误隐藏。
   static final List<_RenderWinNativeVideoHole> _holes = [];

@@ -55,6 +55,7 @@ import 'package:PiliBro/utils/storage_key.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:PiliBro/utils/storage_utils.dart';
 import 'package:PiliBro/utils/subtitle_utils.dart';
+import 'package:PiliBro/utils/desktop/win_video_host.dart';
 import 'package:PiliBro/utils/utils.dart';
 import 'package:battery_plus/battery_plus.dart';
 import 'package:canvas_danmaku/canvas_danmaku.dart';
@@ -914,8 +915,17 @@ class HeaderControlState extends State<HeaderControl>
     final hwdec = player.getProperty('hwdec-current');
     final vo = player.getProperty('current-vo');
     final volume = player.getProperty('volume');
-    final outputRect = PlPlayerController.instance?.videoController?.rect.value;
-    final outputRes = outputRect == null
+    final ctr = PlPlayerController.instance;
+    final direct = ctr?.winNativeVideo ?? false;
+    final directState = direct
+        ? '直通中（独立视频窗）'
+        : ctr?.winDirectError != null
+        ? '未直通，挂载失败：${ctr!.winDirectError}'
+        : '未直通（常规渲染）';
+    final outputRect = ctr?.videoController?.rect.value;
+    final outputRes = direct
+        ? WinVideoHost.size
+        : outputRect == null
         ? 'N/A'
         : '${outputRect.width.toInt()}x${outputRect.height.toInt()}';
     showDialog(
@@ -1007,6 +1017,13 @@ class HeaderControlState extends State<HeaderControl>
                       subtitle: Text(vo),
                       onTap: () => Utils.copyText('vo\n$vo'),
                     ),
+                    if (Platform.isWindows)
+                      ListTile(
+                        dense: true,
+                        title: const Text('画面直通'),
+                        subtitle: Text(directState),
+                        onTap: () => Utils.copyText('画面直通\n$directState'),
+                      ),
                   ],
                 ),
               ),
