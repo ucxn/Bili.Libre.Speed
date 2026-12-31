@@ -132,11 +132,17 @@ jobs:
           python -m pip install --upgrade --break-system-packages 'meson>=1.3.0'
           meson --version
 
-      - name: Clone libmpv-win32-video-cmake & inject 0002 patch
+      - name: Clone shinchiro/mpv-winbuild-cmake & apply libmpv/0002 recipes
         shell: bash
         run: |
-          git clone --depth 1 https://github.com/My-Responsitories/libmpv-win32-video-cmake.git mpv-build
+          git clone --depth 1 https://github.com/shinchiro/mpv-winbuild-cmake.git mpv-build
+          git clone --depth 1 https://github.com/My-Responsitories/libmpv-win32-video-cmake.git mpv-upstream-ref
+          rm -f mpv-build/packages/mpv-*.patch
+          cp mpv-upstream-ref/packages/mpv.cmake mpv-build/packages/mpv.cmake
+          cp mpv-upstream-ref/packages/ffmpeg.cmake mpv-build/packages/ffmpeg.cmake
+          cp mpv-upstream-ref/packages/mpv-0001-dxd11-render-api.patch mpv-build/packages/mpv-0001-dxd11-render-api.patch
           cp lib/scripts/mpv-0002-d3d11-video-processor.patch mpv-build/packages/mpv-0002-d3d11-video-processor.patch
+          rm -rf mpv-upstream-ref
           find mpv-build/packages -name '*.cmake' -exec sed -i \
             -e 's|https://ftp.gnu.org/pub/gnu/|https://mirrors.kernel.org/gnu/|g' \
             -e 's|https://ftp.gnu.org/gnu/|https://mirrors.kernel.org/gnu/|g' \
@@ -211,15 +217,22 @@ jobs:
         working-directory: mpv-build
         run: |
           if ! ninja -C build mpv 2>&1 | tee /tmp/ninja.log; then
-            echo "=== Failed package logs ==="
-            for stamp in $(grep -oE 'packages/[^/]+-prefix/src/[^ ]+' /tmp/ninja.log | sort -u || true); do
-              for f in "build/${stamp}-out.log" "build/${stamp}-err.log"; do
-                if [[ -s "$f" ]]; then
-                  echo "=== $f ==="
-                  tail -n 100 "$f"
-                fi
+            {
+              echo "### Failed (${{ matrix.arch }})"
+              echo '```'
+              tail -n 60 /tmp/ninja.log
+              echo '```'
+              for stamp in $(grep -oE 'packages/[^/]+-prefix/src/[^ ]+' /tmp/ninja.log | sort -u || true); do
+                for f in "build/${stamp}-out.log" "build/${stamp}-err.log"; do
+                  if [[ -s "$f" ]]; then
+                    echo "#### $f"
+                    echo '```'
+                    tail -n 100 "$f"
+                    echo '```'
+                  fi
+                done
               done
-            done
+            } | tee -a "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
           ninja -C build mpv-packaging
