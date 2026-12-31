@@ -159,6 +159,14 @@ jobs:
           if [[ -d clang_root/include/c++ && ! -e clang_root/x86_64-w64-mingw32/include/c++ ]]; then
             ln -sfn "$PWD/clang_root/include/c++" "$PWD/clang_root/x86_64-w64-mingw32/include/c++"
           fi
+          # 与 shinchiro 自编工具链一致：删掉带同名静态库的 .dll.a 导入库，强制 libc++/libunwind/winpthreads 静态链接进 libmpv-2.dll
+          for imp in clang_root/x86_64-w64-mingw32/lib/*.dll.a; do
+            static="${imp%.dll.a}.a"
+            if [[ -f "$static" ]]; then
+              echo "Removing shared import lib: $imp"
+              rm -f "$imp"
+            fi
+          done
           clang_root/bin/clang --version
 
       - name: Restore rustup cache
@@ -201,7 +209,12 @@ jobs:
 
           ninja -C build llvm-wrapper
           ./build/exec x86_64-w64-mingw32-gcc -x c - -o /tmp/smoke_c.exe <<< 'int main(void){return 0;}'
-          ./build/exec x86_64-w64-mingw32-g++ -x c++ - -o /tmp/smoke_cpp.exe <<< $'#include <iostream>\nint main(){std::cout << 1; return 0;}'
+          ./build/exec x86_64-w64-mingw32-g++ -x c++ - -o /tmp/smoke_cpp.exe <<< $'#include <iostream>\n#include <stdexcept>\nint main(){try{throw std::runtime_error("x");}catch(const std::exception& e){std::cout << e.what();} return 0;}'
+          clang_root/bin/llvm-objdump -p /tmp/smoke_cpp.exe | grep "DLL Name:"
+          if clang_root/bin/llvm-objdump -p /tmp/smoke_cpp.exe | grep -iE 'DLL Name:.*(libc\+\+|libunwind|libwinpthread|libomp|libssp|libstdc\+\+|libgcc)'; then
+            echo "ERROR: smoke_cpp.exe still dynamically links MinGW/LLVM runtime DLLs!"
+            exit 1
+          fi
           rm -f /tmp/smoke_c.exe /tmp/smoke_cpp.exe
 
           if [[ "${{ steps.rustup_cache.outputs.cache-hit }}" != "true" ]]; then
@@ -244,11 +257,21 @@ jobs:
           cp build/mpv-dev-x86_64*/libmpv-2.dll out/
           cp build/mpv-dev-x86_64*.7z "out/${archive_name}"
           ls -lh out/
+          dll_imports="$(clang_root/bin/llvm-objdump -p out/libmpv-2.dll | grep "DLL Name:" || true)"
+          echo "$dll_imports"
+          if echo "$dll_imports" | grep -iE 'libc\+\+|libunwind|libwinpthread|libomp|libssp|libstdc\+\+|libgcc'; then
+            echo "ERROR: libmpv-2.dll still has non-system runtime DLL imports!"
+            exit 1
+          fi
           {
             echo "### ${{ matrix.arch }}"
             echo '```'
             md5sum "out/${archive_name}" out/libmpv-2.dll
             sha256sum "out/${archive_name}" out/libmpv-2.dll
+            echo '```'
+            echo "#### DLL Imports"
+            echo '```'
+            echo "$dll_imports"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
