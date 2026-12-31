@@ -2024,9 +2024,17 @@ class PlPlayerController
 
     assert(_videoController == null);
 
-    final winDisplayFps = tryWinDirect
-        ? await WinVideoHost.attach(player.handle)
-        : 0.0;
+    double winDisplayFps = 0.0;
+    if (tryWinDirect) {
+      final (hz, err) = await WinVideoHost.attach(player.handle);
+      winDisplayFps = hz;
+      if (err != null) {
+        SmartDialog.showToast(
+          'Windows 直通挂载失败（$err），已退回常规渲染',
+          displayTime: const Duration(seconds: 5),
+        );
+      }
+    }
     _winNativeVideo = winDisplayFps != 0.0;
 
     if (_winNativeVideo) {

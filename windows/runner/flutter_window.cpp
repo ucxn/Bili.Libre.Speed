@@ -91,7 +91,7 @@ bool FlutterWindow::OnCreate() {
             const double hz = mpv_video_host_.GetDisplayRefreshRate();
             result->Success(flutter::EncodableValue(hz > 0.0 ? hz : -1.0));
           } else {
-            result->Success(flutter::EncodableValue(0.0));
+            result->Success(flutter::EncodableValue(mpv_video_host_.last_error()));
           }
           return;
         }

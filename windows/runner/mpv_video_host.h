@@ -11,6 +11,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
+#include <string>
 #include <thread>
 
 // Borderless DirectComposition SwapChain host window positioned strictly behind
@@ -30,6 +31,7 @@ class MpvVideoHost {
 
   bool Attach(int64_t mpv_handle);
   double GetDisplayRefreshRate() const;
+  const std::string& last_error() const { return last_error_; }
   void Detach();
   void SetRect(int x, int y, int width, int height);
   void Hide();
@@ -84,6 +86,7 @@ class MpvVideoHost {
   bool visible_ = false;
   bool attached_ = false;
   std::atomic<bool> can_present_{false};
+  std::string last_error_;
 };
 
 #endif  // RUNNER_MPV_VIDEO_HOST_H_

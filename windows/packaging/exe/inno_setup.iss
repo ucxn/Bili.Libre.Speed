@@ -221,12 +221,13 @@ end;
 #endif
 
 // Restart Manager often fails to close the app (it keeps running in the
-// tray), so end it and its WebView children before files are replaced.
+// tray), so end it before files are replaced. No /T: the in-app updater starts
+// Setup as a child of the app, so a tree kill would take Setup down with it.
 procedure KillApp;
 var
   Code: Integer;
 begin
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM "{{EXECUTABLE_NAME}}"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM "{{EXECUTABLE_NAME}}"', '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;

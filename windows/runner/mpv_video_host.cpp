@@ -3,6 +3,7 @@
 #include <dwmapi.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <iostream>
 
 namespace {
@@ -70,6 +71,13 @@ struct MpvRenderApi {
 
 MpvRenderApi g_mpv;
 
+std::string FormatHr(const char* step, HRESULT hr) {
+  char buf[96];
+  std::snprintf(buf, sizeof(buf), "%s hr=0x%08lx", step,
+                static_cast<unsigned long>(hr));
+  return buf;
+}
+
 void EnableTransparentComposition(HWND hwnd) {
   if (!hwnd) return;
   // Empty blur region enables per-pixel alpha transparency through the client
@@ -110,7 +118,11 @@ void MpvVideoHost::SetHostWindow(HWND parent_hwnd,
 
 bool MpvVideoHost::EnsureInitialized() {
   if (initialized_) return true;
-  if (!parent_hwnd_) return false;
+  last_error_.clear();
+  if (!parent_hwnd_) {
+    last_error_ = "parent_hwnd is null";
+    return false;
+  }
 
   EnableTransparentComposition(parent_hwnd_);
 
@@ -120,14 +132,17 @@ bool MpvVideoHost::EnsureInitialized() {
   // Unowned borderless popup window: allows SetWindowPos(video_hwnd_,
   // parent_hwnd_, ...) to lock it strictly BEHIND the Flutter window in Z-order
   // (owned windows are forced above their owner by Win32).
-  video_hwnd_ = ::CreateWindowExW(
-      WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT |
-          WS_EX_NOREDIRECTIONBITMAP,
-      kVideoHostClassName, L"", WS_POPUP, 0, 0, 2, 2, nullptr, nullptr, hinst,
-      nullptr);
   if (!video_hwnd_) {
-    std::cerr << "MpvVideoHost: CreateWindowExW failed err="
-              << ::GetLastError() << std::endl;
+    video_hwnd_ = ::CreateWindowExW(
+        WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT |
+            WS_EX_NOREDIRECTIONBITMAP,
+        kVideoHostClassName, L"", WS_POPUP, 0, 0, 2, 2, nullptr, nullptr, hinst,
+        nullptr);
+  }
+  if (!video_hwnd_) {
+    last_error_ = FormatHr("CreateWindowExW",
+                           HRESULT_FROM_WIN32(::GetLastError()));
+    std::cerr << "MpvVideoHost: " << last_error_ << std::endl;
     return false;
   }
 
@@ -140,15 +155,24 @@ bool MpvVideoHost::EnsureInitialized() {
   D3D_DRIVER_TYPE driver_type =
       flutter_adapter_ ? D3D_DRIVER_TYPE_UNKNOWN : D3D_DRIVER_TYPE_HARDWARE;
 
+  // D3D11_CREATE_DEVICE_VIDEO_SUPPORT requires Feature Level 11_1 on older
+  // Intel drivers; retry with BGRA_SUPPORT alone when rejected.
   HRESULT hr = ::D3D11CreateDevice(
       flutter_adapter_.Get(), driver_type, nullptr,
       D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT,
       levels, static_cast<UINT>(std::size(levels)), D3D11_SDK_VERSION,
       d3d11_device_.GetAddressOf(), nullptr, d3d11_context_.GetAddressOf());
+  if (FAILED(hr)) {
+    hr = ::D3D11CreateDevice(
+        flutter_adapter_.Get(), driver_type, nullptr,
+        D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels,
+        static_cast<UINT>(std::size(levels)), D3D11_SDK_VERSION,
+        d3d11_device_.GetAddressOf(), nullptr, d3d11_context_.GetAddressOf());
+  }
   flutter_adapter_.Reset();
   if (FAILED(hr)) {
-    std::cerr << "MpvVideoHost: D3D11CreateDevice failed hr=0x" << std::hex
-              << hr << std::dec << std::endl;
+    last_error_ = FormatHr("D3D11CreateDevice", hr);
+    std::cerr << "MpvVideoHost: " << last_error_ << std::endl;
     return false;
   }
 
@@ -159,32 +183,44 @@ bool MpvVideoHost::EnsureInitialized() {
 
   Microsoft::WRL::ComPtr<IDXGIDevice> dxgi_device;
   hr = d3d11_device_.As(&dxgi_device);
-  if (FAILED(hr)) return false;
+  if (FAILED(hr)) {
+    last_error_ = FormatHr("QueryInterface(IDXGIDevice)", hr);
+    return false;
+  }
   dxgi_device->SetGPUThreadPriority(5);
 
   Microsoft::WRL::ComPtr<IDXGIAdapter> adapter;
   hr = dxgi_device->GetAdapter(&adapter);
-  if (FAILED(hr)) return false;
+  if (FAILED(hr)) {
+    last_error_ = FormatHr("GetAdapter", hr);
+    return false;
+  }
   hr = adapter->GetParent(IID_PPV_ARGS(&dxgi_factory_));
-  if (FAILED(hr)) return false;
+  if (FAILED(hr)) {
+    last_error_ = FormatHr("GetParent(IDXGIFactory2)", hr);
+    return false;
+  }
 
   hr = ::DCompositionCreateDevice(dxgi_device.Get(),
                                   IID_PPV_ARGS(&dcomp_device_));
   if (FAILED(hr)) {
-    std::cerr << "MpvVideoHost: DCompositionCreateDevice failed hr=0x"
-              << std::hex << hr << std::dec << std::endl;
+    last_error_ = FormatHr("DCompositionCreateDevice", hr);
+    std::cerr << "MpvVideoHost: " << last_error_ << std::endl;
     return false;
   }
 
   hr = dcomp_device_->CreateTargetForHwnd(video_hwnd_, TRUE, &dcomp_target_);
   if (FAILED(hr)) {
-    std::cerr << "MpvVideoHost: CreateTargetForHwnd failed hr=0x" << std::hex
-              << hr << std::dec << std::endl;
+    last_error_ = FormatHr("CreateTargetForHwnd", hr);
+    std::cerr << "MpvVideoHost: " << last_error_ << std::endl;
     return false;
   }
 
   hr = dcomp_device_->CreateVisual(&video_visual_);
-  if (FAILED(hr)) return false;
+  if (FAILED(hr)) {
+    last_error_ = FormatHr("CreateVisual", hr);
+    return false;
+  }
   dcomp_target_->SetRoot(video_visual_.Get());
 
   DXGI_SWAP_CHAIN_DESC1 sc_desc{};
@@ -201,8 +237,13 @@ bool MpvVideoHost::EnsureInitialized() {
   hr = dxgi_factory_->CreateSwapChainForComposition(
       d3d11_device_.Get(), &sc_desc, nullptr, &swap_chain_);
   if (FAILED(hr)) {
-    std::cerr << "MpvVideoHost: CreateSwapChainForComposition failed hr=0x"
-              << std::hex << hr << std::dec << std::endl;
+    sc_desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+    hr = dxgi_factory_->CreateSwapChainForComposition(
+        d3d11_device_.Get(), &sc_desc, nullptr, &swap_chain_);
+  }
+  if (FAILED(hr)) {
+    last_error_ = FormatHr("CreateSwapChainForComposition", hr);
+    std::cerr << "MpvVideoHost: " << last_error_ << std::endl;
     return false;
   }
   swap_width_ = 2;
@@ -273,9 +314,15 @@ void MpvVideoHost::ApplyVideoWindowBounds() {
 }
 
 bool MpvVideoHost::Attach(int64_t mpv_handle) {
-  if (mpv_handle == 0) return false;
+  if (mpv_handle == 0) {
+    last_error_ = "mpv_handle is 0";
+    return false;
+  }
   if (!EnsureInitialized() || !swap_chain_) return false;
-  if (!g_mpv.EnsureLoaded()) return false;
+  if (!g_mpv.EnsureLoaded()) {
+    last_error_ = "libmpv-2.dll render API missing";
+    return false;
+  }
 
   bool ok = false;
   {
@@ -501,8 +548,8 @@ void MpvVideoHost::RenderThreadMain() {
                                   &MpvVideoHost::OnMpvRenderUpdate, this);
         ok = true;
       } else {
-        std::cerr << "MpvVideoHost: mpv_render_context_create(DXGI) failed rc="
-                  << rc << std::endl;
+        last_error_ = "mpv_render_context_create(DXGI) rc=" + std::to_string(rc);
+        std::cerr << "MpvVideoHost: " << last_error_ << std::endl;
       }
       {
         std::lock_guard<std::mutex> lock(mutex_);
