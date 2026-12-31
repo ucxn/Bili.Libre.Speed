@@ -137,23 +137,29 @@ jobs:
         run: |
           git clone --depth 1 https://github.com/My-Responsitories/libmpv-win32-video-cmake.git mpv-build
           cp lib/scripts/mpv-0002-d3d11-video-processor.patch mpv-build/packages/mpv-0002-d3d11-video-processor.patch
-          # 上游 2025-03-08 的 gcc 快照包已失效，且 ftp.gnu.org 在 GitHub Actions 容易限流断连；统一改走 mirrors.kernel.org + gcc-14.4.0
-          sed -i \
-            -e 's|URL https://mirrorservice.org/sites/sourceware.org/pub/gcc/snapshots/14-20250308/gcc-14-20250308.tar.xz|URL https://mirrors.kernel.org/gnu/gcc/gcc-14.4.0/gcc-14.4.0.tar.xz|' \
-            -e 's|URL_HASH SHA512=900a43be2471e6d9484dbfdc972065fcd342908d0115f28edb35ff371e3f4ae0e219e99a4ecd52bcd23a156b3df2da80d508e2236cbb7495ae3df655154dc9c|URL_HASH SHA512=725ed8bdd43ef1726ffe8b5e8615a13e247fac9575b7626ae013a2975d000ea213212dc414b2f2631ac4785c1c8beca85555222faf9904d3b2fa6a3807a83a15|' \
-            mpv-build/toolchain/gcc/gcc.cmake
-          find mpv-build/toolchain mpv-build/packages -name '*.cmake' -exec sed -i \
+          find mpv-build/packages -name '*.cmake' -exec sed -i \
             -e 's|https://ftp.gnu.org/pub/gnu/|https://mirrors.kernel.org/gnu/|g' \
             -e 's|https://ftp.gnu.org/gnu/|https://mirrors.kernel.org/gnu/|g' {} +
-          grep -E 'URL' mpv-build/toolchain/gcc/gcc.cmake
           ls -la mpv-build/packages/mpv-*.patch
 
-      - name: Restore GCC toolchain cache
-        id: gcc_cache
+      - name: Install prebuilt llvm-mingw UCRT toolchain
+        shell: bash
+        working-directory: mpv-build
+        run: |
+          mkdir -p clang_root
+          curl -fSL https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz \
+            | tar -xJ --strip-components=1 -C clang_root
+          if [[ -d clang_root/include/c++ && ! -e clang_root/x86_64-w64-mingw32/include/c++ ]]; then
+            ln -sfn "$PWD/clang_root/include/c++" "$PWD/clang_root/x86_64-w64-mingw32/include/c++"
+          fi
+          clang_root/bin/clang --version
+
+      - name: Restore rustup cache
+        id: rustup_cache
         uses: actions/cache@v4
         with:
-          path: mpv-build/gcc_root
-          key: libmpv-gcc-${{ matrix.arch }}-v1
+          path: mpv-build/rustup_root
+          key: libmpv-rustup-v1
 
       - name: Restore source packages cache
         uses: actions/cache@v4
@@ -163,7 +169,7 @@ jobs:
           restore-keys: |
             libmpv-src-
 
-      - name: Configure CMake & build toolchain
+      - name: Configure CMake & prepare clang/rustup toolchain
         shell: bash
         working-directory: mpv-build
         run: |
@@ -173,21 +179,27 @@ jobs:
           fi
           cmake \
             -DTARGET_ARCH=x86_64-w64-mingw32 \
-            -DCOMPILER_TOOLCHAIN=gcc \
+            -DCOMPILER_TOOLCHAIN=clang \
             $extra_arch \
-            -DCMAKE_INSTALL_PREFIX="$PWD/gcc_root" \
-            -DMINGW_INSTALL_PREFIX="$PWD/gcc_root/x86_64-w64-mingw32" \
+            -DCMAKE_INSTALL_PREFIX="$PWD/clang_root" \
+            -DMINGW_INSTALL_PREFIX="$PWD/clang_root/x86_64-w64-mingw32" \
             -DSINGLE_SOURCE_LOCATION="$PWD/src_packages" \
-            -DRUSTUP_LOCATION="$PWD/gcc_root/install_rustup" \
+            -DRUSTUP_LOCATION="$PWD/rustup_root" \
             -DENABLE_CCACHE=ON \
+            -DCLANG_PACKAGES_LTO=ON \
             -G Ninja \
             --fresh \
             -B build \
             -S "$PWD"
 
-          if [[ "${{ steps.gcc_cache.outputs.cache-hit }}" != "true" ]]; then
-            ninja -C build gcc || {
-              echo "=== Recent failure logs ==="
+          ninja -C build llvm-wrapper
+          ./build/exec x86_64-w64-mingw32-gcc -x c - -o /tmp/smoke_c.exe <<< 'int main(void){return 0;}'
+          ./build/exec x86_64-w64-mingw32-g++ -x c++ - -o /tmp/smoke_cpp.exe <<< $'#include <iostream>\nint main(){std::cout << 1; return 0;}'
+          rm -f /tmp/smoke_c.exe /tmp/smoke_cpp.exe
+
+          if [[ "${{ steps.rustup_cache.outputs.cache-hit }}" != "true" ]]; then
+            ninja -C build rustup || {
+              echo "=== Recent toolchain logs ==="
               ls -t build/toolchain/*-prefix/src/*-stamp/*.log 2>/dev/null | head -n 6 | xargs -r tail -n 80
               exit 1
             }
@@ -198,7 +210,7 @@ jobs:
         working-directory: mpv-build
         run: |
           ninja -C build mpv || {
-            echo "=== Recent failure logs ==="
+            echo "=== Recent package logs ==="
             ls -t build/packages/*-prefix/src/*-stamp/*.log 2>/dev/null | head -n 6 | xargs -r tail -n 80
             exit 1
           }
