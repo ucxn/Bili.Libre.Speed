@@ -137,11 +137,15 @@ jobs:
         run: |
           git clone --depth 1 https://github.com/My-Responsitories/libmpv-win32-video-cmake.git mpv-build
           cp lib/scripts/mpv-0002-d3d11-video-processor.patch mpv-build/packages/mpv-0002-d3d11-video-processor.patch
-          # 上游 2025-03-08 的 gcc 快照包已失效，替换为官方永久发行版 gcc-14.4.0
+          # 上游 2025-03-08 的 gcc 快照包已失效，且 ftp.gnu.org 在 GitHub Actions 容易限流断连；统一改走 mirrors.kernel.org + gcc-14.4.0
           sed -i \
-            -e 's|URL https://mirrorservice.org/sites/sourceware.org/pub/gcc/snapshots/14-20250308/gcc-14-20250308.tar.xz|URL https://ftp.gnu.org/gnu/gcc/gcc-14.4.0/gcc-14.4.0.tar.xz|' \
+            -e 's|URL https://mirrorservice.org/sites/sourceware.org/pub/gcc/snapshots/14-20250308/gcc-14-20250308.tar.xz|URL https://mirrors.kernel.org/gnu/gcc/gcc-14.4.0/gcc-14.4.0.tar.xz|' \
             -e 's|URL_HASH SHA512=900a43be2471e6d9484dbfdc972065fcd342908d0115f28edb35ff371e3f4ae0e219e99a4ecd52bcd23a156b3df2da80d508e2236cbb7495ae3df655154dc9c|URL_HASH SHA512=725ed8bdd43ef1726ffe8b5e8615a13e247fac9575b7626ae013a2975d000ea213212dc414b2f2631ac4785c1c8beca85555222faf9904d3b2fa6a3807a83a15|' \
             mpv-build/toolchain/gcc/gcc.cmake
+          find mpv-build/toolchain mpv-build/packages -name '*.cmake' -exec sed -i \
+            -e 's|https://ftp.gnu.org/pub/gnu/|https://mirrors.kernel.org/gnu/|g' \
+            -e 's|https://ftp.gnu.org/gnu/|https://mirrors.kernel.org/gnu/|g' {} +
+          grep -E 'URL' mpv-build/toolchain/gcc/gcc.cmake
           ls -la mpv-build/packages/mpv-*.patch
 
       - name: Restore GCC toolchain cache
@@ -182,14 +186,22 @@ jobs:
             -S "$PWD"
 
           if [[ "${{ steps.gcc_cache.outputs.cache-hit }}" != "true" ]]; then
-            ninja -C build gcc
+            ninja -C build gcc || {
+              echo "=== Recent failure logs ==="
+              ls -t build/toolchain/*-prefix/src/*-stamp/*.log 2>/dev/null | head -n 6 | xargs -r tail -n 80
+              exit 1
+            }
           fi
 
       - name: Build & package libmpv
         shell: bash
         working-directory: mpv-build
         run: |
-          ninja -C build mpv
+          ninja -C build mpv || {
+            echo "=== Recent failure logs ==="
+            ls -t build/packages/*-prefix/src/*-stamp/*.log 2>/dev/null | head -n 6 | xargs -r tail -n 80
+            exit 1
+          }
           ninja -C build mpv-packaging
           mkdir -p out
           archive_name="mpv-dev-x86_64.7z"
