@@ -304,6 +304,7 @@ flutter:
     - path: assets/BroTech/哥哥科技/
     - path: assets/BroTech/RSA/
     - path: assets/BroTech/NAT/
+    - path: assets/BroTech/Claude/
     - path: assets/web/
   fonts:
     - family: digital_id_num

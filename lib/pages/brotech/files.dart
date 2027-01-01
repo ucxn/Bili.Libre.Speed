@@ -40,6 +40,7 @@ String _repo(String asset) => switch (asset.substring(_root.length)) {
   final p when p.startsWith('哥哥科技/') => 'BroTech',
   final p when p.startsWith('NAT/') => 'NAT-Checker',
   final p when p.startsWith('RSA/') => 'RSA-message-encrypt',
+  final p when p.startsWith('Claude/') => 'real-claude',
   _ => 'ZTE-Stat_HA',
 };
 

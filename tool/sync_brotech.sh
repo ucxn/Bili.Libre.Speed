@@ -98,6 +98,10 @@ ucxn/BroTech %E5%85%84%E5%BC%9F%E5%85%B3%E7%B3%BB%E4%BF%83%E8%BF%9B%E6%B3%95.md 
 ucxn/NAT-Checker LICENSE.md NAT/LICENSE.md
 ucxn/NAT-Checker README.md NAT/README.md
 ucxn/NAT-Checker main.go NAT/main.go
+ucxn/real-claude %E4%BF%9D%E7%95%99%E6%89%80%E6%9C%89%E6%9D%83%E5%88%A9/LICENSE.md Claude/NOTICE.md
+ucxn/real-claude README.md Claude/README.md
+ucxn/real-claude license.html Claude/license.html
+ucxn/real-claude license.md Claude/license.md
 EOF
 
 curl "${curl_args[@]}"

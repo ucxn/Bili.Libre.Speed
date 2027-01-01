@@ -1,10 +1,13 @@
 import 'dart:async' show unawaited;
 import 'dart:io' show Platform;
+import 'dart:math' show max, min;
 import 'dart:ui' show BlendMode, Paint, PlatformDispatcher;
 
 import 'package:flutter/rendering.dart' show PipelineOwner;
 import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter/widgets.dart';
+import 'package:PiliBro/plugin/pl_player/models/video_fit_type.dart';
+import 'package:media_kit/media_kit.dart';
 
 /// Windows DirectComposition 底层独立视频窗控制通道。
 /// libmpv 经 MPV_RENDER_API_TYPE_DXGI 直接 Present 到系统合成交换链，
@@ -28,6 +31,56 @@ abstract final class WinVideoHost {
 
   /// 返回 (displayFps, error)：挂载成功时 error 为 null（displayFps > 0 为显示器 Hz，
   /// -1 表示未取到刷新率）；挂载失败时 displayFps 为 0 且 error 为具体失败原因。
+  /// 安卓的 mediacodec_embed 不做留白，洞要先按画面比例收好；Windows 交给 mpv
+  static Rect Function(Size box)? fit;
+
+  static Rect fitVideo(Size box, int? width, int? height, VideoFitType type) {
+    if (width == null || height == null || width == 0 || height == 0) {
+      return Offset.zero & box;
+    }
+    final ratio = type.aspectRatio;
+    final vw = ratio ?? width.toDouble();
+    final vh = ratio == null ? height.toDouble() : 1.0;
+    final sx = box.width / vw;
+    final sy = box.height / vh;
+    final one = 1 / PlatformDispatcher.instance.views.first.devicePixelRatio;
+    final (kx, ky) = switch (type.boxFit) {
+      BoxFit.fill => (sx, sy),
+      BoxFit.cover => (max(sx, sy), max(sx, sy)),
+      BoxFit.fitWidth => (sx, sx),
+      BoxFit.fitHeight => (sy, sy),
+      BoxFit.none => (one, one),
+      BoxFit.scaleDown => (min(min(sx, sy), one), min(min(sx, sy), one)),
+      BoxFit.contain => (min(sx, sy), min(sx, sy)),
+    };
+    return Alignment.center.inscribe(Size(vw * kx, vh * ky), Offset.zero & box);
+  }
+
+  static void repaint() {
+    if (_holes.isNotEmpty) _holes.last.markNeedsPaint();
+  }
+
+  /// 原生 Surface 出现、消失都由这里告诉 mpv
+  static Future<void> attachSurface(Player player) {
+    _channel.setMethodCallHandler((call) async {
+      final wid = call.arguments as int;
+      if (wid == 0) {
+        player
+          ..setOption('vo', 'null')
+          ..setOption('wid', '0');
+      } else {
+        player
+          ..setOption('wid', '$wid')
+          ..setOption('vo', 'mediacodec_embed');
+      }
+    });
+    _attached = true;
+    return _channel.invokeMethod<void>('attach');
+  }
+
+  static void enableSurface(bool value) =>
+      _channel.invokeMethod<void>('enable', value);
+
   static Future<(double, String?)> attach(int mpvHandle) async {
     if (!Platform.isWindows || mpvHandle == 0) {
       return (0.0, 'invalid handle');
@@ -42,7 +95,8 @@ abstract final class WinVideoHost {
   }
 
   static Future<void> detach() async {
-    if (!Platform.isWindows || !_attached) return;
+    if (!_attached) return;
+    fit = null;
     _attached = false;
     _visible = false;
     _lastX = _lastY = _lastW = _lastH = -1;
@@ -50,7 +104,6 @@ abstract final class WinVideoHost {
   }
 
   static void setRect(int x, int y, int width, int height) {
-    if (!Platform.isWindows) return;
     if (width <= 0 || height <= 0) {
       hide();
       return;
@@ -71,7 +124,7 @@ abstract final class WinVideoHost {
   }
 
   static void hide() {
-    if (!Platform.isWindows || !_visible) return;
+    if (!_visible) return;
     _visible = false;
     _lastX = _lastY = _lastW = _lastH = -1;
     unawaited(_channel.invokeMethod<void>('hide'));
@@ -118,6 +171,7 @@ class _RenderWinNativeVideoHole extends RenderBox {
   _RenderWinNativeVideoHole({required this.disableRasterCache});
 
   static final _clearPaint = Paint()..blendMode = BlendMode.clear;
+  static final _barPaint = Paint()..color = const Color(0xFF000000);
   bool disableRasterCache;
 
   @override
@@ -137,15 +191,22 @@ class _RenderWinNativeVideoHole extends RenderBox {
     // 仅应用内小窗（独立浮层叠在首页之上）需要禁离屏光栅缓存，正常视频页零税。
     if (disableRasterCache) context.setWillChangeHint();
     if (WinVideoHost._isTop(this)) {
-      final topLeft = localToGlobal(Offset.zero);
+      final box = offset & size;
+      var video = box;
+      final fit = WinVideoHost.fit;
+      if (fit != null) {
+        video = fit(size).shift(offset);
+        context.canvas.drawRect(box, _barPaint);
+      }
+      final topLeft = localToGlobal(video.topLeft - offset);
       final dpr = PlatformDispatcher.instance.views.first.devicePixelRatio;
       WinVideoHost.setRect(
         (topLeft.dx * dpr).round(),
         (topLeft.dy * dpr).round(),
-        (size.width * dpr).round(),
-        (size.height * dpr).round(),
+        (video.width * dpr).round(),
+        (video.height * dpr).round(),
       );
-      context.canvas.drawRect(offset & size, _clearPaint);
+      context.canvas.drawRect(video.intersect(box), _clearPaint);
     }
   }
 

@@ -2007,9 +2007,25 @@ class PlPlayerController
       opt['keepaspect'] = 'yes';
     }
 
+    // 安卓直通到底：解码器直写原生 SurfaceView，不经 Flutter 贴图
+    final tryAndroidDirect =
+        Pref.androidDirectSurface &&
+        Platform.isAndroid &&
+        (mediacodecEmbed || dolbyPassthrough);
+    if (tryAndroidDirect) {
+      opt['vid'] = 'auto';
+      opt['hwdec'] = 'mediacodec';
+    } else if (tryWinDirect && Pref.winDirectSubs) {
+      opt['gpu-vp-subs'] = 'yes';
+    }
+
     final player = await Player.create(
       configuration: PlayerConfiguration(
-        vo: tryWinDirect ? 'libmpv' : null,
+        vo: tryAndroidDirect
+            ? 'null'
+            : tryWinDirect
+            ? 'libmpv'
+            : null,
         logLevel: kDebugMode ? .warn : .error,
         options: opt,
       ),
@@ -2027,6 +2043,17 @@ class PlPlayerController
 
     double winDisplayFps = 0.0;
     winDirectError = null;
+    if (tryAndroidDirect) {
+      WinVideoHost.fit = (box) => WinVideoHost.fitVideo(
+        box,
+        player.state.width,
+        player.state.height,
+        videoFit.value,
+      );
+      player.stream.width.listen((_) => WinVideoHost.repaint());
+      player.stream.height.listen((_) => WinVideoHost.repaint());
+      await WinVideoHost.attachSurface(player);
+    }
     if (tryWinDirect) {
       final (hz, err) = await WinVideoHost.attach(player.handle);
       winDisplayFps = hz;
@@ -2038,7 +2065,7 @@ class PlPlayerController
         );
       }
     }
-    _winNativeVideo = winDisplayFps != 0.0;
+    _winNativeVideo = tryAndroidDirect || winDisplayFps != 0.0;
 
     if (_winNativeVideo) {
       if (winDisplayFps > 0) {
@@ -2848,6 +2875,7 @@ class PlPlayerController
   void _syncWinNativeVideoFit(VideoFitType fit, [Player? target]) {
     final pp = target ?? _videoPlayerController;
     if (!_winNativeVideo || pp == null) return;
+    WinVideoHost.repaint();
     switch (fit) {
       case VideoFitType.fill:
         pp

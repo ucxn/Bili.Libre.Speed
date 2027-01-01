@@ -19,6 +19,8 @@ abstract final class SettingBoxKey {
       defaultPicQa = 'defaultPicQa',
       enableHA = 'enableHA',
       winDirectOutput = 'winDirectOutput',
+      androidDirectSurface = 'androidDirectSurface',
+      winDirectSubs = 'winDirectSubs',
       gpuShaderMode = 'gpuShaderMode',
       showAudioMiniPlayer = 'showAudioMiniPlayer',
       showVideoMiniPlayer = 'showVideoMiniPlayer',

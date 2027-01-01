@@ -20,9 +20,27 @@ import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
+import 'package:PiliBro/utils/desktop/win_video_host.dart';
 import 'package:material_ui/material_ui.dart';
 
 List<SettingsModel> get videoSettings => [
+  if (Platform.isAndroid)
+    const SwitchModel(
+      title: '直通到底',
+      subtitle: '硬解选 mediacodec_embed 时，画面走独立图层，不经界面 GPU 合成。重启 APP 生效',
+      leading: Icon(Icons.layers_outlined),
+      setKey: SettingBoxKey.androidDirectSurface,
+      defaultVal: false,
+      onChanged: WinVideoHost.enableSurface,
+    ),
+  if (Platform.isWindows)
+    const SwitchModel(
+      title: '直通字幕走硬件叠加',
+      subtitle: '字幕和画面一起交给视频处理器，有字幕时也不动 3D。字幕边缘可能偏暗，下一个视频起生效',
+      leading: Icon(Icons.subtitles_outlined),
+      setKey: SettingBoxKey.winDirectSubs,
+      defaultVal: false,
+    ),
   if (Platform.isWindows)
     const SwitchModel(
       title: '直通解码',

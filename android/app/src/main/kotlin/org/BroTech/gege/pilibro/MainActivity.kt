@@ -23,6 +23,7 @@ import android.telephony.TelephonyManager
 import android.os.Bundle
 import android.view.WindowManager.LayoutParams
 import com.ryanheise.audioservice.AudioServiceActivity
+import io.flutter.embedding.android.TransparencyMode
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
@@ -41,8 +42,13 @@ class MainActivity : AudioServiceActivity() {
         private val CLASS_PACKAGE = MainActivity::class.java.name.substringBeforeLast('.')
     }
 
+    // 开了直通到底，Flutter 画面要透明才露得出下面的视频层
+    override fun getTransparencyMode(): TransparencyMode =
+        if (NativeVideoHost.enabled(this)) TransparencyMode.transparent else super.getTransparencyMode()
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        NativeVideoHost(this, flutterEngine.dartExecutor.binaryMessenger)
         // Android 17 (API 37) blocks local-network traffic until ACCESS_LOCAL_NETWORK
         // is granted; it is asked for only when the router page opens.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "pilibro/local_network")

@@ -1442,6 +1442,12 @@ abstract final class Pref {
   static bool get enableHA =>
       _setting.get(SettingBoxKey.enableHA, defaultValue: true);
 
+  static bool get androidDirectSurface =>
+      _setting.get(SettingBoxKey.androidDirectSurface, defaultValue: false);
+
+  static bool get winDirectSubs =>
+      _setting.get(SettingBoxKey.winDirectSubs, defaultValue: false);
+
   static bool get winDirectOutput =>
       _setting.get(SettingBoxKey.winDirectOutput, defaultValue: true);
 
