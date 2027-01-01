@@ -78,14 +78,28 @@ abstract final class WinVideoHost {
     return _channel.invokeMethod<void>('attach');
   }
 
+  /// 倍速也算进去：30 帧开 2 倍速要按 60 帧报
+  static void matchFrameRate(Player player) {
+    final fps = double.tryParse(player.getProperty('container-fps'));
+    if (fps != null) {
+      _channel.invokeMethod<void>('frameRate', fps * player.state.rate);
+    }
+  }
+
   static void enableSurface(bool value) =>
       _channel.invokeMethod<void>('enable', value);
 
-  static Future<(double, String?)> attach(int mpvHandle) async {
+  static Future<(double, String?)> attach(
+    int mpvHandle, {
+    required bool yuv,
+  }) async {
     if (!Platform.isWindows || mpvHandle == 0) {
       return (0.0, 'invalid handle');
     }
-    final res = await _channel.invokeMethod<Object?>('attach', mpvHandle);
+    final res = await _channel.invokeMethod<Object?>('attach', [
+      mpvHandle,
+      yuv,
+    ]);
     if (res is num && res != 0) {
       _attached = true;
       return (res.toDouble(), null);

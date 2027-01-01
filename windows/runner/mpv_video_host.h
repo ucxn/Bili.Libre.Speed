@@ -3,7 +3,7 @@
 
 #include <d3d11.h>
 #include <dcomp.h>
-#include <dxgi1_2.h>
+#include <dxgi1_4.h>
 #include <windows.h>
 #include <wrl/client.h>
 
@@ -29,7 +29,7 @@ class MpvVideoHost {
   void SetHostWindow(HWND parent_hwnd, IDXGIAdapter* flutter_adapter);
   void Destroy();
 
-  bool Attach(int64_t mpv_handle);
+  bool Attach(int64_t mpv_handle, bool yuv);
   double GetDisplayRefreshRate() const;
   const std::string& last_error() const { return last_error_; }
   void Detach();
@@ -83,6 +83,7 @@ class MpvVideoHost {
   int height_ = 0;
   int swap_width_ = 0;
   int swap_height_ = 0;
+  bool yuv_ = false;  // NV12 swapchain, eligible for a hardware overlay plane
   bool visible_ = false;
   bool attached_ = false;
   std::atomic<bool> can_present_{false};

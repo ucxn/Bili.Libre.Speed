@@ -1,5 +1,5 @@
 diff --git a/video/out/d3d11/libmpv_d3d11.c b/video/out/d3d11/libmpv_d3d11.c
-index 55348dc..613eed2 100644
+index 55348dc..e863dfd 100644
 --- a/video/out/d3d11/libmpv_d3d11.c
 +++ b/video/out/d3d11/libmpv_d3d11.c
 @@ -1,4 +1,8 @@
@@ -11,7 +11,7 @@ index 55348dc..613eed2 100644
  #include "ra_d3d11.h"
  #include "mpv/render_dxgi.h"
  #include "video/out/gpu/libmpv_gpu.h"
-@@ -9,6 +13,17 @@ struct priv {
+@@ -9,6 +13,20 @@ struct priv {
      struct ra_tex *tex;
      ID3D11Device *device;
      IDXGISwapChain *swapchain;
@@ -26,10 +26,43 @@ index 55348dc..613eed2 100644
 +    ID3D11Texture2D *sub_tex;
 +    UINT sub_w, sub_h;
 +    int64_t sub_id;
++
++    // YUV swapchain only: the renderer draws here, the processor converts.
++    ID3D11Texture2D *canvas;
  };
  
  static int init(struct libmpv_gpu_context *ctx, mpv_render_param *params)
-@@ -63,6 +78,195 @@ static int wrap_fbo(struct libmpv_gpu_context *ctx, mpv_render_param *params, st
+@@ -55,14 +73,244 @@ static int wrap_fbo(struct libmpv_gpu_context *ctx, mpv_render_param *params, st
+             MP_ERR(ctx, "Couldn't get swapchain image\n");
+             return MPV_ERROR_UNSUPPORTED;
+         }
+-        p->tex = ra_d3d11_wrap_tex(p->ra_ctx->ra, backbuffer);
+-        SAFE_RELEASE(backbuffer);
++        D3D11_TEXTURE2D_DESC desc;
++        ID3D11Texture2D_GetDesc((ID3D11Texture2D *)backbuffer, &desc);
++        if (desc.Format == DXGI_FORMAT_NV12) {
++            D3D11_TEXTURE2D_DESC cur = {0};
++            if (p->canvas)
++                ID3D11Texture2D_GetDesc(p->canvas, &cur);
++            if (cur.Width != desc.Width || cur.Height != desc.Height) {
++                SAFE_RELEASE(p->canvas);
++                desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
++                desc.Usage = D3D11_USAGE_DEFAULT;
++                desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
++                desc.MiscFlags = 0;
++                hr = ID3D11Device_CreateTexture2D(p->device, &desc, NULL, &p->canvas);
++            }
++            SAFE_RELEASE(backbuffer);
++            if (FAILED(hr))
++                return MPV_ERROR_UNSUPPORTED;
++            p->tex = ra_d3d11_wrap_tex(p->ra_ctx->ra, (ID3D11Resource *)p->canvas);
++        } else {
++            p->tex = ra_d3d11_wrap_tex(p->ra_ctx->ra, backbuffer);
++            SAFE_RELEASE(backbuffer);
++        }
+     }
+ 
+     *out = p->tex;
      return 0;
  }
  
@@ -120,24 +153,11 @@ index 55348dc..613eed2 100644
 +    return true;
 +}
 +
-+static bool blit_video(struct libmpv_gpu_context *ctx, struct mp_image *img,
-+                       const struct mp_rect *src, const struct mp_rect *dst,
-+                       struct mp_image *overlay, const struct mp_rect *area,
-+                       int64_t change_id)
++// One pass of the video processor onto the back buffer, RGB or YUV.
++static bool vp_blit(struct priv *p, ID3D11Texture2D *tex, UINT slice,
++                    DXGI_COLOR_SPACE_TYPE cs, const RECT *sr, const RECT *dr,
++                    struct mp_image *overlay, const RECT *rc, int64_t change_id)
 +{
-+    struct priv *p = ctx->priv;
-+    enum pl_color_system sys = img->params.repr.sys;
-+
-+    // Zero-copy D3D11 frames only; HDR and rotation stay with the renderer.
-+    if (img->imgfmt != IMGFMT_D3D11 || img->params.rotate ||
-+        pl_color_transfer_is_hdr(img->params.color.transfer) ||
-+        (sys != PL_COLOR_SYSTEM_BT_709 && sys != PL_COLOR_SYSTEM_BT_601) ||
-+        !init_video_device(p))
-+        return false;
-+
-+    ID3D11Texture2D *tex = (void *)img->planes[0];
-+    UINT slice = (intptr_t)img->planes[1];
-+
 +    ID3D11Texture2D *back = NULL;
 +    if (FAILED(IDXGISwapChain_GetBuffer(p->swapchain, 0, &IID_ID3D11Texture2D,
 +                                        (void **)&back)))
@@ -149,8 +169,8 @@ index 55348dc..613eed2 100644
 +
 +    bool ok = false;
 +    ID3D11VideoProcessorInputView *in = NULL;
-+    ID3D11VideoProcessorOutputView *out = NULL;
 +    ID3D11VideoProcessorInputView *sub = NULL;
++    ID3D11VideoProcessorOutputView *out = NULL;
 +    if (!update_processor(p, in_desc.Width, in_desc.Height,
 +                          out_desc.Width, out_desc.Height))
 +        goto done;
@@ -168,33 +188,25 @@ index 55348dc..613eed2 100644
 +            p->vdev, (ID3D11Resource *)back, p->venum, &ovd, &out)))
 +        goto done;
 +
-+    bool full = img->params.repr.levels == PL_COLOR_LEVELS_FULL;
-+    DXGI_COLOR_SPACE_TYPE cs = sys == PL_COLOR_SYSTEM_BT_601
-+        ? (full ? DXGI_COLOR_SPACE_YCBCR_FULL_G22_LEFT_P601
-+                : DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P601)
-+        : (full ? DXGI_COLOR_SPACE_YCBCR_FULL_G22_LEFT_P709
-+                : DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P709);
 +    ID3D11VideoContext1_VideoProcessorSetStreamColorSpace1(p->vctx, p->vp, 0, cs);
-+    ID3D11VideoContext1_VideoProcessorSetOutputColorSpace1(
-+        p->vctx, p->vp, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709);
-+
-+    RECT sr = { src->x0, src->y0, src->x1, src->y1 };
-+    RECT dr = { dst->x0, dst->y0, dst->x1, dst->y1 };
++    ID3D11VideoContext1_VideoProcessorSetOutputColorSpace1(p->vctx, p->vp,
++        out_desc.Format == DXGI_FORMAT_NV12
++            ? DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P709
++            : DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709);
 +    ID3D11VideoContext1_VideoProcessorSetStreamSourceRect(p->vctx, p->vp, 0,
-+                                                          TRUE, &sr);
++                                                          TRUE, sr);
 +    ID3D11VideoContext1_VideoProcessorSetStreamDestRect(p->vctx, p->vp, 0,
-+                                                        TRUE, &dr);
++                                                        TRUE, dr);
 +
 +    D3D11_VIDEO_PROCESSOR_STREAM streams[2] = {
 +        { .Enable = TRUE, .pInputSurface = in },
 +    };
 +    UINT count = 1;
 +    if (overlay) {
-+        RECT rc = { area->x0, area->y0, area->x1, area->y1 };
 +        D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC svd = {
 +            .ViewDimension = D3D11_VPIV_DIMENSION_TEXTURE2D,
 +        };
-+        if (!upload_subs(p, overlay, &rc, change_id) ||
++        if (!upload_subs(p, overlay, rc, change_id) ||
 +            FAILED(ID3D11VideoDevice_CreateVideoProcessorInputView(
 +                p->vdev, (ID3D11Resource *)p->sub_tex, p->venum, &svd, &sub)))
 +            goto done;
@@ -203,32 +215,75 @@ index 55348dc..613eed2 100644
 +        ID3D11VideoContext1_VideoProcessorSetStreamAutoProcessingMode(
 +            p->vctx, p->vp, 1, FALSE);
 +        ID3D11VideoContext1_VideoProcessorSetStreamSourceRect(p->vctx, p->vp, 1,
-+                                                              TRUE, &rc);
++                                                              TRUE, rc);
 +        ID3D11VideoContext1_VideoProcessorSetStreamDestRect(p->vctx, p->vp, 1,
-+                                                            TRUE, &rc);
++                                                            TRUE, rc);
 +        streams[1] = (D3D11_VIDEO_PROCESSOR_STREAM){
 +            .Enable = TRUE, .pInputSurface = sub,
 +        };
 +        count = 2;
 +    }
++
 +    ok = SUCCEEDED(ID3D11VideoContext1_VideoProcessorBlt(p->vctx, p->vp, out, 0,
 +                                                         count, streams));
 +
 +done:
 +    SAFE_RELEASE(in);
-+    SAFE_RELEASE(out);
 +    SAFE_RELEASE(sub);
++    SAFE_RELEASE(out);
 +    SAFE_RELEASE(back);
 +    return ok;
++}
++
++static bool blit_video(struct libmpv_gpu_context *ctx, struct mp_image *img,
++                       const struct mp_rect *src, const struct mp_rect *dst,
++                       struct mp_image *overlay, const struct mp_rect *area,
++                       int64_t change_id)
++{
++    struct priv *p = ctx->priv;
++    enum pl_color_system sys = img->params.repr.sys;
++
++    // Zero-copy D3D11 frames only; HDR and rotation stay with the renderer.
++    if (img->imgfmt != IMGFMT_D3D11 || img->params.rotate ||
++        pl_color_transfer_is_hdr(img->params.color.transfer) ||
++        (sys != PL_COLOR_SYSTEM_BT_709 && sys != PL_COLOR_SYSTEM_BT_601) ||
++        !init_video_device(p))
++        return false;
++
++    bool full = img->params.repr.levels == PL_COLOR_LEVELS_FULL;
++    DXGI_COLOR_SPACE_TYPE cs = sys == PL_COLOR_SYSTEM_BT_601
++        ? (full ? DXGI_COLOR_SPACE_YCBCR_FULL_G22_LEFT_P601
++                : DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P601)
++        : (full ? DXGI_COLOR_SPACE_YCBCR_FULL_G22_LEFT_P709
++                : DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P709);
++    RECT sr = { src->x0, src->y0, src->x1, src->y1 };
++    RECT dr = { dst->x0, dst->y0, dst->x1, dst->y1 };
++    RECT rc = { area->x0, area->y0, area->x1, area->y1 };
++    return vp_blit(p, (void *)img->planes[0], (intptr_t)img->planes[1], cs,
++                   &sr, &dr, overlay, &rc, change_id);
++}
++
++// Frames that went through the renderer reach a YUV swapchain from the canvas.
++static void finish_frame(struct libmpv_gpu_context *ctx)
++{
++    struct priv *p = ctx->priv;
++    if (!p->canvas || !init_video_device(p))
++        return;
++    D3D11_TEXTURE2D_DESC desc;
++    ID3D11Texture2D_GetDesc(p->canvas, &desc);
++    RECT all = { 0, 0, desc.Width, desc.Height };
++    vp_blit(p, p->canvas, 0, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709,
++            &all, &all, NULL, NULL, 0);
 +}
 +
  static void done_frame(struct libmpv_gpu_context *ctx, bool ds)
  {
      struct priv *p = ctx->priv;
-@@ -83,6 +287,11 @@ static void destroy(struct libmpv_gpu_context *ctx)
+@@ -83,6 +331,12 @@ static void destroy(struct libmpv_gpu_context *ctx)
              p->ra_ctx->spirv->fns->uninit(p->ra_ctx);
          talloc_free(p->ra_ctx);
      }
++    SAFE_RELEASE(p->canvas);
 +    SAFE_RELEASE(p->sub_tex);
 +    SAFE_RELEASE(p->vp);
 +    SAFE_RELEASE(p->venum);
@@ -237,15 +292,16 @@ index 55348dc..613eed2 100644
      SAFE_RELEASE(p->swapchain);
      SAFE_RELEASE(p->device);
  }
-@@ -92,5 +301,6 @@ const struct libmpv_gpu_context_fns libmpv_gpu_context_d3d11 = {
+@@ -92,5 +346,7 @@ const struct libmpv_gpu_context_fns libmpv_gpu_context_d3d11 = {
      .init        = init,
      .wrap_fbo    = wrap_fbo,
      .done_frame  = done_frame,
 +    .blit_video  = blit_video,
++    .finish_frame = finish_frame,
      .destroy     = destroy,
  };
 diff --git a/video/out/gpu/libmpv_gpu.c b/video/out/gpu/libmpv_gpu.c
-index abeef94..e304251 100644
+index abeef94..204497b 100644
 --- a/video/out/gpu/libmpv_gpu.c
 +++ b/video/out/gpu/libmpv_gpu.c
 @@ -3,6 +3,9 @@
@@ -357,11 +413,20 @@ index abeef94..e304251 100644
      // Mapping the surface is cheap, better than adding new backend entrypoints.
      struct ra_tex *tex;
      int err = p->context->fns->wrap_fbo(p->context, params, &tex);
+@@ -191,6 +258,8 @@ static int render(struct render_backend *ctx, mpv_render_param *params,
+ 
+     struct ra_fbo target = {.tex = tex, .flip = flip};
+     gl_video_render_frame(p->renderer, frame, &target, RENDER_FRAME_DEF);
++    if (p->context->fns->finish_frame)
++        p->context->fns->finish_frame(p->context);
+     p->context->fns->done_frame(p->context, frame->display_synced);
+ 
+     return 0;
 diff --git a/video/out/gpu/libmpv_gpu.h b/video/out/gpu/libmpv_gpu.h
-index fad1a00..e34933f 100644
+index fad1a00..4781fab 100644
 --- a/video/out/gpu/libmpv_gpu.h
 +++ b/video/out/gpu/libmpv_gpu.h
-@@ -15,7 +15,17 @@ struct libmpv_gpu_context {
+@@ -15,7 +15,19 @@ struct libmpv_gpu_context {
  
  // Manage backend specific interaction between libmpv and ra backend, that can't
  // be managed by ra itself (initialization and passing FBOs).
@@ -369,6 +434,8 @@ index fad1a00..e34933f 100644
 +struct mp_rect;
 +
  struct libmpv_gpu_context_fns {
++    // Optional: runs after the renderer has drawn a frame.
++    void (*finish_frame)(struct libmpv_gpu_context *ctx);
 +    // Optional: put a hardware frame on the target without the shader renderer.
 +    // Returning false means "not handled", and the normal renderer runs.
 +    // overlay is a target-sized BGRA image (or NULL), valid inside area.

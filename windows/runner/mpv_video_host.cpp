@@ -226,7 +226,8 @@ bool MpvVideoHost::EnsureInitialized() {
   DXGI_SWAP_CHAIN_DESC1 sc_desc{};
   sc_desc.Width = 2;
   sc_desc.Height = 2;
-  sc_desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+  sc_desc.Format = yuv_ ? DXGI_FORMAT_NV12 : DXGI_FORMAT_B8G8R8A8_UNORM;
+  sc_desc.Flags = yuv_ ? DXGI_SWAP_CHAIN_FLAG_YUV_VIDEO : 0;
   sc_desc.SampleDesc.Count = 1;
   sc_desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
   sc_desc.BufferCount = 3;
@@ -245,6 +246,12 @@ bool MpvVideoHost::EnsureInitialized() {
     last_error_ = FormatHr("CreateSwapChainForComposition", hr);
     std::cerr << "MpvVideoHost: " << last_error_ << std::endl;
     return false;
+  }
+  if (yuv_) {
+    Microsoft::WRL::ComPtr<IDXGISwapChain3> swap3;
+    if (SUCCEEDED(swap_chain_.As(&swap3))) {
+      swap3->SetColorSpace1(DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P709);
+    }
   }
   swap_width_ = 2;
   swap_height_ = 2;
@@ -313,11 +320,12 @@ void MpvVideoHost::ApplyVideoWindowBounds() {
   }
 }
 
-bool MpvVideoHost::Attach(int64_t mpv_handle) {
+bool MpvVideoHost::Attach(int64_t mpv_handle, bool yuv) {
   if (mpv_handle == 0) {
     last_error_ = "mpv_handle is 0";
     return false;
   }
+  yuv_ = yuv;  // fixed by the first attach, which creates the swapchain
   if (!EnsureInitialized() || !swap_chain_) return false;
   if (!g_mpv.EnsureLoaded()) {
     last_error_ = "libmpv-2.dll render API missing";
@@ -449,8 +457,10 @@ void MpvVideoHost::DetachInternal() {
 }
 
 void MpvVideoHost::EnsureSwapChainSizeLocked(int width, int height) {
-  const int w = (std::max)(width, 2);
-  const int h = (std::max)(height, 2);
+  // NV12 needs even dimensions.
+  const int even = yuv_ ? 1 : 0;
+  const int w = ((std::max)(width, 2) + even) & ~even;
+  const int h = ((std::max)(height, 2) + even) & ~even;
   if (w == swap_width_ && h == swap_height_) return;
 
   d3d11_context_->OMSetRenderTargets(0, nullptr, nullptr);
@@ -458,7 +468,8 @@ void MpvVideoHost::EnsureSwapChainSizeLocked(int width, int height) {
 
   HRESULT hr = swap_chain_->ResizeBuffers(3, static_cast<UINT>(w),
                                           static_cast<UINT>(h),
-                                          DXGI_FORMAT_B8G8R8A8_UNORM, 0);
+                                          DXGI_FORMAT_UNKNOWN,
+                                          yuv_ ? DXGI_SWAP_CHAIN_FLAG_YUV_VIDEO : 0);
   if (SUCCEEDED(hr)) {
     swap_width_ = w;
     swap_height_ = h;

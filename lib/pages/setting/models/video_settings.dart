@@ -33,6 +33,22 @@ List<SettingsModel> get videoSettings => [
       defaultVal: false,
       onChanged: WinVideoHost.enableSurface,
     ),
+  if (Platform.isAndroid)
+    const SwitchModel(
+      title: '屏幕刷新率跟随片源',
+      subtitle: '配合“直通到底”使用，屏幕帧率需选“自动”。下一个视频起生效',
+      leading: Icon(Icons.speed_outlined),
+      setKey: SettingBoxKey.androidMatchFrameRate,
+      defaultVal: false,
+    ),
+  if (Platform.isWindows)
+    const SwitchModel(
+      title: '直通走 NV12 叠加层',
+      subtitle: '画面一路保持 YUV，让显示硬件直接上屏。需开启直通，重启 APP 生效',
+      leading: Icon(Icons.layers_outlined),
+      setKey: SettingBoxKey.winDirectYuv,
+      defaultVal: false,
+    ),
   if (Platform.isWindows)
     const SwitchModel(
       title: '直通字幕走硬件叠加',
@@ -335,6 +351,13 @@ List<SettingsModel> get videoSettings => [
         '当前：${Pref.muteAboveSpeed == 0 ? '不静音' : '${_speedText(Pref.muteAboveSpeed)} 倍'}（--af=$af）',
     },
     onTap: _showMuteAboveSpeedDialog,
+  ),
+  const SwitchModel(
+    title: '倍速用轻量变速算法',
+    subtitle: '用 scaletempo 代替 scaletempo2，省 CPU，音质略差。开启后上面的静音倍速不生效',
+    leading: Icon(Icons.battery_saver_outlined),
+    setKey: SettingBoxKey.lightTempo,
+    defaultVal: false,
   ),
   NormalModel(
     title: '强制纯 CPU 软解',

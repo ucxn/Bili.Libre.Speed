@@ -81,13 +81,9 @@ bool FlutterWindow::OnCreate() {
              std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
                  result) {
         if (call.method_name() == "attach") {
-          int64_t handle = 0;
-          if (const auto* i64 = std::get_if<int64_t>(call.arguments())) {
-            handle = *i64;
-          } else if (const auto* i32 = std::get_if<int32_t>(call.arguments())) {
-            handle = *i32;
-          }
-          if (mpv_video_host_.Attach(handle)) {
+          const auto& args = std::get<flutter::EncodableList>(*call.arguments());
+          const int64_t handle = args[0].LongValue();
+          if (mpv_video_host_.Attach(handle, std::get<bool>(args[1]))) {
             const double hz = mpv_video_host_.GetDisplayRefreshRate();
             result->Success(flutter::EncodableValue(hz > 0.0 ? hz : -1.0));
           } else {
