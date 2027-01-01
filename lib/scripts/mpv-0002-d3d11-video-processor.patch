@@ -1,5 +1,5 @@
 diff --git a/video/out/d3d11/libmpv_d3d11.c b/video/out/d3d11/libmpv_d3d11.c
-index 55348dc..e863dfd 100644
+index 55348dc..829ec99 100644
 --- a/video/out/d3d11/libmpv_d3d11.c
 +++ b/video/out/d3d11/libmpv_d3d11.c
 @@ -1,4 +1,8 @@
@@ -32,7 +32,7 @@ index 55348dc..e863dfd 100644
  };
  
  static int init(struct libmpv_gpu_context *ctx, mpv_render_param *params)
-@@ -55,14 +73,244 @@ static int wrap_fbo(struct libmpv_gpu_context *ctx, mpv_render_param *params, st
+@@ -55,14 +73,255 @@ static int wrap_fbo(struct libmpv_gpu_context *ctx, mpv_render_param *params, st
              MP_ERR(ctx, "Couldn't get swapchain image\n");
              return MPV_ERROR_UNSUPPORTED;
          }
@@ -276,10 +276,21 @@ index 55348dc..e863dfd 100644
 +            &all, &all, NULL, NULL, 0);
 +}
 +
++static bool target_size(struct libmpv_gpu_context *ctx, int *w, int *h)
++{
++    struct priv *p = ctx->priv;
++    DXGI_SWAP_CHAIN_DESC desc;
++    if (FAILED(IDXGISwapChain_GetDesc(p->swapchain, &desc)))
++        return false;
++    *w = desc.BufferDesc.Width;
++    *h = desc.BufferDesc.Height;
++    return true;
++}
++
  static void done_frame(struct libmpv_gpu_context *ctx, bool ds)
  {
      struct priv *p = ctx->priv;
-@@ -83,6 +331,12 @@ static void destroy(struct libmpv_gpu_context *ctx)
+@@ -83,6 +342,12 @@ static void destroy(struct libmpv_gpu_context *ctx)
              p->ra_ctx->spirv->fns->uninit(p->ra_ctx);
          talloc_free(p->ra_ctx);
      }
@@ -292,16 +303,17 @@ index 55348dc..e863dfd 100644
      SAFE_RELEASE(p->swapchain);
      SAFE_RELEASE(p->device);
  }
-@@ -92,5 +346,7 @@ const struct libmpv_gpu_context_fns libmpv_gpu_context_d3d11 = {
+@@ -92,5 +357,8 @@ const struct libmpv_gpu_context_fns libmpv_gpu_context_d3d11 = {
      .init        = init,
      .wrap_fbo    = wrap_fbo,
      .done_frame  = done_frame,
++    .target_size = target_size,
 +    .blit_video  = blit_video,
 +    .finish_frame = finish_frame,
      .destroy     = destroy,
  };
 diff --git a/video/out/gpu/libmpv_gpu.c b/video/out/gpu/libmpv_gpu.c
-index abeef94..204497b 100644
+index abeef94..d0ba012 100644
 --- a/video/out/gpu/libmpv_gpu.c
 +++ b/video/out/gpu/libmpv_gpu.c
 @@ -3,6 +3,9 @@
@@ -347,7 +359,18 @@ index abeef94..204497b 100644
      gl_video_resize(p->renderer, src, dst, osd);
  }
  
-@@ -171,11 +184,65 @@ static int get_target_size(struct render_backend *ctx, mpv_render_param *params,
+@@ -161,6 +174,10 @@ static int get_target_size(struct render_backend *ctx, mpv_render_param *params,
+ {
+     struct priv *p = ctx->priv;
+ 
++    if (p->context->fns->target_size &&
++        p->context->fns->target_size(p->context, out_w, out_h))
++        return 0;
++
+     // Mapping the surface is cheap, better than adding new backend entrypoints.
+     struct ra_tex *tex;
+     int err = p->context->fns->wrap_fbo(p->context, params, &tex);
+@@ -171,11 +188,65 @@ static int get_target_size(struct render_backend *ctx, mpv_render_param *params,
      return 0;
  }
  
@@ -413,7 +436,7 @@ index abeef94..204497b 100644
      // Mapping the surface is cheap, better than adding new backend entrypoints.
      struct ra_tex *tex;
      int err = p->context->fns->wrap_fbo(p->context, params, &tex);
-@@ -191,6 +258,8 @@ static int render(struct render_backend *ctx, mpv_render_param *params,
+@@ -191,6 +262,8 @@ static int render(struct render_backend *ctx, mpv_render_param *params,
  
      struct ra_fbo target = {.tex = tex, .flip = flip};
      gl_video_render_frame(p->renderer, frame, &target, RENDER_FRAME_DEF);
@@ -423,10 +446,10 @@ index abeef94..204497b 100644
  
      return 0;
 diff --git a/video/out/gpu/libmpv_gpu.h b/video/out/gpu/libmpv_gpu.h
-index fad1a00..4781fab 100644
+index fad1a00..e36ca78 100644
 --- a/video/out/gpu/libmpv_gpu.h
 +++ b/video/out/gpu/libmpv_gpu.h
-@@ -15,7 +15,19 @@ struct libmpv_gpu_context {
+@@ -15,7 +15,21 @@ struct libmpv_gpu_context {
  
  // Manage backend specific interaction between libmpv and ra backend, that can't
  // be managed by ra itself (initialization and passing FBOs).
@@ -434,6 +457,8 @@ index fad1a00..4781fab 100644
 +struct mp_rect;
 +
  struct libmpv_gpu_context_fns {
++    // Optional: target size without wrapping (and flushing) a surface.
++    bool (*target_size)(struct libmpv_gpu_context *ctx, int *w, int *h);
 +    // Optional: runs after the renderer has drawn a frame.
 +    void (*finish_frame)(struct libmpv_gpu_context *ctx);
 +    // Optional: put a hardware frame on the target without the shader renderer.
