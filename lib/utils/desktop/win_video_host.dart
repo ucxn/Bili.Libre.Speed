@@ -298,14 +298,12 @@ class _RenderWinNativeVideoHole extends RenderBox {
         relTy * dpr,
       );
 
-      final hole = (scale == 1.0 && relTx == 0.0 && relTy == 0.0)
-          ? video.intersect(box)
-          : Rect.fromLTWH(
-              video.left + relTx,
-              video.top + relTy,
-              video.width * scale,
-              video.height * scale,
-            ).intersect(box);
+      final hole = Rect.fromLTWH(
+        video.left + relTx,
+        video.top + relTy,
+        video.width * scale,
+        video.height * scale,
+      ).intersect(box);
       if (fit != null || hole != box) {
         context.canvas.drawRect(box, _barPaint);
       }

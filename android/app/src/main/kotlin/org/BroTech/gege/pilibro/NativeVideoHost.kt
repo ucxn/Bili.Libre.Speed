@@ -35,14 +35,18 @@ class NativeVideoHost(private val activity: Activity, messenger: BinaryMessenger
                     val a = call.arguments as List<*>
                     val w = (a[2] as Number).toInt()
                     val h = (a[3] as Number).toInt()
-                    place((a[0] as Number).toInt(), (a[1] as Number).toInt(), w, h)
+                    val x = (a[0] as Number).toInt()
+                    val y = (a[1] as Number).toInt()
+                    // 缩放手势每帧都进来，矩形没变就只改变换，不重新布局
+                    val lp = view?.layoutParams as FrameLayout.LayoutParams?
+                    if (lp != null && (lp.leftMargin != x || lp.topMargin != y || lp.width != w || lp.height != h)) {
+                        place(x, y, w, h)
+                    }
                     val flip = (a[4] as Number).toInt()
                     val s = (a[5] as Number).toFloat()
                     val tx = (a[6] as Number).toFloat()
                     val ty = (a[7] as Number).toFloat()
                     view?.apply {
-                        pivotX = 0f
-                        pivotY = 0f
                         scaleX = if (flip and 1 != 0) -s else s
                         scaleY = if (flip and 2 != 0) -s else s
                         translationX = tx + if (flip and 1 != 0) w * s else 0f
@@ -67,6 +71,8 @@ class NativeVideoHost(private val activity: Activity, messenger: BinaryMessenger
         detach()
         view = SurfaceView(activity).also {
             it.holder.addCallback(this)
+            it.pivotX = 0f
+            it.pivotY = 0f
             activity.addContentView(it, FrameLayout.LayoutParams(1, 1))
         }
     }
