@@ -33,7 +33,7 @@ class MpvVideoHost {
   double GetDisplayRefreshRate() const;
   const std::string& last_error() const { return last_error_; }
   void Detach();
-  void SetRect(int x, int y, int width, int height);
+  void SetRect(int x, int y, int width, int height, int flip = 0);
   void Hide();
   void SyncWindowPosition();
   void OnDwmCompositionChanged();
@@ -43,6 +43,7 @@ class MpvVideoHost {
   void RenderThreadMain();
   void EnsureSwapChainSizeLocked(int width, int height);
   void UpdateVisualLocked();
+  void ApplyFlipLocked();
   void DetachInternal();
   void ApplyVideoWindowBounds();
 
@@ -86,6 +87,7 @@ class MpvVideoHost {
   int height_ = 0;
   int swap_width_ = 0;
   int swap_height_ = 0;
+  int flip_ = 0;  // 1 左右，2 上下
   bool yuv_ = false;  // NV12 swapchain, eligible for a hardware overlay plane
   bool visible_ = false;
   bool attached_ = false;

@@ -2607,7 +2607,13 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                   key: _videoKey,
                   width: maxWidth,
                   height: maxHeight,
-                  child: const WinNativeVideoHole(),
+                  child: Obx(
+                    () => WinNativeVideoHole(
+                      flip:
+                          (plPlayerController.flipX.value ? 1 : 0) |
+                          (plPlayerController.flipY.value ? 2 : 0),
+                    ),
+                  ),
                 )
               : RepaintBoundary(
                   key: _videoKey,

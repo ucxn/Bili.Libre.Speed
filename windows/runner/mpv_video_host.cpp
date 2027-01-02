@@ -403,7 +403,7 @@ void MpvVideoHost::Detach() {
   ApplyVideoWindowBounds();
 }
 
-void MpvVideoHost::SetRect(int x, int y, int width, int height) {
+void MpvVideoHost::SetRect(int x, int y, int width, int height, int flip) {
   if (width <= 0 || height <= 0) {
     Hide();
     return;
@@ -413,7 +413,7 @@ void MpvVideoHost::SetRect(int x, int y, int width, int height) {
   {
     std::lock_guard<std::mutex> lock(mutex_);
     if (visible_ && x == x_ && y == y_ && width == width_ &&
-        height == height_) {
+        height == height_ && flip == flip_) {
       return;
     }
     size_changed = (width != width_ || height != height_);
@@ -423,6 +423,13 @@ void MpvVideoHost::SetRect(int x, int y, int width, int height) {
     width_ = width;
     height_ = height;
     visible_ = true;
+    if (flip != flip_) {
+      flip_ = flip;
+      if (video_visual_ && dcomp_device_) {
+        ApplyFlipLocked();
+        dcomp_device_->Commit();
+      }
+    }
     if (thread_running_ && (size_changed || became_visible)) {
       resize_requested_ = true;
     }
@@ -503,6 +510,16 @@ void MpvVideoHost::EnsureSwapChainSizeLocked(int width, int height) {
   }
 }
 
+// 只改合成矩阵，画面仍是原来那块缓冲，BGRA 和 NV12 一样翻
+void MpvVideoHost::ApplyFlipLocked() {
+  const bool x = flip_ & 1, y = flip_ & 2;
+  const D2D_MATRIX_3X2_F matrix = {
+      x ? -1.f : 1.f, 0.f, 0.f, y ? -1.f : 1.f,
+      x ? static_cast<float>(width_) : 0.f,
+      y ? static_cast<float>(height_) : 0.f};
+  video_visual_->SetTransform(matrix);
+}
+
 void MpvVideoHost::UpdateVisualLocked() {
   if (!video_visual_ || !dcomp_device_) return;
   if (!visible_ || width_ <= 0 || height_ <= 0) {
@@ -512,6 +529,7 @@ void MpvVideoHost::UpdateVisualLocked() {
   }
   EnsureSwapChainSizeLocked(width_, height_);
   video_visual_->SetContent(content_.Get());
+  ApplyFlipLocked();
   dcomp_device_->Commit();
 }
 

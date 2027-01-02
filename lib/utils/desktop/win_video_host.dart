@@ -120,7 +120,7 @@ abstract final class WinVideoHost {
     await _channel.invokeMethod<void>('detach');
   }
 
-  static void setRect(int x, int y, int width, int height) {
+  static void setRect(int x, int y, int width, int height, int flip) {
     if (width <= 0 || height <= 0) {
       hide();
       return;
@@ -129,16 +129,20 @@ abstract final class WinVideoHost {
         x == _lastX &&
         y == _lastY &&
         width == _lastW &&
-        height == _lastH) {
+        height == _lastH &&
+        flip == _lastFlip) {
       return;
     }
     _lastX = x;
     _lastY = y;
     _lastW = width;
     _lastH = height;
+    _lastFlip = flip;
     _visible = true;
-    unawaited(_channel.invokeMethod<void>('setRect', [x, y, width, height]));
+    unawaited(_channel.invokeMethod<void>('setRect', [x, y, width, height, flip]));
   }
+
+  static int _lastFlip = 0;
 
   static void hide() {
     if (!_visible) return;
@@ -169,23 +173,38 @@ abstract final class WinVideoHost {
 
 /// 在 Flutter 视频区域挖出透明洞（BlendMode.clear），并同步像素矩形到底层视频窗。
 class WinNativeVideoHole extends LeafRenderObjectWidget {
-  const WinNativeVideoHole({super.key, this.disableRasterCache = false});
+  const WinNativeVideoHole({
+    super.key,
+    this.disableRasterCache = false,
+    this.flip = 0,
+  });
 
   final bool disableRasterCache;
 
+  /// 1 左右翻转，2 上下翻转
+  final int flip;
+
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderWinNativeVideoHole(disableRasterCache: disableRasterCache);
+      _RenderWinNativeVideoHole(disableRasterCache, flip);
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) {
-    (renderObject as _RenderWinNativeVideoHole).disableRasterCache =
-        disableRasterCache;
+    (renderObject as _RenderWinNativeVideoHole)
+      ..disableRasterCache = disableRasterCache
+      ..flip = flip;
   }
 }
 
 class _RenderWinNativeVideoHole extends RenderBox {
-  _RenderWinNativeVideoHole({required this.disableRasterCache});
+  _RenderWinNativeVideoHole(this.disableRasterCache, this._flip);
+
+  int _flip;
+  set flip(int value) {
+    if (value == _flip) return;
+    _flip = value;
+    markNeedsPaint();
+  }
 
   static final _clearPaint = Paint()..blendMode = BlendMode.clear;
   static final _barPaint = Paint()..color = const Color(0xFF000000);
@@ -222,6 +241,7 @@ class _RenderWinNativeVideoHole extends RenderBox {
         (topLeft.dy * dpr).round(),
         (video.width * dpr).round(),
         (video.height * dpr).round(),
+        _flip,
       );
       context.canvas.drawRect(video.intersect(box), _clearPaint);
     }

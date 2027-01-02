@@ -12,7 +12,9 @@ $Targets = Get-ChildItem $GitCacheDir -Directory |
     Where-Object { Test-Path (Join-Path $_.FullName 'media_kit_video/windows/video_output.cc') }
 if (-not $Targets) { throw "media-kit checkout not found under $GitCacheDir" }
 
-$Src = Join-Path $env:RUNNER_TEMP 'media-kit-d3d11'
+$TmpRoot = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { $env:TEMP }
+$Src = Join-Path $TmpRoot 'media-kit-d3d11'
+if (Test-Path $Src) { Remove-Item $Src -Recurse -Force }
 git init -q $Src
 git -C $Src fetch -q --depth 1 https://github.com/My-Responsitories/media-kit.git $Commit
 if ($LASTEXITCODE -ne 0) { throw "fetch media-kit $Commit failed" }
