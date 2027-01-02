@@ -54,10 +54,10 @@ abstract final class GStorage {
   }
 
   static File get cdnDiagnosticsFile =>
-      File(path.join(appSupportDirPath, 'cdn_diagnostic_latest.json'));
+      File(path.join(appCacheDirPath, 'cdn_diagnostic_latest.json'));
 
   static File get cdnDiagnosticsHistoryFile =>
-      File(path.join(appSupportDirPath, 'cdn_diagnostic_history.jsonl'));
+      File(path.join(appCacheDirPath, 'cdn_diagnostic_history.jsonl'));
 
   static File get playbackStatsHiveFile => File(
     _playbackStats?.path ??

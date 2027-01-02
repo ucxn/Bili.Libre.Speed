@@ -1920,7 +1920,7 @@ class PlPlayerController
     return shadersDirPath = await AssetUtils.getOrCopy(
       'assets/shaders',
       Assets.mpvAnime4KShaders.followedBy(Assets.mpvAnime4KShadersLite),
-      path.join(appSupportDirPath, 'anime_shaders'),
+      path.join(appCacheDirPath, 'anime_shaders'),
     );
   }
 

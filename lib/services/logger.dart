@@ -1,12 +1,12 @@
 import 'dart:io';
 
 import 'package:PiliBro/utils/json_file_handler.dart';
+import 'package:PiliBro/utils/path_utils.dart';
 import 'package:PiliBro/utils/storage_pref.dart';
 import 'package:catcher_2/utils/log_printer.dart';
 import 'package:flutter/foundation.dart';
 import 'package:logger/logger.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 final logger = Logger(
   filter: ProductionFilter(),
@@ -22,8 +22,7 @@ abstract final class LoggerUtils {
   static Future<File> getLogsPath() async {
     if (_logFile != null) return _logFile!;
 
-    String dir = (await getApplicationDocumentsDirectory()).path;
-    final String filename = p.join(dir, '.pili_logs.json');
+    final String filename = p.join(appSupportDirPath, '.pili_logs.json');
     final File file = File(filename);
     if (!file.existsSync()) {
       await file.create(recursive: true);

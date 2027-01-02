@@ -105,7 +105,6 @@ ucxn/real-claude README.md Claude/README.md
 ucxn/real-claude license.html Claude/license.html
 ucxn/real-claude license.md Claude/license.md
 ucxn/Ban-PCDN_Anti-P2P README.markdown PCDN/README.markdown
-ucxn/Ban-PCDN_Anti-P2P License.md PCDN/License.md
 ucxn/Ban-PCDN_Anti-P2P %E5%AF%BC%E5%87%BA%E5%99%A8%20converter/exporter.go PCDN/exporter.go
 EOF
 

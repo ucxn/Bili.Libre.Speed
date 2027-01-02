@@ -1,4 +1,4 @@
-import 'dart:convert' show jsonEncode, utf8;
+import 'dart:convert' show jsonEncode;
 import 'dart:io' show Platform;
 import 'dart:isolate' show Isolate;
 
@@ -368,10 +368,7 @@ class _BroTechDocPageState extends State<BroTechDocPage> {
         )
       : rootBundle.loadString(widget.asset);
   late final Future<HighlightResult> _highlighted = _text.then(
-    (text) => _highlightOnce(
-      text,
-      widget.asset == _zteScriptAsset ? 'a.js' : _lower,
-    ),
+    (text) => _highlightOnce(text, _lower),
   );
   InAppWebViewController? _webCtr;
   late final Future<WebViewEnvironment?>? _envFuture =
@@ -419,12 +416,7 @@ class _BroTechDocPageState extends State<BroTechDocPage> {
     final epoch = ++_hlEpoch;
     final isMd = _isMd;
     if (isMd && !source.contains('<pre><code')) return;
-    _runHighlight(
-      source,
-      widget.asset == _zteScriptAsset ? 'a.js' : _lower,
-      isMd,
-      isDark,
-    ).then((js) {
+    _runHighlight(source, _lower, isMd, isDark).then((js) {
       if (!mounted || epoch != _hlEpoch) return;
       _hlJs = js;
       _applyHighlight();
@@ -478,7 +470,7 @@ class _BroTechDocPageState extends State<BroTechDocPage> {
   /// saves it instead.
   Future<void> _share() async {
     final bytes = widget.asset == _zteScriptAsset
-        ? utf8.encode(await _text)
+        ? await _text.then((_) => BroTechScripts.file(0).readAsBytes())
         : await rootBundle.load(widget.asset).then(
             (data) => data.buffer.asUint8List(
               data.offsetInBytes,
