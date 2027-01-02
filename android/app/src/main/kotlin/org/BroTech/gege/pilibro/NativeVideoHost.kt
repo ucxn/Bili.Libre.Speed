@@ -17,7 +17,6 @@ class NativeVideoHost(private val activity: Activity, messenger: BinaryMessenger
     private var view: SurfaceView? = null
     private var ref = 0L
     private var fps = 0f
-    private var hidden = false
 
     private val helper by lazy {
         Class.forName("com.alexmercerind.mediakitandroidhelper.MediaKitAndroidHelper")
@@ -37,23 +36,13 @@ class NativeVideoHost(private val activity: Activity, messenger: BinaryMessenger
                     place(x, y, w, h)
                     view?.scaleX = if (flip and 1 != 0) -1f else 1f
                     view?.scaleY = if (flip and 2 != 0) -1f else 1f
-                    if (hidden) {
-                        hidden = false
-                        if (fps > 0f) applyFrameRate(fps)
-                    }
                 }
-                // 挪出屏幕而不是设为不可见，Surface 不销毁，解码器不用重开；但清掉帧率投票避免拽着 LTPO 刷新率
-                "hide" -> view?.let {
-                    place(-it.width - 10000, 0, it.width, it.height)
-                    if (!hidden) {
-                        hidden = true
-                        if (fps > 0f) applyFrameRate(0f)
-                    }
-                }
+                // 挪出屏幕而不是设为不可见，Surface 不销毁，解码器不用重开
+                "hide" -> view?.let { place(-it.width - 10000, 0, it.width, it.height) }
                 "attach" -> attach()
                 "frameRate" -> {
                     fps = (call.arguments as Double).toFloat()
-                    if (!hidden && fps > 0f) applyFrameRate(fps)
+                    applyFrameRate()
                 }
                 "detach" -> detach()
                 "enable" -> prefs(activity).edit().putBoolean(KEY, call.arguments as Boolean).apply()
@@ -74,22 +63,16 @@ class NativeVideoHost(private val activity: Activity, messenger: BinaryMessenger
         view?.let { (it.parent as FrameLayout).removeView(it) }
         view = null
         fps = 0f
-        hidden = false
     }
 
-    // 告诉系统这一层的帧率，LTPO 屏幕跟着降下来；传 0f 清空投票，Surface 销毁后自动失效
-    private fun applyFrameRate(rate: Float) {
+    // 告诉系统这一层的帧率，LTPO 屏幕跟着降下来；Surface 销毁后自动失效
+    private fun applyFrameRate() {
         val surface = view?.holder?.surface ?: return
-        if (!surface.isValid) return
-        val compat = if (rate > 0f) {
-            Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE
-        } else {
-            Surface.FRAME_RATE_COMPATIBILITY_DEFAULT
-        }
+        if (fps <= 0f || !surface.isValid) return
         if (Build.VERSION.SDK_INT >= 31) {
-            surface.setFrameRate(rate, compat, Surface.CHANGE_FRAME_RATE_ALWAYS)
+            surface.setFrameRate(fps, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE, Surface.CHANGE_FRAME_RATE_ALWAYS)
         } else if (Build.VERSION.SDK_INT >= 30) {
-            surface.setFrameRate(rate, compat)
+            surface.setFrameRate(fps, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
         }
     }
 
@@ -103,7 +86,7 @@ class NativeVideoHost(private val activity: Activity, messenger: BinaryMessenger
     override fun surfaceCreated(holder: SurfaceHolder) {
         ref = newRef.invoke(null, holder.surface) as Long
         channel.invokeMethod("surface", ref)
-        if (!hidden && fps > 0f) applyFrameRate(fps)
+        applyFrameRate()
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
