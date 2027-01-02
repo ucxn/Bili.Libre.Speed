@@ -3,10 +3,11 @@ import 'dart:io' show Platform;
 import 'dart:math' show max, min;
 import 'dart:ui' show BlendMode, Paint, PlatformDispatcher;
 
+import 'package:PiliBro/plugin/pl_player/models/video_fit_type.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/rendering.dart' show PipelineOwner;
 import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter/widgets.dart';
-import 'package:PiliBro/plugin/pl_player/models/video_fit_type.dart';
 import 'package:media_kit/media_kit.dart';
 
 /// Windows DirectComposition 底层独立视频窗控制通道。
@@ -120,7 +121,16 @@ abstract final class WinVideoHost {
     await _channel.invokeMethod<void>('detach');
   }
 
-  static void setRect(int x, int y, int width, int height, int flip) {
+  static void setRect(
+    int x,
+    int y,
+    int width,
+    int height,
+    int flip, [
+    double scale = 1.0,
+    double tx = 0.0,
+    double ty = 0.0,
+  ]) {
     if (width <= 0 || height <= 0) {
       hide();
       return;
@@ -130,7 +140,10 @@ abstract final class WinVideoHost {
         y == _lastY &&
         width == _lastW &&
         height == _lastH &&
-        flip == _lastFlip) {
+        flip == _lastFlip &&
+        scale == _lastScale &&
+        tx == _lastTx &&
+        ty == _lastTy) {
       return;
     }
     _lastX = x;
@@ -138,11 +151,28 @@ abstract final class WinVideoHost {
     _lastW = width;
     _lastH = height;
     _lastFlip = flip;
+    _lastScale = scale;
+    _lastTx = tx;
+    _lastTy = ty;
     _visible = true;
-    unawaited(_channel.invokeMethod<void>('setRect', [x, y, width, height, flip]));
+    unawaited(
+      _channel.invokeMethod<void>('setRect', [
+        x,
+        y,
+        width,
+        height,
+        flip,
+        scale,
+        tx,
+        ty,
+      ]),
+    );
   }
 
   static int _lastFlip = 0;
+  static double _lastScale = 1.0;
+  static double _lastTx = 0.0;
+  static double _lastTy = 0.0;
 
   static void hide() {
     if (!_visible) return;
@@ -177,6 +207,7 @@ class WinNativeVideoHole extends LeafRenderObjectWidget {
     super.key,
     this.disableRasterCache = false,
     this.flip = 0,
+    this.transform,
   });
 
   final bool disableRasterCache;
@@ -184,25 +215,38 @@ class WinNativeVideoHole extends LeafRenderObjectWidget {
   /// 1 左右翻转，2 上下翻转
   final int flip;
 
+  /// 画面缩放/平移矩阵（未缩放时零额外开销）【哈基米经典的三体人思维，喜欢把后台提示词和思维链交付到最终产物当中，这种哈气的注释不能直接当真】
+  final ValueListenable<Matrix4>? transform;
+
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderWinNativeVideoHole(disableRasterCache, flip);
+      _RenderWinNativeVideoHole(disableRasterCache, flip, transform);
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) {
     (renderObject as _RenderWinNativeVideoHole)
       ..disableRasterCache = disableRasterCache
-      ..flip = flip;
+      ..flip = flip
+      ..transform = transform;
   }
 }
 
 class _RenderWinNativeVideoHole extends RenderBox {
-  _RenderWinNativeVideoHole(this.disableRasterCache, this._flip);
+  _RenderWinNativeVideoHole(this.disableRasterCache, this._flip, this._transform);
 
   int _flip;
   set flip(int value) {
     if (value == _flip) return;
     _flip = value;
+    markNeedsPaint();
+  }
+
+  ValueListenable<Matrix4>? _transform;
+  set transform(ValueListenable<Matrix4>? value) {
+    if (identical(value, _transform)) return;
+    if (attached) _transform?.removeListener(markNeedsPaint);
+    _transform = value;
+    if (attached) _transform?.addListener(markNeedsPaint);
     markNeedsPaint();
   }
 
@@ -219,6 +263,7 @@ class _RenderWinNativeVideoHole extends RenderBox {
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
+    _transform?.addListener(markNeedsPaint);
     WinVideoHost._register(this);
   }
 
@@ -232,8 +277,14 @@ class _RenderWinNativeVideoHole extends RenderBox {
       final fit = WinVideoHost.fit;
       if (fit != null) {
         video = fit(size).shift(offset);
-        context.canvas.drawRect(box, _barPaint);
       }
+      final m = _transform?.value.storage;
+      final scale = m != null ? m[0] : 1.0;
+      final tx = m != null ? m[12] : 0.0;
+      final ty = m != null ? m[13] : 0.0;
+      final relTx = (video.left - box.left) * (scale - 1.0) + tx;
+      final relTy = (video.top - box.top) * (scale - 1.0) + ty;
+
       final topLeft = localToGlobal(video.topLeft - offset);
       final dpr = PlatformDispatcher.instance.views.first.devicePixelRatio;
       WinVideoHost.setRect(
@@ -242,13 +293,31 @@ class _RenderWinNativeVideoHole extends RenderBox {
         (video.width * dpr).round(),
         (video.height * dpr).round(),
         _flip,
+        scale,
+        relTx * dpr,
+        relTy * dpr,
       );
-      context.canvas.drawRect(video.intersect(box), _clearPaint);
+
+      final hole = (scale == 1.0 && relTx == 0.0 && relTy == 0.0)
+          ? video.intersect(box)
+          : Rect.fromLTWH(
+              video.left + relTx,
+              video.top + relTy,
+              video.width * scale,
+              video.height * scale,
+            ).intersect(box);
+      if (fit != null || hole != box) {
+        context.canvas.drawRect(box, _barPaint);
+      }
+      if (!hole.isEmpty) {
+        context.canvas.drawRect(hole, _clearPaint);
+      }
     }
   }
 
   @override
   void detach() {
+    _transform?.removeListener(markNeedsPaint);
     WinVideoHost._unregister(this);
     super.detach();
   }

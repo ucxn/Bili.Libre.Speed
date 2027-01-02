@@ -32,10 +32,22 @@ class NativeVideoHost(private val activity: Activity, messenger: BinaryMessenger
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "setRect" -> {
-                    val (x, y, w, h, flip) = call.arguments as List<Int>
-                    place(x, y, w, h)
-                    view?.scaleX = if (flip and 1 != 0) -1f else 1f
-                    view?.scaleY = if (flip and 2 != 0) -1f else 1f
+                    val a = call.arguments as List<*>
+                    val w = (a[2] as Number).toInt()
+                    val h = (a[3] as Number).toInt()
+                    place((a[0] as Number).toInt(), (a[1] as Number).toInt(), w, h)
+                    val flip = (a[4] as Number).toInt()
+                    val s = (a[5] as Number).toFloat()
+                    val tx = (a[6] as Number).toFloat()
+                    val ty = (a[7] as Number).toFloat()
+                    view?.apply {
+                        pivotX = 0f
+                        pivotY = 0f
+                        scaleX = if (flip and 1 != 0) -s else s
+                        scaleY = if (flip and 2 != 0) -s else s
+                        translationX = tx + if (flip and 1 != 0) w * s else 0f
+                        translationY = ty + if (flip and 2 != 0) h * s else 0f
+                    }
                 }
                 // 挪出屏幕而不是设为不可见，Surface 不销毁，解码器不用重开
                 "hide" -> view?.let { place(-it.width - 10000, 0, it.width, it.height) }

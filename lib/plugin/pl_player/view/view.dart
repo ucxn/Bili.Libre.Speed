@@ -2572,74 +2572,83 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
 
   Widget get _videoWidget {
     final winNative = plPlayerController.winNativeVideo;
+    final viewer = Obx(
+      () => MouseInteractiveViewer(
+        scaleEnabled: !plPlayerController.controlsLock.value,
+        pointerSignalFallback: plPlayerController.enableScrollVolume
+            ? _onPointerSignal
+            : null,
+        onPointerPanZoomUpdate: _onPointerPanZoomUpdate,
+        onPointerPanZoomEnd: _onPointerPanZoomEnd,
+        onPointerDown: _onPointerDown,
+        onPointerUp: _onPointerUp,
+        onPointerCancel: _onPointerCancel,
+        onPanStart: _onPanStart,
+        onPanUpdate: _onPanUpdate,
+        onPanEnd: _onPanEnd,
+        onScaleUpdate: _onScaleUpdate,
+        scaleGestureRecognizer: _scaleGestureRecognizer,
+        panEnabled: false,
+        minScale: plPlayerController.enableShrinkVideoSize ? 0.75 : 1,
+        maxScale: 2.0,
+        boundaryMargin: plPlayerController.enableShrinkVideoSize
+            ? const .all(double.infinity)
+            : .zero,
+        panAxis: .aligned,
+        transformationController: _transformationController,
+        childKey: _videoKey,
+        child: winNative
+            ? SizedBox(
+                key: _videoKey,
+                width: maxWidth,
+                height: maxHeight,
+              )
+            : RepaintBoundary(
+                key: _videoKey,
+                child: Obx(
+                  () {
+                    final videoFit = plPlayerController.videoFit.value;
+                    final controller = plPlayerController.videoController;
+                    if (controller == null) return const SizedBox.shrink();
+                    return Transform.flip(
+                      flipX: plPlayerController.flipX.value,
+                      flipY: plPlayerController.flipY.value,
+                      child: FittedBox(
+                        fit: videoFit.boxFit,
+                        alignment: widget.alignment,
+                        child: SimpleVideo(
+                          controller: controller,
+                          fill: widget.fill,
+                          aspectRatio: videoFit.aspectRatio,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+      ),
+    );
     return Container(
       clipBehavior: .none,
       width: maxWidth,
       height: maxHeight,
       color: winNative ? null : widget.fill,
-      child: Obx(
-        () => MouseInteractiveViewer(
-          scaleEnabled: !plPlayerController.controlsLock.value,
-          pointerSignalFallback: plPlayerController.enableScrollVolume
-              ? _onPointerSignal
-              : null,
-          onPointerPanZoomUpdate: _onPointerPanZoomUpdate,
-          onPointerPanZoomEnd: _onPointerPanZoomEnd,
-          onPointerDown: _onPointerDown,
-          onPointerUp: _onPointerUp,
-          onPointerCancel: _onPointerCancel,
-          onPanStart: _onPanStart,
-          onPanUpdate: _onPanUpdate,
-          onPanEnd: _onPanEnd,
-          onScaleUpdate: _onScaleUpdate,
-          scaleGestureRecognizer: _scaleGestureRecognizer,
-          panEnabled: false,
-          minScale: plPlayerController.enableShrinkVideoSize ? 0.75 : 1,
-          maxScale: 2.0,
-          boundaryMargin: plPlayerController.enableShrinkVideoSize
-              ? const .all(double.infinity)
-              : .zero,
-          panAxis: .aligned,
-          transformationController: _transformationController,
-          childKey: _videoKey,
-          child: winNative
-              ? SizedBox(
-                  key: _videoKey,
-                  width: maxWidth,
-                  height: maxHeight,
-                  child: Obx(
-                    () => WinNativeVideoHole(
-                      flip:
-                          (plPlayerController.flipX.value ? 1 : 0) |
-                          (plPlayerController.flipY.value ? 2 : 0),
-                    ),
-                  ),
-                )
-              : RepaintBoundary(
-                  key: _videoKey,
-                  child: Obx(
-                    () {
-                      final videoFit = plPlayerController.videoFit.value;
-                      final controller = plPlayerController.videoController;
-                      if (controller == null) return const SizedBox.shrink();
-                      return Transform.flip(
-                        flipX: plPlayerController.flipX.value,
-                        flipY: plPlayerController.flipY.value,
-                        child: FittedBox(
-                          fit: videoFit.boxFit,
-                          alignment: widget.alignment,
-                          child: SimpleVideo(
-                            controller: controller,
-                            fill: widget.fill,
-                            aspectRatio: videoFit.aspectRatio,
-                          ),
-                        ),
-                      );
-                    },
+      child: winNative
+          ? Stack(
+              fit: StackFit.expand,
+              children: [
+                Obx(
+                  () => WinNativeVideoHole(
+                    flip:
+                        (plPlayerController.flipX.value ? 1 : 0) |
+                        (plPlayerController.flipY.value ? 2 : 0),
+                    transform: _transformationController,
                   ),
                 ),
-        ),
-      ),
+                viewer,
+              ],
+            )
+          : viewer,
     );
   }
 

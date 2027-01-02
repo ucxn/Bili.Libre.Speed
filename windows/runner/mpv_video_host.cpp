@@ -403,17 +403,22 @@ void MpvVideoHost::Detach() {
   ApplyVideoWindowBounds();
 }
 
-void MpvVideoHost::SetRect(int x, int y, int width, int height, int flip) {
+void MpvVideoHost::SetRect(int x, int y, int width, int height, int flip,
+                           float scale, float tx, float ty) {
   if (width <= 0 || height <= 0) {
     Hide();
     return;
   }
+  bool bounds_changed = false;
   bool size_changed = false;
   bool became_visible = false;
   {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (visible_ && x == x_ && y == y_ && width == width_ &&
-        height == height_ && flip == flip_) {
+    bounds_changed = !visible_ || x != x_ || y != y_ || width != width_ ||
+                     height != height_;
+    const bool transform_changed =
+        flip != flip_ || scale != scale_ || tx != tx_ || ty != ty_;
+    if (!bounds_changed && !transform_changed) {
       return;
     }
     size_changed = (width != width_ || height != height_);
@@ -422,20 +427,22 @@ void MpvVideoHost::SetRect(int x, int y, int width, int height, int flip) {
     y_ = y;
     width_ = width;
     height_ = height;
+    flip_ = flip;
+    scale_ = scale;
+    tx_ = tx;
+    ty_ = ty;
     visible_ = true;
-    if (flip != flip_) {
-      flip_ = flip;
-      if (video_visual_ && dcomp_device_) {
-        ApplyFlipLocked();
-        dcomp_device_->Commit();
-      }
+    if (transform_changed && !size_changed && !became_visible &&
+        video_visual_ && dcomp_device_) {
+      ApplyTransformLocked();
+      dcomp_device_->Commit();
     }
     if (thread_running_ && (size_changed || became_visible)) {
       resize_requested_ = true;
     }
   }
   if (!thread_running_) return;
-  ApplyVideoWindowBounds();
+  if (bounds_changed) ApplyVideoWindowBounds();
   if (size_changed || became_visible) {
     cv_.notify_all();
   }
@@ -510,13 +517,14 @@ void MpvVideoHost::EnsureSwapChainSizeLocked(int width, int height) {
   }
 }
 
-// 只改合成矩阵，画面仍是原来那块缓冲，BGRA 和 NV12 一样翻
-void MpvVideoHost::ApplyFlipLocked() {
-  const bool x = flip_ & 1, y = flip_ & 2;
+// 翻转、缩放、平移合成同一张 DComp 矩阵，画面仍是原来那块缓冲，窗口边界自带硬裁切
+void MpvVideoHost::ApplyTransformLocked() {
+  const bool fx = flip_ & 1, fy = flip_ & 2;
   const D2D_MATRIX_3X2_F matrix = {
-      x ? -1.f : 1.f, 0.f, 0.f, y ? -1.f : 1.f,
-      x ? static_cast<float>(width_) : 0.f,
-      y ? static_cast<float>(height_) : 0.f};
+      fx ? -scale_ : scale_, 0.f,
+      0.f, fy ? -scale_ : scale_,
+      tx_ + (fx ? scale_ * static_cast<float>(width_) : 0.f),
+      ty_ + (fy ? scale_ * static_cast<float>(height_) : 0.f)};
   video_visual_->SetTransform(matrix);
 }
 
@@ -529,7 +537,7 @@ void MpvVideoHost::UpdateVisualLocked() {
   }
   EnsureSwapChainSizeLocked(width_, height_);
   video_visual_->SetContent(content_.Get());
-  ApplyFlipLocked();
+  ApplyTransformLocked();
   dcomp_device_->Commit();
 }
 
