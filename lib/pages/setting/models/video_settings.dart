@@ -842,7 +842,7 @@ void _showOperatingRateDialog(BuildContext context, VoidCallback setState) {
 }
 
 void _showAutoSyncDialog(BuildContext context, VoidCallback setState) {
-  String autosync = Pref.autosync.toString();
+  String autosync = Pref.autosync;
   showDialog(
     context: context,
     builder: (context) => AlertDialog(

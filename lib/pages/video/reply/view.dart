@@ -161,12 +161,10 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
                     if (delta != 0) {
                       final scrollController = controller.scrollController;
                       scrollController.jumpTo(
-                        (scrollController.offset + delta)
-                            .clamp(
-                              0.0,
-                              scrollController.position.maxScrollExtent,
-                            )
-                            .toDouble(),
+                        (scrollController.offset + delta).clamp(
+                          0.0,
+                          scrollController.position.maxScrollExtent,
+                        ),
                       );
                       return .handled;
                     }

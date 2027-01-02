@@ -344,7 +344,7 @@ class OpusContent extends StatelessWidget {
               }
             case 3:
               if (element.line?.pic case final pic?) {
-                final height = pic.height?.toDouble();
+                final height = pic.height;
                 return CachedNetworkImage(
                   fit: .contain,
                   height: height,

@@ -302,10 +302,9 @@ document.addEventListener('click', function(e) {
           _progress.value = p;
         },
         onWebMessageReceived: (msg) {
-          final msgStr = msg.toString();
-          if (msgStr == 'finishButtonClicked') {
+          if (msg == 'finishButtonClicked') {
             if (mounted) Get.back();
-          } else if (msgStr == 'infoBarClicked') {
+          } else if (msg == 'infoBarClicked') {
             final uri = Uri.tryParse(_currentUrl);
             final targetOid =
                 uri?.queryParameters['oid'] ?? widget.oid?.toString();

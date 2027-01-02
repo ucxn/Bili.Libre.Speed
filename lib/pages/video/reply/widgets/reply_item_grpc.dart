@@ -1,8 +1,8 @@
 import 'dart:io' show Platform;
 import 'dart:math';
+import 'dart:typed_data' show Uint8List;
 
 import 'package:PiliBro/common/assets.dart';
-import 'package:PiliBro/common/constants.dart';
 import 'package:PiliBro/common/style.dart';
 import 'package:PiliBro/common/widgets/badge.dart';
 import 'package:PiliBro/common/widgets/custom_icon.dart';
@@ -34,7 +34,6 @@ import 'package:PiliBro/utils/bili_utils.dart';
 import 'package:PiliBro/utils/color_utils.dart';
 import 'package:PiliBro/utils/danmaku_utils.dart';
 import 'package:PiliBro/utils/date_utils.dart';
-import 'package:PiliBro/utils/duration_utils.dart';
 import 'package:PiliBro/utils/extension/context_ext.dart';
 import 'package:PiliBro/utils/extension/iterable_ext.dart';
 import 'package:PiliBro/utils/extension/num_ext.dart';
@@ -443,35 +442,30 @@ class ReplyItemGrpc extends StatelessWidget {
   final VoidCallback? toggleCollapse;
   final VoidCallback? onScrollLeft;
 
-  static final _voteRegExp = RegExp(r"^\{vote:\d+?\}$");
-  static final _timeRegExp = RegExp(r'^(?:\d+[:：])?\d+[:：]\d+$');
   static final _avBvRegExp = RegExp(r'^(av|bv)', caseSensitive: false);
   static final _cvidRegExp = RegExp(
     r'^cv(\d+)$|/read/cv(\d+)|note-app/view\?cvid=(\d+)',
     caseSensitive: false,
   );
-  static final _baseMessageRegExp = RegExp(
-    '${_timeRegExp.pattern}|${_voteRegExp.pattern}|${Constants.urlRegex.pattern}',
-  );
   static final _messagePatternCache = Expando<RegExp>();
 
-  static bool _needsBaseMessageParsing(String message) {
-    for (var i = 0; i < message.length; i++) {
-      switch (message.codeUnitAt(i)) {
-        case 0x3A:
-        case 0xFF1A:
-        case 0x7B:
-          return true;
-        case 0x68 when i + 3 < message.length:
-          if (message.codeUnitAt(i + 1) == 0x74 &&
-              message.codeUnitAt(i + 2) == 0x74 &&
-              message.codeUnitAt(i + 3) == 0x70) {
-            return true;
-          }
-      }
+  // bit 0: URL 正文字符；bit 1: URL 结尾字符（对应 Constants.urlRegex）
+  static final Uint8List _urlLut = (() {
+    final t = Uint8List(128);
+    const body =
+        'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+        '+&@#/%?=~_|!:,.;-';
+    const tail =
+        'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+        '+&@#/%=~_|-';
+    for (var i = 0; i < body.length; i++) {
+      t[body.codeUnitAt(i)] |= 1;
     }
-    return false;
-  }
+    for (var i = 0; i < tail.length; i++) {
+      t[tail.codeUnitAt(i)] |= 2;
+    }
+    return t;
+  })();
   static bool enableWordRe = Pref.enableWordRe;
   static int? replyLengthLimit = Pref.replyLengthLimit;
 
@@ -1022,6 +1016,211 @@ class ReplyItemGrpc extends StatelessWidget {
     );
   }
 
+  static VideoDetailController? _findVideoCtr(ValueGetter<String>? getTag) {
+    final tag =
+        getTag?.call() ??
+        (Get.arguments is Map ? Get.arguments['heroTag'] as String? : null);
+    return tag != null && Get.isRegistered<VideoDetailController>(tag: tag)
+        ? Get.find<VideoDetailController>(tag: tag)
+        : null;
+  }
+
+  /// 单趟零正则扫描时间戳 / {vote:N} / http(s):// URL；
+  /// 顶层无命中时返回 null（零 List、零闭包 Context 分配）。
+  static List<InlineSpan>? _scanBase(
+    String s,
+    int startPos,
+    int endPos,
+    List<InlineSpan>? spans,
+    BuildContext context,
+    ColorScheme colorScheme,
+    Content content,
+    ValueGetter<String>? getTag,
+    bool topLevel,
+  ) {
+    final lut = _urlLut;
+    TextStyle? primaryStyle;
+    VideoDetailController? videoCtr;
+    int videoLimitSec = -2; // -2 未查，-1 无有效时长，>=0 秒上限
+    var last = startPos;
+    var i = startPos;
+    while (i < endPos) {
+      final c = s.codeUnitAt(i);
+      // 单次范围判定跳过 [0x30..0x7B] 以外所有字符（含全部中文、空格、标点）
+      if (((c - 0x30) & 0xFFFF) > 0x4B) {
+        i++;
+        continue;
+      }
+      if (c <= 0x39) {
+        final tStart = i;
+        var p1 = c - 0x30;
+        i++;
+        while (i < endPos) {
+          final d = s.codeUnitAt(i) - 0x30;
+          if ((d & 0xFFFF) > 9) break;
+          p1 = p1 * 10 + d;
+          i++;
+        }
+        if (i < endPos) {
+          final sep1 = s.codeUnitAt(i);
+          if (sep1 == 0x3A || sep1 == 0xFF1A) {
+            var j = i + 1;
+            if (j < endPos) {
+              var d = s.codeUnitAt(j) - 0x30;
+              if ((d & 0xFFFF) <= 9) {
+                var p2 = d;
+                j++;
+                while (j < endPos) {
+                  d = s.codeUnitAt(j) - 0x30;
+                  if ((d & 0xFFFF) > 9) break;
+                  p2 = p2 * 10 + d;
+                  j++;
+                }
+                var sec = p1 * 60 + p2;
+                var tEnd = j;
+                var hasFullColon = sep1 == 0xFF1A;
+                if (j + 1 < endPos) {
+                  final sep2 = s.codeUnitAt(j);
+                  if (sep2 == 0x3A || sep2 == 0xFF1A) {
+                    d = s.codeUnitAt(j + 1) - 0x30;
+                    if ((d & 0xFFFF) <= 9) {
+                      var p3 = d;
+                      var k = j + 2;
+                      while (k < endPos) {
+                        d = s.codeUnitAt(k) - 0x30;
+                        if ((d & 0xFFFF) > 9) break;
+                        p3 = p3 * 10 + d;
+                        k++;
+                      }
+                      sec = sec * 60 + p3;
+                      tEnd = k;
+                      if (sep2 == 0xFF1A) hasFullColon = true;
+                    }
+                  }
+                }
+                if (videoLimitSec == -2) {
+                  videoCtr = _findVideoCtr(getTag);
+                  final ms = videoCtr?.data.timeLength;
+                  videoLimitSec = ms != null ? ms ~/ 1000 : -1;
+                }
+                if (videoLimitSec >= 0 && sec >= 0 && sec <= videoLimitSec) {
+                  final out = spans ??= <InlineSpan>[];
+                  if (tStart > last) {
+                    out.add(TextSpan(text: s.substring(last, tStart)));
+                  }
+                  final raw = s.substring(tStart, tEnd);
+                  final text = hasFullColon ? raw.replaceAll('：', ':') : raw;
+                  final ctr = videoCtr!;
+                  final targetSec = sec;
+                  out.add(
+                    TextSpan(
+                      text: ' $text ',
+                      style: primaryStyle ??= TextStyle(
+                        color: colorScheme.primary,
+                      ),
+                      recognizer: NoDeadlineTapGestureRecognizer()
+                        ..onTap = () {
+                          SmartDialog.showToast('跳转至：$text');
+                          ctr.plPlayerController.seekTo(
+                            Duration(seconds: targetSec),
+                            isSeek: false,
+                          );
+                        },
+                    ),
+                  );
+                  last = tEnd;
+                }
+                i = tEnd;
+                continue;
+              }
+            }
+          }
+        }
+        continue;
+      }
+      if (c == 0x68 &&
+          i + 8 < endPos &&
+          s.codeUnitAt(i + 1) == 0x74 &&
+          s.codeUnitAt(i + 2) == 0x74 &&
+          s.codeUnitAt(i + 3) == 0x70) {
+        var j = i + 4;
+        if (s.codeUnitAt(j) == 0x73) j++;
+        if (j + 4 <= endPos &&
+            s.codeUnitAt(j) == 0x3A &&
+            s.codeUnitAt(j + 1) == 0x2F &&
+            s.codeUnitAt(j + 2) == 0x2F) {
+          final bodyStart = j + 3;
+          j = bodyStart;
+          var lastTail = -1;
+          while (j < endPos) {
+            final uc = s.codeUnitAt(j);
+            if (uc >= 128) break;
+            final flags = lut[uc];
+            if (flags == 0) break;
+            if ((flags & 2) != 0) lastTail = j + 1;
+            j++;
+          }
+          if (lastTail >= bodyStart + 2) {
+            final out = spans ??= <InlineSpan>[];
+            if (i > last) out.add(TextSpan(text: s.substring(last, i)));
+            final urlStr = s.substring(i, lastTail);
+            out.add(
+              TextSpan(
+                text: urlStr,
+                style: primaryStyle ??= TextStyle(color: colorScheme.primary),
+                recognizer: NoDeadlineTapGestureRecognizer()
+                  ..onTap = () => PageUtils.handleWebview(urlStr),
+              ),
+            );
+            last = i = lastTail;
+            continue;
+          }
+        }
+      } else if (c == 0x7B &&
+          i + 7 <= endPos &&
+          s.codeUnitAt(i + 1) == 0x76 &&
+          s.codeUnitAt(i + 2) == 0x6F &&
+          s.codeUnitAt(i + 3) == 0x74 &&
+          s.codeUnitAt(i + 4) == 0x65 &&
+          s.codeUnitAt(i + 5) == 0x3A) {
+        var j = i + 6;
+        final dStart = j;
+        while (j < endPos) {
+          final d = s.codeUnitAt(j) - 0x30;
+          if ((d & 0xFFFF) > 9) break;
+          j++;
+        }
+        if (j > dStart && j < endPos && s.codeUnitAt(j) == 0x7D) {
+          final out = spans ??= <InlineSpan>[];
+          if (i > last) out.add(TextSpan(text: s.substring(last, i)));
+          out.add(
+            TextSpan(
+              text: '投票: ${content.vote.title}',
+              style: primaryStyle ??= TextStyle(color: colorScheme.primary),
+              recognizer: NoDeadlineTapGestureRecognizer()
+                ..onTap = () =>
+                    showVoteDialog(context, content.vote.id.toInt()),
+            ),
+          );
+          last = i = j + 1;
+          continue;
+        }
+      }
+      i++;
+    }
+    if (topLevel && spans == null) return null;
+    if (last < endPos) {
+      (spans ??= <InlineSpan>[]).add(
+        TextSpan(
+          text: last == 0 && endPos == s.length
+              ? s
+              : s.substring(last, endPos),
+        ),
+      );
+    }
+    return spans;
+  }
+
   InlineSpan _buildMessage(
     BuildContext context,
     ColorScheme colorScheme,
@@ -1034,66 +1233,66 @@ class ReplyItemGrpc extends StatelessWidget {
         content.topics.isEmpty &&
         content.atNameToMid.isEmpty &&
         content.urls.isEmpty;
-    if (noMappedTokens && !_needsBaseMessageParsing(message)) {
-      return TextSpan(text: message);
-    }
 
-    final List<InlineSpan> spanChildren = <InlineSpan>[];
+    List<InlineSpan>? spanChildren;
     bool hasNote = false;
 
-    final pattern = noMappedTokens
-        ? _baseMessageRegExp
-        : _messagePatternCache[content] ??= (() {
-            final buffer = StringBuffer();
-            var first = true;
-            void addToken(String token) {
-              if (first) {
-                first = false;
-              } else {
-                buffer.write('|');
-              }
-              buffer.write(RegExp.escape(token));
-            }
-
-            for (final token in content.emotes.keys) addToken(token);
-            for (final token in content.topics.keys) addToken('#$token#');
-            for (final token in content.atNameToMid.keys) addToken('@$token');
-            for (final token in content.urls.keys) addToken(token);
-            if (!first) buffer.write('|');
-            buffer.write(_baseMessageRegExp.pattern);
-            return RegExp(buffer.toString());
-          })();
-
-    late final primaryStyle = TextStyle(color: colorScheme.primary);
-    late final matchedUrls = <String>{};
-
-    void addPlainTextSpan(str) {
-      spanChildren.add(TextSpan(text: str));
-    }
-
-    void addUrl(String matchStr, Url url, {bool addPlainText = false}) {
-      if (url.extra.isWordSearch && !enableWordRe) {
-        if (addPlainText) {
-          addPlainTextSpan(matchStr);
+    if (noMappedTokens) {
+      spanChildren = _scanBase(
+        message,
+        0,
+        message.length,
+        null,
+        context,
+        colorScheme,
+        content,
+        getTag,
+        true,
+      );
+      if (spanChildren == null &&
+          !(replyControl.isNote && replyControl.isNoteV2)) {
+        return TextSpan(text: message);
+      }
+    } else {
+      final pattern = _messagePatternCache[content] ??= (() {
+        final buffer = StringBuffer();
+        var first = true;
+        void addToken(String token) {
+          if (first) {
+            first = false;
+          } else {
+            buffer.write('|');
+          }
+          buffer.write(RegExp.escape(token));
         }
-        return;
-      }
-      final isCv = url.clickReport.startsWith('{"cvid');
-      if (isCv) {
-        hasNote = true;
-      }
-      final children = [
-        if (!isCv && url.hasPrefixIcon())
-          WidgetSpan(
-            child: CachedNetworkImage(
-              height: 19,
-              memCacheHeight: 19.cacheSize(context),
-              color: colorScheme.primary,
-              imageUrl: ImageUtils.thumbnailUrl(url.prefixIcon),
-              placeholder: (_, _) => const SizedBox.shrink(),
-            ),
-          ),
-        TextSpan(
+
+        for (final token in content.emotes.keys) {
+          addToken(token);
+        }
+        for (final token in content.topics.keys) {
+          addToken('#$token#');
+        }
+        for (final token in content.atNameToMid.keys) {
+          addToken('@$token');
+        }
+        for (final token in content.urls.keys) {
+          addToken(token);
+        }
+        return RegExp(buffer.toString());
+      })();
+
+      final primaryStyle = TextStyle(color: colorScheme.primary);
+      Set<String>? matchedUrls;
+
+      void addUrl(String matchStr, Url url) {
+        if (url.extra.isWordSearch && !enableWordRe) {
+          (spanChildren ??= <InlineSpan>[]).add(TextSpan(text: matchStr));
+          return;
+        }
+        final isCv = url.clickReport.startsWith('{"cvid');
+        if (isCv) hasNote = true;
+        final spans = spanChildren ??= <InlineSpan>[];
+        final linkSpan = TextSpan(
           text: isCv ? '[笔记] ' : url.title,
           style: primaryStyle,
           recognizer: NoDeadlineTapGestureRecognizer()
@@ -1108,54 +1307,68 @@ class ReplyItemGrpc extends StatelessWidget {
                   if (cvid != null) {
                     Get.toNamed(
                       '/articlePage',
-                      parameters: {
-                        'id': cvid,
-                        'type': 'read',
-                      },
+                      parameters: {'id': cvid, 'type': 'read'},
                     );
                     return;
                   }
                   PageUtils.handleWebview(matchStr);
                 }
+              } else if (url.extra.isWordSearch) {
+                Get.toNamed(
+                  '/searchResult',
+                  parameters: {'keyword': url.title},
+                );
               } else {
-                if (url.extra.isWordSearch) {
-                  Get.toNamed(
-                    '/searchResult',
-                    parameters: {'keyword': url.title},
-                  );
-                } else {
-                  PageUtils.handleWebview(matchStr);
-                }
+                PageUtils.handleWebview(matchStr);
               }
             },
-        ),
-      ];
-      if (isCv) {
-        spanChildren.insertAll(0, children);
-      } else {
-        spanChildren.addAll(children);
+        );
+        if (isCv) {
+          spans.insert(0, linkSpan);
+        } else {
+          if (url.hasPrefixIcon()) {
+            spans.add(
+              WidgetSpan(
+                child: CachedNetworkImage(
+                  height: 19,
+                  memCacheHeight: 19.cacheSize(context),
+                  color: colorScheme.primary,
+                  imageUrl: ImageUtils.thumbnailUrl(url.prefixIcon),
+                  placeholder: (_, _) => const SizedBox.shrink(),
+                ),
+              ),
+            );
+          }
+          spans.add(linkSpan);
+        }
       }
-    }
 
-    // 分割文本并处理每个部分
-    message.splitMapJoin(
-      pattern,
-      onMatch: (Match match) {
-        String matchStr = match[0]!;
-        final firstCode = matchStr.codeUnitAt(0);
-        late final name = matchStr.substring(1);
-        late final topic = matchStr.substring1;
-        late final atMid = content.atNameToMid[name];
+      var last = 0;
+      for (final match in pattern.allMatches(message)) {
+        if (match.start > last) {
+          spanChildren = _scanBase(
+            message,
+            last,
+            match.start,
+            spanChildren,
+            context,
+            colorScheme,
+            content,
+            getTag,
+            false,
+          );
+        }
+        last = match.end;
+        final matchStr = match[0]!;
         final emote = content.emotes[matchStr];
         if (emote != null) {
-          // 处理表情
           final size = emote.size.toInt() * 20.0;
           final url = emote.hasWebpUrl()
               ? emote.webpUrl
               : emote.hasGifUrl()
               ? emote.gifUrl
               : emote.url;
-          spanChildren.add(
+          (spanChildren ??= <InlineSpan>[]).add(
             WidgetSpan(
               child: emoteTooltipBuilder(
                 url: url,
@@ -1172,72 +1385,38 @@ class ReplyItemGrpc extends StatelessWidget {
               ),
             ),
           );
-        } else if (firstCode == 0x40 && atMid != null) {
-          // 处理@用户
-          spanChildren.add(
-            TextSpan(
-              text: matchStr,
-              style: primaryStyle,
-              recognizer: NoDeadlineTapGestureRecognizer()
-                ..onTap = () => Get.toNamed('/member?mid=$atMid'),
-            ),
-          );
-        } else if (firstCode == 0x7B && _voteRegExp.hasMatch(matchStr)) {
-          spanChildren.add(
-            TextSpan(
-              text: '投票: ${content.vote.title}',
-              style: primaryStyle,
-              recognizer: NoDeadlineTapGestureRecognizer()
-                ..onTap = () =>
-                    showVoteDialog(context, content.vote.id.toInt()),
-            ),
-          );
-        } else if (firstCode >= 0x30 &&
-            firstCode <= 0x39 &&
-            _timeRegExp.hasMatch(matchStr)) {
-          matchStr = matchStr.replaceAll('：', ':');
-          bool isValid = false;
-          try {
-            final ctr = Get.find<VideoDetailController>(
-              tag: getTag?.call() ?? Get.arguments['heroTag'],
+        } else if (matchStr.codeUnitAt(0) == 0x40) {
+          final atMid = content.atNameToMid[matchStr.substring(1)];
+          if (atMid != null) {
+            (spanChildren ??= <InlineSpan>[]).add(
+              TextSpan(
+                text: matchStr,
+                style: primaryStyle,
+                recognizer: NoDeadlineTapGestureRecognizer()
+                  ..onTap = () => Get.toNamed('/member?mid=$atMid'),
+              ),
             );
-            isValid =
-                DurationUtils.parseDuration(matchStr) * 1000 <=
-                ctr.data.timeLength!;
-          } catch (e) {
-            if (kDebugMode) debugPrint('failed to validate: $e');
+          } else {
+            spanChildren = _scanBase(
+              message,
+              match.start,
+              match.end,
+              spanChildren,
+              context,
+              colorScheme,
+              content,
+              getTag,
+              false,
+            );
           }
-          spanChildren.add(
-            TextSpan(
-              text: isValid ? ' $matchStr ' : matchStr,
-              style: isValid ? primaryStyle : null,
-              recognizer: isValid
-                  ? (NoDeadlineTapGestureRecognizer()
-                      ..onTap = () {
-                        // 跳转到指定位置
-                        try {
-                          SmartDialog.showToast('跳转至：$matchStr');
-                          Get.find<VideoDetailController>(
-                            tag: Get.arguments['heroTag'],
-                          ).plPlayerController.seekTo(
-                            Duration(
-                              seconds: DurationUtils.parseDuration(matchStr),
-                            ),
-                            isSeek: false,
-                          );
-                        } catch (e) {
-                          SmartDialog.showToast('跳转失败: $e');
-                        }
-                      })
-                  : null,
-            ),
-          );
         } else {
           final url = content.urls[matchStr];
-          if (url != null && matchedUrls.add(matchStr)) {
-            addUrl(matchStr, url, addPlainText: true);
-          } else if (matchStr.length > 1 && content.topics[topic] != null) {
-            spanChildren.add(
+          if (url != null && (matchedUrls ??= <String>{}).add(matchStr)) {
+            addUrl(matchStr, url);
+          } else if (matchStr.length > 1 &&
+              content.topics[matchStr.substring1] != null) {
+            final topic = matchStr.substring1;
+            (spanChildren ??= <InlineSpan>[]).add(
               TextSpan(
                 text: matchStr,
                 style: primaryStyle,
@@ -1250,40 +1429,37 @@ class ReplyItemGrpc extends StatelessWidget {
                   },
               ),
             );
-          } else if (Constants.urlRegex.hasMatch(matchStr)) {
-            spanChildren.add(
-              TextSpan(
-                text: matchStr,
-                style: primaryStyle,
-                recognizer: NoDeadlineTapGestureRecognizer()
-                  ..onTap = () {
-                    PageUtils.handleWebview(matchStr);
-                  },
-              ),
-            );
           } else {
-            addPlainTextSpan(matchStr);
+            spanChildren = _scanBase(
+              message,
+              match.start,
+              match.end,
+              spanChildren,
+              context,
+              colorScheme,
+              content,
+              getTag,
+              false,
+            );
           }
         }
-        return '';
-      },
-      onNonMatch: (String nonMatchStr) {
-        addPlainTextSpan(nonMatchStr);
-        return nonMatchStr;
-      },
-    );
+      }
+      if (last < message.length) {
+        spanChildren = _scanBase(
+          message,
+          last,
+          message.length,
+          spanChildren,
+          context,
+          colorScheme,
+          content,
+          getTag,
+          false,
+        );
+      }
+    }
 
-    // if (urlKeys.isNotEmpty) {
-    //   List<String> unmatchedItems = urlKeys
-    //       .where((url) => !matchedUrls.contains(url))
-    //       .toList();
-    //   if (unmatchedItems.isNotEmpty) {
-    //     for (final patternStr in unmatchedItems) {
-    //       addUrl(patternStr, content.urls[patternStr]!);
-    //     }
-    //   }
-    // }
-
+    final resultSpans = spanChildren ?? [TextSpan(text: message)];
     if (!hasNote && replyControl.isNote && replyControl.isNoteV2) {
       final Color color;
       NoDeadlineTapGestureRecognizer? recognizer;
@@ -1304,7 +1480,7 @@ class ReplyItemGrpc extends StatelessWidget {
       } else {
         color = colorScheme.secondary;
       }
-      spanChildren.insert(
+      resultSpans.insert(
         0,
         TextSpan(
           text: '[笔记] ',
@@ -1314,7 +1490,7 @@ class ReplyItemGrpc extends StatelessWidget {
       );
     }
 
-    return TextSpan(children: spanChildren);
+    return TextSpan(children: resultSpans);
   }
 
   Widget _morePanel({
