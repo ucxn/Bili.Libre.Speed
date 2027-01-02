@@ -791,39 +791,62 @@ abstract final class VideoHttp {
     required int reSrc,
   }) async {
     final isBlock = act == 5;
-    if (isBlock && !Accounts.main.isLogin) {
+    final acc = Accounts.main;
+    if (isBlock && !acc.isLogin) {
       Pref.setBlackMid(mid);
       return const Success(null);
     }
-    final res = await Request().post(
-      Api.relationMod,
-      queryParameters: {
-        'statistics': '{"appId":100,"platform":5}',
-        'x-bili-device-req-json':
-            '{"platform":"web","device":"pc","spmid":"333.1387"}',
-      },
-      data: {
+    Response? res;
+    if (acc.accessKey case final accessKey? when accessKey.isNotEmpty) {
+      final params = <String, dynamic>{
+        ...acc.app.commonParams,
+        'access_key': accessKey,
         'fid': mid,
         'act': act,
         're_src': reSrc,
-        'gaia_source': 'web_main',
-        'spmid': '333.1387',
-        'extend_content': jsonEncode({
-          "entity": "user",
-          "entity_id": mid,
-          'fp': BrowserUa.pc,
-        }),
-        'csrf': Accounts.main.csrf,
-      },
-      options: Options(
-        contentType: Headers.formUrlEncodedContentType,
-        headers: {
-          'origin': 'https://space.bilibili.com',
-          'referer': 'https://space.bilibili.com/$mid/dynamic',
-          'user-agent': BrowserUa.pc,
+      };
+      AppSign.appSign(params, acc.app);
+      res = await Request().post(
+        Api.relationMod,
+        data: params,
+        options: Options(
+          contentType: Headers.formUrlEncodedContentType,
+          headers: {...acc.appHeaders, ...BiliSession.dynamicHeaders},
+          extra: {'account': const NoAccount()},
+        ),
+      );
+    }
+    if (res == null || res.data['code'] != 0) {
+      res = await Request().post(
+        Api.relationMod,
+        queryParameters: {
+          'statistics': '{"appId":100,"platform":5}',
+          'x-bili-device-req-json':
+              '{"platform":"web","device":"pc","spmid":"333.1387"}',
         },
-      ),
-    );
+        data: {
+          'fid': mid,
+          'act': act,
+          're_src': reSrc,
+          'gaia_source': 'web_main',
+          'spmid': '333.1387',
+          'extend_content': jsonEncode({
+            "entity": "user",
+            "entity_id": mid,
+            'fp': BrowserUa.pc,
+          }),
+          'csrf': acc.csrf,
+        },
+        options: Options(
+          contentType: Headers.formUrlEncodedContentType,
+          headers: {
+            'origin': 'https://space.bilibili.com',
+            'referer': 'https://space.bilibili.com/$mid/dynamic',
+            'user-agent': BrowserUa.pc,
+          },
+        ),
+      );
+    }
     if (res.data['code'] == 0) {
       if (isBlock) {
         // block
