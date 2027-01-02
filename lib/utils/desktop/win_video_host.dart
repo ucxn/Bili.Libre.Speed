@@ -65,13 +65,16 @@ abstract final class WinVideoHost {
     _channel.setMethodCallHandler((call) async {
       final wid = call.arguments as int;
       if (wid == 0) {
+        // 没有画面可送（后台、熄屏）就连解码一起停，声音照放
         player
+          ..setOption('vid', 'no')
           ..setOption('vo', 'null')
           ..setOption('wid', '0');
       } else {
         player
           ..setOption('wid', '$wid')
-          ..setOption('vo', 'mediacodec_embed');
+          ..setOption('vo', 'mediacodec_embed')
+          ..setOption('vid', 'auto');
       }
     });
     _attached = true;

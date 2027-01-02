@@ -224,26 +224,45 @@ bool MpvVideoHost::EnsureInitialized() {
   dcomp_target_->SetRoot(video_visual_.Get());
 
   DXGI_SWAP_CHAIN_DESC1 sc_desc{};
-  sc_desc.Width = 2;
-  sc_desc.Height = 2;
+  sc_desc.Width = 64;  // some drivers reject tiny YUV swapchains
+  sc_desc.Height = 64;
   sc_desc.Format = yuv_ ? DXGI_FORMAT_NV12 : DXGI_FORMAT_B8G8R8A8_UNORM;
   sc_desc.Flags = yuv_ ? DXGI_SWAP_CHAIN_FLAG_YUV_VIDEO : 0;
   sc_desc.SampleDesc.Count = 1;
   sc_desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
   sc_desc.BufferCount = 3;
   sc_desc.Scaling = DXGI_SCALING_STRETCH;
-  sc_desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+  sc_desc.SwapEffect = yuv_ ? DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL
+                            : DXGI_SWAP_EFFECT_FLIP_DISCARD;
   sc_desc.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
 
-  hr = dxgi_factory_->CreateSwapChainForComposition(
-      d3d11_device_.Get(), &sc_desc, nullptr, &swap_chain_);
-  if (FAILED(hr)) {
-    sc_desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+  if (yuv_) {
+    // YUV swapchains only come from the media factory, on a composition surface.
+    Microsoft::WRL::ComPtr<IDXGIFactoryMedia> media;
+    hr = dxgi_factory_.As(&media);
+    if (SUCCEEDED(hr)) {
+      hr = DCompositionCreateSurfaceHandle(COMPOSITIONOBJECT_ALL_ACCESS,
+                                           nullptr, &surface_handle_);
+    }
+    if (SUCCEEDED(hr)) {
+      hr = media->CreateSwapChainForCompositionSurfaceHandle(
+          d3d11_device_.Get(), surface_handle_, &sc_desc, nullptr, &swap_chain_);
+    }
+    if (SUCCEEDED(hr)) {
+      hr = dcomp_device_->CreateSurfaceFromHandle(surface_handle_, &content_);
+    }
+  } else {
     hr = dxgi_factory_->CreateSwapChainForComposition(
         d3d11_device_.Get(), &sc_desc, nullptr, &swap_chain_);
+    if (FAILED(hr)) {
+      sc_desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+      hr = dxgi_factory_->CreateSwapChainForComposition(
+          d3d11_device_.Get(), &sc_desc, nullptr, &swap_chain_);
+    }
+    content_ = swap_chain_;
   }
   if (FAILED(hr)) {
-    last_error_ = FormatHr("CreateSwapChainForComposition", hr);
+    last_error_ = FormatHr(yuv_ ? "NV12 swapchain" : "CreateSwapChainForComposition", hr);
     std::cerr << "MpvVideoHost: " << last_error_ << std::endl;
     return false;
   }
@@ -253,8 +272,8 @@ bool MpvVideoHost::EnsureInitialized() {
       swap3->SetColorSpace1(DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P709);
     }
   }
-  swap_width_ = 2;
-  swap_height_ = 2;
+  swap_width_ = 64;
+  swap_height_ = 64;
 
   dcomp_device_->Commit();
 
@@ -283,7 +302,12 @@ void MpvVideoHost::Destroy() {
   video_visual_.Reset();
   dcomp_target_.Reset();
   dcomp_device_.Reset();
+  content_.Reset();
   swap_chain_.Reset();
+  if (surface_handle_) {
+    CloseHandle(surface_handle_);
+    surface_handle_ = nullptr;
+  }
   dxgi_factory_.Reset();
   d3d11_context_.Reset();
   d3d11_device_.Reset();
@@ -487,7 +511,7 @@ void MpvVideoHost::UpdateVisualLocked() {
     return;
   }
   EnsureSwapChainSizeLocked(width_, height_);
-  video_visual_->SetContent(swap_chain_.Get());
+  video_visual_->SetContent(content_.Get());
   dcomp_device_->Commit();
 }
 

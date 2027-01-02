@@ -57,6 +57,9 @@ class MpvVideoHost {
   Microsoft::WRL::ComPtr<ID3D11DeviceContext> d3d11_context_;
   Microsoft::WRL::ComPtr<IDXGIFactory2> dxgi_factory_;
   Microsoft::WRL::ComPtr<IDXGISwapChain1> swap_chain_;
+  // What the visual shows: the swapchain, or for NV12 the surface wrapping it.
+  Microsoft::WRL::ComPtr<IUnknown> content_;
+  HANDLE surface_handle_ = nullptr;
   Microsoft::WRL::ComPtr<IDCompositionDevice> dcomp_device_;
   Microsoft::WRL::ComPtr<IDCompositionTarget> dcomp_target_;
   Microsoft::WRL::ComPtr<IDCompositionVisual> video_visual_;
