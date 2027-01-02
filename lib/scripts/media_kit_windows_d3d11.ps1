@@ -65,12 +65,12 @@ Patch-Exact $voCc `
     "  // Native resolution preserved for S/W rendering (pixel_buffer_ grows dynamically in Resize)." `
     'video_output.cc:GetVideoDimensions_unclamp'
 
-# Windows x64 安装版 libmpv 指向本仓库 tool-libmpv-win-v2（带 0002 D3D11 VideoProcessor 补丁，静态链接运行时）；
+# Windows x64 安装版 libmpv 指向本仓库 tool-libmpv-win-v3（带 0002 D3D11 VideoProcessor + NV12 + 硬件字幕 + target_size，静态链接运行时）；
 # ARM64 仍保持 My-Responsitories 20260911 不动。
 $cmk = Join-Path $Src 'libs/windows/media_kit_libs_windows_video/windows/CMakeLists.txt'
 Patch-Exact $cmk `
     "if(LIBMPV_TARGET_PROCESSOR MATCHES `"^(arm64|aarch64)$`" OR LIBMPV_GENERATOR_PLATFORM MATCHES `"^(arm64|aarch64)$`")`n  set(LIBMPV `"mpv-dev-aarch64-20260911-git-41f6a64.zip`")`n  set(LIBMPV_SHA256 `"3f1dcaa0b8788f06bf14d1e0e9672c2e3b4e25a3d8c92eb1514349ba41ea040f`")`nelse()`n  set(LIBMPV `"mpv-dev-x86_64-v3-20260911-git-41f6a64.7z`")`n  set(LIBMPV_SHA256 `"367d978571cdfcdcf9f4beac658782f09e42f3eacd31bcd050be3e1bb472d90f`")`nendif()`n`n# Download URL of the libmpv archive.`nset(LIBMPV_URL `"https://github.com/My-Responsitories/libmpv-win32-video-cmake/releases/download/20260911/`${LIBMPV}`")" `
-    "if(LIBMPV_TARGET_PROCESSOR MATCHES `"^(arm64|aarch64)$`" OR LIBMPV_GENERATOR_PLATFORM MATCHES `"^(arm64|aarch64)$`")`n  set(LIBMPV `"mpv-dev-aarch64-20260911-git-41f6a64.zip`")`n  set(LIBMPV_SHA256 `"3f1dcaa0b8788f06bf14d1e0e9672c2e3b4e25a3d8c92eb1514349ba41ea040f`")`n  set(LIBMPV_URL `"https://github.com/My-Responsitories/libmpv-win32-video-cmake/releases/download/20260911/`${LIBMPV}`")`nelse()`n  set(LIBMPV `"mpv-dev-x86_64-v3.7z`")`n  set(LIBMPV_SHA256 `"skip`")`n  set(LIBMPV_URL `"https://github.com/ucxn/Bili.Libre.Speed/releases/download/tool-libmpv-win-v2/`${LIBMPV}`")`nendif()" `
+    "if(LIBMPV_TARGET_PROCESSOR MATCHES `"^(arm64|aarch64)$`" OR LIBMPV_GENERATOR_PLATFORM MATCHES `"^(arm64|aarch64)$`")`n  set(LIBMPV `"mpv-dev-aarch64-20260911-git-41f6a64.zip`")`n  set(LIBMPV_SHA256 `"3f1dcaa0b8788f06bf14d1e0e9672c2e3b4e25a3d8c92eb1514349ba41ea040f`")`n  set(LIBMPV_URL `"https://github.com/My-Responsitories/libmpv-win32-video-cmake/releases/download/20260911/`${LIBMPV}`")`nelse()`n  set(LIBMPV `"mpv-dev-x86_64-v3.7z`")`n  set(LIBMPV_SHA256 `"skip`")`n  set(LIBMPV_URL `"https://github.com/ucxn/Bili.Libre.Speed/releases/download/tool-libmpv-win-v3/`${LIBMPV}`")`nendif()" `
     'CMakeLists.txt:libmpv_url'
 
 Patch-Exact $cmk `

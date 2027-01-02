@@ -177,7 +177,7 @@ packages:
       path: "../flutter-rotate"
       relative: true
     source: path
-    version: "1.0.7"
+    version: "1.0.9"
   brotli:
     dependency: "direct main"
     description:
