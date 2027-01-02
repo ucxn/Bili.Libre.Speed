@@ -1456,7 +1456,7 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.winDirectYuv, defaultValue: false);
 
   static bool get winDirectSubs =>
-      _setting.get(SettingBoxKey.winDirectSubs, defaultValue: false);
+      _setting.get(SettingBoxKey.winDirectSubs, defaultValue: true);
 
   static bool get winDirectOutput =>
       _setting.get(SettingBoxKey.winDirectOutput, defaultValue: true);

@@ -3,8 +3,10 @@ import 'package:PiliBro/pages/video/introduction/ugc/widgets/menu_row.dart';
 import 'package:PiliBro/plugin/pl_player/controller.dart';
 import 'package:PiliBro/plugin/pl_player/utils/danmaku_options.dart';
 import 'package:PiliBro/utils/extension/num_ext.dart';
+import 'package:PiliBro/utils/filtering_text.dart';
 import 'package:PiliBro/utils/page_utils.dart';
 import 'package:PiliBro/utils/theme_utils.dart';
+import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -87,8 +89,9 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
           thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6.0),
         );
 
-        void updateLineHeight(double val) {
-          DanmakuOptions.danmakuLineHeight = val.toPrecision(1);
+        void updateLineHeight(double val, [bool round = true]) {
+          if (val <= 0) return;
+          DanmakuOptions.danmakuLineHeight = round ? val.toPrecision(1) : val;
           setState(() {});
           setOptions();
         }
@@ -99,28 +102,32 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
           setOptions();
         }
 
-        void updateDuration(double val) {
-          DanmakuOptions.danmakuDuration = val.toPrecision(1);
+        void updateDuration(double val, [bool round = true]) {
+          if (val <= 0) return;
+          DanmakuOptions.danmakuDuration = round ? val.toPrecision(1) : val;
           setState(() {});
           setOptions();
         }
 
-        void updateStaticDuration(double val) {
-          DanmakuOptions.danmakuStaticDuration = val.toPrecision(1);
+        void updateStaticDuration(double val, [bool round = true]) {
+          if (val <= 0) return;
+          DanmakuOptions.danmakuStaticDuration = round ? val.toPrecision(1) : val;
           setState(() {});
           setOptions();
         }
 
-        void updateFontSizeFS(double val) {
-          DanmakuOptions.danmakuFontScaleFS = val.toPrecision(2);
+        void updateFontSizeFS(double val, [bool round = true]) {
+          if (val <= 0) return;
+          DanmakuOptions.danmakuFontScaleFS = round ? val.toPrecision(2) : val;
           setState(() {});
           if (isFullScreen) {
             setOptions();
           }
         }
 
-        void updateFontSize(double val) {
-          DanmakuOptions.danmakuFontScale = val.toPrecision(2);
+        void updateFontSize(double val, [bool round = true]) {
+          if (val <= 0) return;
+          DanmakuOptions.danmakuFontScale = round ? val.toPrecision(2) : val;
           setState(() {});
           if (!isFullScreen) {
             setOptions();
@@ -134,18 +141,20 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
         }
 
         void updateFontWeight(double val) {
-          DanmakuOptions.danmakuFontWeight = val.toInt();
+          final w = val.toInt();
+          if (w < 0 || w > 8) return;
+          DanmakuOptions.danmakuFontWeight = w;
           setState(() {});
           setOptions();
         }
 
-        void updateOpacity(double val) {
-          plPlayerController.danmakuOpacity.value = val.toPrecision(2);
+        void updateOpacity(double val, [bool round = true]) {
+          plPlayerController.danmakuOpacity.value = round ? val.toPrecision(2) : val;
           setState(() {});
         }
 
-        void updateShowArea(double val) {
-          DanmakuOptions.danmakuShowArea = val.toPrecision(1);
+        void updateShowArea(double val, [bool round = true]) {
+          DanmakuOptions.danmakuShowArea = round ? val.toPrecision(1) : val;
           setState(() {});
           setOptions();
         }
@@ -177,7 +186,9 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
               child: SliderTheme(
                 data: sliderTheme,
                 child: ListView(
-                  padding: EdgeInsets.zero,
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.viewInsetsOf(context).bottom,
+                  ),
                   children: [
                     const SizedBox(
                       height: 45,
@@ -190,7 +201,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                       Row(
                         mainAxisAlignment: .spaceBetween,
                         children: [
-                          Text('智能云屏蔽 ${DanmakuOptions.danmakuWeight} 级'),
+                          _InlineNum('智能云屏蔽 ', '${DanmakuOptions.danmakuWeight}', suffix: ' 级', decimal: false, onSubmit: updateDanmakuWeight),
                           TextButton(
                             style: TextButton.styleFrom(
                               padding: EdgeInsets.zero,
@@ -214,7 +225,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                         child: Slider(
                           min: 0,
                           max: 11,
-                          value: DanmakuOptions.danmakuWeight.toDouble(),
+                          value: DanmakuOptions.danmakuWeight.clamp(0, 11).toDouble(),
                           divisions: 11,
                           label: DanmakuOptions.danmakuWeight.toString(),
                           onChanged: updateDanmakuWeight,
@@ -284,9 +295,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          '显示区域 ${(DanmakuOptions.danmakuShowArea * 100).toStringAsFixed(1)}%',
-                        ),
+                        _InlineNum('显示区域 ', (DanmakuOptions.danmakuShowArea * 100).toStringAsFixed(1), suffix: '%', onSubmit: (v) => updateShowArea(v * 0.01, false)),
                         resetBtn(theme, '50.0%', () => updateShowArea(0.5)),
                       ],
                     ),
@@ -295,7 +304,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                       child: Slider(
                         min: 0.1,
                         max: 1,
-                        value: DanmakuOptions.danmakuShowArea,
+                        value: DanmakuOptions.danmakuShowArea.clamp(0.1, 1.0),
                         divisions: 9,
                         label: '${DanmakuOptions.danmakuShowArea * 100}%',
                         onChanged: updateShowArea,
@@ -304,9 +313,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          '不透明度 ${(plPlayerController.danmakuOpacity * 100).toStringAsFixed(1)}%',
-                        ),
+                        _InlineNum('不透明度 ', (plPlayerController.danmakuOpacity * 100).toStringAsFixed(1), suffix: '%', onSubmit: (v) => updateOpacity(v * 0.01, false)),
                         resetBtn(theme, '100.0%', () => updateOpacity(1.0)),
                       ],
                     ),
@@ -315,7 +322,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                       child: Slider(
                         min: 0,
                         max: 1,
-                        value: plPlayerController.danmakuOpacity.value,
+                        value: plPlayerController.danmakuOpacity.value.clamp(0.0, 1.0),
                         divisions: 100,
                         label:
                             '${(plPlayerController.danmakuOpacity * 100).toStringAsFixed(1)}%',
@@ -325,9 +332,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          '字体粗细 ${DanmakuOptions.danmakuFontWeight + 1}（可能无法精确调节）',
-                        ),
+                        Flexible(child: _InlineNum('字体粗细 ', '${DanmakuOptions.danmakuFontWeight + 1}', suffix: '（可能无法精确调节）', decimal: false, onSubmit: (v) => updateFontWeight(v - 1))),
                         resetBtn(theme, 6, () => updateFontWeight(5)),
                       ],
                     ),
@@ -336,7 +341,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                       child: Slider(
                         min: 0,
                         max: 8,
-                        value: DanmakuOptions.danmakuFontWeight.toDouble(),
+                        value: DanmakuOptions.danmakuFontWeight.clamp(0, 8).toDouble(),
                         divisions: 8,
                         label: '${DanmakuOptions.danmakuFontWeight + 1}',
                         onChanged: updateFontWeight,
@@ -345,7 +350,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('描边粗细 ${DanmakuOptions.danmakuStrokeWidth}'),
+                        _InlineNum('描边粗细 ', '${DanmakuOptions.danmakuStrokeWidth}', onSubmit: updateStrokeWidth),
                         resetBtn(theme, 1.5, () => updateStrokeWidth(1.5)),
                       ],
                     ),
@@ -354,7 +359,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                       child: Slider(
                         min: 0,
                         max: 5,
-                        value: DanmakuOptions.danmakuStrokeWidth,
+                        value: DanmakuOptions.danmakuStrokeWidth.clamp(0.0, 5.0),
                         divisions: 10,
                         label: DanmakuOptions.danmakuStrokeWidth.toString(),
                         onChanged: updateStrokeWidth,
@@ -363,9 +368,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          '字体大小 ${(DanmakuOptions.danmakuFontScale * 100).toStringAsFixed(1)}%',
-                        ),
+                        _InlineNum('字体大小 ', (DanmakuOptions.danmakuFontScale * 100).toStringAsFixed(1), suffix: '%', onSubmit: (v) => updateFontSize(v * 0.01, false)),
                         resetBtn(theme, '100.0%', () => updateFontSize(1.0)),
                       ],
                     ),
@@ -374,7 +377,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                       child: Slider(
                         min: 0.5,
                         max: 2.5,
-                        value: DanmakuOptions.danmakuFontScale,
+                        value: DanmakuOptions.danmakuFontScale.clamp(0.5, 2.5),
                         divisions: 200,
                         label:
                             '${(DanmakuOptions.danmakuFontScale * 100).toStringAsFixed(1)}%',
@@ -384,9 +387,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          '全屏字体大小 ${(DanmakuOptions.danmakuFontScaleFS * 100).toStringAsFixed(1)}%',
-                        ),
+                        _InlineNum('全屏字体大小 ', (DanmakuOptions.danmakuFontScaleFS * 100).toStringAsFixed(1), suffix: '%', onSubmit: (v) => updateFontSizeFS(v * 0.01, false)),
                         resetBtn(theme, '120.0%', () => updateFontSizeFS(1.2)),
                       ],
                     ),
@@ -395,7 +396,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                       child: Slider(
                         min: 0.5,
                         max: 2.5,
-                        value: DanmakuOptions.danmakuFontScaleFS,
+                        value: DanmakuOptions.danmakuFontScaleFS.clamp(0.5, 2.5),
                         divisions: 200,
                         label:
                             '${(DanmakuOptions.danmakuFontScaleFS * 100).toStringAsFixed(1)}%',
@@ -405,7 +406,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('滚动弹幕时长 ${DanmakuOptions.danmakuDuration} 秒'),
+                        _InlineNum('滚动弹幕时长 ', '${DanmakuOptions.danmakuDuration}', suffix: ' 秒', onSubmit: (v) => updateDuration(v, false)),
                         resetBtn(theme, 7.0, () => updateDuration(7.0)),
                       ],
                     ),
@@ -414,7 +415,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                       child: Slider(
                         min: 1,
                         max: 50,
-                        value: DanmakuOptions.danmakuDuration,
+                        value: DanmakuOptions.danmakuDuration.clamp(1.0, 50.0),
                         divisions: 49,
                         label: DanmakuOptions.danmakuDuration.toString(),
                         onChanged: updateDuration,
@@ -423,9 +424,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          '静态弹幕时长 ${DanmakuOptions.danmakuStaticDuration} 秒',
-                        ),
+                        _InlineNum('静态弹幕时长 ', '${DanmakuOptions.danmakuStaticDuration}', suffix: ' 秒', onSubmit: (v) => updateStaticDuration(v, false)),
                         resetBtn(theme, 4.0, () => updateStaticDuration(4.0)),
                       ],
                     ),
@@ -434,7 +433,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                       child: Slider(
                         min: 1,
                         max: 50,
-                        value: DanmakuOptions.danmakuStaticDuration,
+                        value: DanmakuOptions.danmakuStaticDuration.clamp(1.0, 50.0),
                         divisions: 49,
                         label: DanmakuOptions.danmakuStaticDuration.toString(),
                         onChanged: updateStaticDuration,
@@ -443,7 +442,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('弹幕行高 ${DanmakuOptions.danmakuLineHeight}'),
+                        _InlineNum('弹幕行高 ', '${DanmakuOptions.danmakuLineHeight}', onSubmit: (v) => updateLineHeight(v, false)),
                         resetBtn(theme, 1.6, () => updateLineHeight(1.6)),
                       ],
                     ),
@@ -452,18 +451,14 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                       child: Slider(
                         min: 1.0,
                         max: 3.0,
-                        value: DanmakuOptions.danmakuLineHeight,
+                        value: DanmakuOptions.danmakuLineHeight.clamp(1.0, 3.0),
                         onChanged: updateLineHeight,
                       ),
                     ),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          DanmakuOptions.danmakuMaxFps == 0
-                              ? '弹幕帧率上限 不限'
-                              : '弹幕帧率上限 ${DanmakuOptions.danmakuMaxFps} fps',
-                        ),
+                        _InlineNum('弹幕帧率上限 ', '${DanmakuOptions.danmakuMaxFps}', display: DanmakuOptions.danmakuMaxFps == 0 ? '不限' : '${DanmakuOptions.danmakuMaxFps} fps', decimal: false, onSubmit: updateMaxFps),
                         resetBtn(theme, '不限', () => updateMaxFps(0)),
                       ],
                     ),
@@ -491,6 +486,118 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
       },
     )?.whenComplete(
       () => DanmakuOptions.save(plPlayerController.danmakuOpacity.value),
+    );
+  }
+}
+
+class _InlineNum extends StatefulWidget {
+  const _InlineNum(
+    this.label,
+    this.edit, {
+    this.display,
+    this.suffix = '',
+    this.decimal = true,
+    required this.onSubmit,
+  });
+
+  final String label;
+  final String edit;
+  final String? display;
+  final String suffix;
+  final bool decimal;
+  final ValueChanged<double> onSubmit;
+
+  @override
+  State<_InlineNum> createState() => _InlineNumState();
+}
+
+class _InlineNumState extends State<_InlineNum> {
+  bool _editing = false;
+  TextEditingController? _controller;
+  FocusNode? _focusNode;
+
+  void _startEdit() {
+    (_controller ??= TextEditingController())
+      ..text = widget.edit
+      ..selection = TextSelection(baseOffset: 0, extentOffset: widget.edit.length);
+    _focusNode ??= FocusNode()..addListener(_onFocusChange);
+    setState(() => _editing = true);
+    _focusNode!.requestFocus();
+  }
+
+  void _onFocusChange() {
+    if (_editing && !(_focusNode?.hasFocus ?? false)) _commit();
+  }
+
+  void _commit() {
+    if (!_editing) return;
+    final text = _controller?.text.trim() ?? '';
+    setState(() => _editing = false);
+    final v = widget.decimal ? double.tryParse(text) : int.tryParse(text)?.toDouble();
+    if (v != null) widget.onSubmit(v);
+  }
+
+  @override
+  void dispose() {
+    _focusNode?.removeListener(_onFocusChange);
+    _focusNode?.dispose();
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final valueWidget = _editing
+        ? IntrinsicWidth(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 40),
+              child: TextField(
+                controller: _controller,
+                focusNode: _focusNode,
+                autofocus: true,
+                keyboardType: widget.decimal
+                    ? const TextInputType.numberWithOptions(decimal: true)
+                    : TextInputType.number,
+                inputFormatters: widget.decimal
+                    ? FilteringText.decimal
+                    : [FilteringTextInputFormatter.digitsOnly],
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _commit(),
+                onTapOutside: (_) => _commit(),
+                style: DefaultTextStyle.of(context).style,
+                decoration: const InputDecoration(
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  border: UnderlineInputBorder(),
+                ),
+              ),
+            ),
+          )
+        : GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _startEdit,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    color: ColorScheme.of(context).primary.withValues(alpha: 0.45),
+                  ),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                child: Text(widget.display ?? widget.edit),
+              ),
+            ),
+          );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(widget.label),
+        valueWidget,
+        if (widget.suffix.isNotEmpty)
+          Flexible(child: Text(widget.suffix, overflow: TextOverflow.ellipsis)),
+      ],
     );
   }
 }

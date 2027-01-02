@@ -25,6 +25,32 @@ import 'package:material_ui/material_ui.dart';
 
 List<SettingsModel> get videoSettings => [
   if (Platform.isAndroid)
+    NormalModel(
+      title: '直通解码',
+      subtitle: '在使用硬解时，部分手机开启直通性能更高，但部分手机反之。请根据实际情况选择，无论如何都是建议在硬解的条件下使用本开关',
+      leading: const Icon(Icons.memory_outlined),
+      getTrailing: (_) => IgnorePointer(
+        child: Switch(
+          value: Pref.hardwareDecoding.contains(HwDecType.mediacodecEmbed.hwdec),
+          onChanged: (_) {},
+        ),
+      ),
+      onTap: (_, setState) async {
+        if (Pref.hardwareDecoding.contains(HwDecType.mediacodecEmbed.hwdec)) {
+          await GStorage.setting.put(
+            SettingBoxKey.hardwareDecoding,
+            HwDecType.androidDefault,
+          );
+        } else {
+          await GStorage.setting.put(
+            SettingBoxKey.hardwareDecoding,
+            HwDecType.embedWithFallback,
+          );
+        }
+        setState();
+      },
+    ),
+  if (Platform.isAndroid)
     const SwitchModel(
       title: '直通到底',
       subtitle: '硬解选 mediacodec_embed 时，画面走独立图层，不经界面 GPU 合成。重启 APP 生效',
@@ -43,11 +69,12 @@ List<SettingsModel> get videoSettings => [
     ),
   if (Platform.isWindows)
     const SwitchModel(
-      title: '直通走 NV12 叠加层',
-      subtitle: '画面一路保持 YUV，让显示硬件直接上屏。需开启直通，重启 APP 生效',
-      leading: Icon(Icons.layers_outlined),
-      setKey: SettingBoxKey.winDirectYuv,
-      defaultVal: false,
+      title: '直通解码',
+      subtitle:
+          '默认开启。经系统合成通道直出画面、绕过界面纹理拷贝，大幅降低 3D 占用；与下方硬解模式及着色器档位正交，可任意组合。画面异常时请先尝试关闭此开关，下一个视频起生效',
+      leading: Icon(Icons.bolt_outlined),
+      setKey: SettingBoxKey.winDirectOutput,
+      defaultVal: true,
     ),
   if (Platform.isWindows)
     const SwitchModel(
@@ -55,16 +82,15 @@ List<SettingsModel> get videoSettings => [
       subtitle: '字幕和画面一起交给视频处理器，有字幕时也不动 3D。字幕边缘可能偏暗，下一个视频起生效',
       leading: Icon(Icons.subtitles_outlined),
       setKey: SettingBoxKey.winDirectSubs,
-      defaultVal: false,
+      defaultVal: true,
     ),
   if (Platform.isWindows)
     const SwitchModel(
-      title: '直通解码',
-      subtitle:
-          '默认开启。经系统合成通道直出画面、绕过界面纹理拷贝，大幅降低 3D 占用；与下方硬解模式及着色器档位正交，可任意组合。画面异常时请先尝试关闭此开关，下一个视频起生效',
-      leading: Icon(Icons.bolt_outlined),
-      setKey: SettingBoxKey.winDirectOutput,
-      defaultVal: true,
+      title: '直通走 NV12 叠加层',
+      subtitle: '画面一路保持 YUV，让显示硬件直接上屏。需开启直通，重启 APP 生效',
+      leading: Icon(Icons.layers_outlined),
+      setKey: SettingBoxKey.winDirectYuv,
+      defaultVal: false,
     ),
   NormalModel(
     title: 'GPU 着色器档位',
@@ -403,32 +429,6 @@ List<SettingsModel> get videoSettings => [
         '当前：${Pref.hardwareDecoding}（此项即mpv的--hwdec，按顺序尝试；未勾选 no 时全部失败即无法播放）',
     onTap: _showHwDecDialog,
   ),
-  if (Platform.isAndroid)
-    NormalModel(
-      title: '直通解码',
-      subtitle: '在使用硬解时，部分手机开启直通性能更高，但部分手机反之。请根据实际情况选择，无论如何都是建议在硬解的条件下使用本开关',
-      leading: const Icon(Icons.memory_outlined),
-      getTrailing: (_) => IgnorePointer(
-        child: Switch(
-          value: Pref.hardwareDecoding.contains(HwDecType.mediacodecEmbed.hwdec),
-          onChanged: (_) {},
-        ),
-      ),
-      onTap: (_, setState) async {
-        if (Pref.hardwareDecoding.contains(HwDecType.mediacodecEmbed.hwdec)) {
-          await GStorage.setting.put(
-            SettingBoxKey.hardwareDecoding,
-            HwDecType.androidDefault,
-          );
-        } else {
-          await GStorage.setting.put(
-            SettingBoxKey.hardwareDecoding,
-            HwDecType.embedWithFallback,
-          );
-        }
-        setState();
-      },
-    ),
   if (Platform.isAndroid)
     NormalModel(
       title: '高倍速时提升硬解工作帧率',
