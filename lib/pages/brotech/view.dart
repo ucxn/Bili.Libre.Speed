@@ -401,30 +401,36 @@ class _BroTechPageState extends State<BroTechPage> {
     );
     return Scaffold(
       appBar: AppBar(
-        title: Text.rich(
-          TextSpan(
-            text: '路由器高阶统计增强组件：哥哥科技原创',
-            children: [
-              WidgetSpan(
-                alignment: PlaceholderAlignment.top,
-                child: IconButton(
-                  tooltip: '使用须知：许可与说明',
-                  onPressed: () => showDialog<void>(
-                    context: context,
-                    builder: (_) => const _BroTechConsent(persistConsent: false),
-                  ),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(
-                    width: 24,
-                    height: 24,
-                  ),
-                  iconSize: 15,
-                  color: colorScheme.primary.withValues(alpha: 0.8),
-                  icon: const Icon(Icons.gavel_rounded),
-                ),
+        title: CustomMultiChildLayout(
+          delegate: _TitleWithIconDelegate.instance,
+          children: [
+            LayoutId(
+              id: 0,
+              child: const Text(
+                '路由器高阶统计增强组件：哥哥科技原创',
+                softWrap: false,
+                overflow: TextOverflow.clip,
               ),
-            ],
-          ),
+            ),
+            LayoutId(
+              id: 1,
+              child: IconButton(
+                tooltip: '使用须知：许可与说明',
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => const _BroTechConsent(persistConsent: false),
+                ),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 24,
+                  height: 24,
+                ),
+                iconSize: 15,
+                color: colorScheme.primary.withValues(alpha: 0.8),
+                icon: const Icon(Icons.gavel_rounded),
+              ),
+            ),
+          ],
         ),
       ),
       body: ListView(
@@ -504,6 +510,33 @@ class _BroTechPageState extends State<BroTechPage> {
       ),
     );
   }
+}
+
+class _TitleWithIconDelegate extends MultiChildLayoutDelegate {
+  static final instance = _TitleWithIconDelegate();
+
+  @override
+  Size getSize(BoxConstraints constraints) =>
+      Size(constraints.maxWidth, constraints.constrainHeight(kToolbarHeight));
+
+  @override
+  void performLayout(Size size) {
+    final textSize = layoutChild(0, BoxConstraints.loose(size));
+    final iconSize = layoutChild(1, BoxConstraints.loose(size));
+    positionChild(0, Offset(0, (size.height - textSize.height) * 0.5));
+    final follow = textSize.width + 2;
+    final right = size.width - iconSize.width;
+    positionChild(
+      1,
+      Offset(
+        follow < right ? follow : right,
+        (size.height - iconSize.height) * 0.5,
+      ),
+    );
+  }
+
+  @override
+  bool shouldRelayout(covariant MultiChildLayoutDelegate oldDelegate) => false;
 }
 
 /// Shown once, before the router page is first used. The countdown lives in

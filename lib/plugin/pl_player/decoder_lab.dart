@@ -48,7 +48,7 @@ class DecoderBenchmarkResult {
 
 // mpv debug log (fflush per line) of every decoder-lab switch in this player
 // instance; truncated when the player first opens it, closed with the player.
-final decoderLabLogPath = path.join(appSupportDirPath, 'mpv-decoder-lab.log');
+final decoderLabLogPath = path.join(appCacheDirPath, 'mpv-decoder-lab.log');
 
 extension DecoderLabController on PlPlayerController {
   static const _androidVoProperty = 'user-data/pilibro-decoder-lab-vo';

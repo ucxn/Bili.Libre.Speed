@@ -30,7 +30,7 @@ abstract final class BroTechScripts {
   };
 
   static File file(int index) => File(
-    path.join(appSupportDirPath, 'BroTech', '${list[index].id}.user.js'),
+    path.join(appCacheDirPath, 'BroTech', '${list[index].id}.user.js'),
   );
 
   static final _pending = <int, Future<Uint8List?>>{};

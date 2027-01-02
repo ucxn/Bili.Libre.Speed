@@ -76,7 +76,7 @@ Future<WebViewEnvironment?> ensureWebViewEnvironment() {
         return webViewEnvironment = await WebViewEnvironment.create(
           settings: WebViewEnvironmentSettings(
             userDataFolder: path.join(
-              appSupportDirPath,
+              appCacheDirPath,
               'flutter_inappwebview',
             ),
             additionalBrowserArguments:
@@ -125,6 +125,10 @@ Future<void> _initDownPath() async {
 
 Future<void> _initTmpPath() async {
   tmpDirPath = (await getTemporaryDirectory()).path;
+}
+
+Future<void> _initCachePath() async {
+  appCacheDirPath = (await getApplicationCacheDirectory()).path;
 }
 
 Future<void> _initAppPath() async {
@@ -231,6 +235,7 @@ void main() async {
     if (PlatformUtils.isMobile) OrientationPolicy.initialize(),
     _initDownPath(),
     _initTmpPath(),
+    _initCachePath(),
     CacheManager.ensureInitialized(),
     ?FontUtils.init(),
   ]);

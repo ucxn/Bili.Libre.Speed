@@ -5,6 +5,8 @@ import 'package:path/path.dart' as path;
 
 late final String tmpDirPath;
 
+late final String appCacheDirPath;
+
 late final String appSupportDirPath;
 
 late String downloadPath;

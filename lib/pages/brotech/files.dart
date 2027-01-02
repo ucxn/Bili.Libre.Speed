@@ -4,6 +4,7 @@ import 'dart:isolate' show Isolate;
 
 import 'package:PiliBro/main.dart'
     show ensureWebViewEnvironment, webViewEnvironment;
+import 'package:PiliBro/services/brotech_scripts.dart';
 import 'package:PiliBro/utils/page_utils.dart';
 import 'package:PiliBro/utils/share_utils.dart';
 import 'package:PiliBro/utils/storage_utils.dart';
@@ -26,10 +27,17 @@ import 'package:re_highlight/styles/github.dart';
 import 'package:share_plus/share_plus.dart';
 
 const _root = 'assets/BroTech/';
+const _zteScriptAsset = '${_root}ZTE/保留所有权利';
 
 final Future<List<String>> _assets = AssetManifest.loadFromAssetBundle(
   rootBundle,
-).then((m) => [for (final a in m.listAssets()) if (a.startsWith(_root)) a]);
+).then(
+  (m) => [
+    for (final a in m.listAssets())
+      if (a.startsWith(_root)) a,
+    _zteScriptAsset,
+  ],
+);
 
 /// Each top folder mirrors one ucxn repository; the root stands for the
 /// Home Assistant integration.
@@ -41,6 +49,7 @@ String _repo(String asset) => switch (asset.substring(_root.length)) {
   final p when p.startsWith('NAT/') => 'NAT-Checker',
   final p when p.startsWith('RSA/') => 'RSA-message-encrypt',
   final p when p.startsWith('Claude/') => 'real-claude',
+  final p when p.startsWith('PCDN/') => 'Ban-PCDN_Anti-P2P',
   _ => 'ZTE-Stat_HA',
 };
 
@@ -353,7 +362,11 @@ class _BroTechDocPageState extends State<BroTechDocPage> {
   }();
   late final String _self = _raw + _name;
 
-  late final Future<String> _text = rootBundle.loadString(widget.asset);
+  late final Future<String> _text = widget.asset == _zteScriptAsset
+      ? BroTechScripts.load(0).then(
+          (s) => s ?? '// 暂未获取到 6194 脚本缓存，请联网重试或先在路由器页拉取',
+        )
+      : rootBundle.loadString(widget.asset);
   late final Future<HighlightResult> _highlighted = _text.then(
     (text) => _highlightOnce(text, _lower),
   );
@@ -456,11 +469,14 @@ class _BroTechDocPageState extends State<BroTechDocPage> {
   /// share sheet is unreliable) and Linux (which has none) the same button
   /// saves it instead.
   Future<void> _share() async {
-    final data = await rootBundle.load(widget.asset);
-    final bytes = data.buffer.asUint8List(
-      data.offsetInBytes,
-      data.lengthInBytes,
-    );
+    final bytes = widget.asset == _zteScriptAsset
+        ? await _text.then((_) => BroTechScripts.file(0).readAsBytes())
+        : await rootBundle.load(widget.asset).then(
+            (data) => data.buffer.asUint8List(
+              data.offsetInBytes,
+              data.lengthInBytes,
+            ),
+          );
     if (Platform.isWindows || Platform.isLinux) {
       return StorageUtils.saveBytes2File(
         name: _name,

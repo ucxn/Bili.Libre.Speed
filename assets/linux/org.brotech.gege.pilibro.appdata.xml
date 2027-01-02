@@ -3,7 +3,7 @@
   <id>org.brotech.gege.pilibro</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>AGPL-3.0-only</project_license>
-  <name>PiliBro</name>
+  <name>PiliBro B站 哥哥科技</name>
   <summary>Multifunctional all-in-one client for entertainment, tools and networking</summary>
   <description>
     <p>PiliBro is a multifunctional all-in-one client built with Flutter, combining entertainment, tools and networking.</p>
