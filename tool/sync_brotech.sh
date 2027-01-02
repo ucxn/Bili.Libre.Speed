@@ -37,8 +37,10 @@ pids=()
 
 sync_sparse ucxn/ZTE-Stat_Max <<'EOF' &
 .github/SECURITY.md ZTE/SECURITY.md
-new.user.js ZTE/保留所有权利
 assets/icon.svg ZTE/logo.svg
+assets/理想的网关.md ZTE/理想的网关.md
+中兴名词对照表.md ZTE/中兴名词对照表.md
+Telnet/main.go ZTE/Telnet.go
 README.md ZTE/README_EN.md
 .github/README.md ZTE/README.md
 LICENSE.markdown ZTE/LICENSE.markdown
@@ -102,6 +104,9 @@ ucxn/real-claude %E4%BF%9D%E7%95%99%E6%89%80%E6%9C%89%E6%9D%83%E5%88%A9/LICENSE.
 ucxn/real-claude README.md Claude/README.md
 ucxn/real-claude license.html Claude/license.html
 ucxn/real-claude license.md Claude/license.md
+ucxn/Ban-PCDN_Anti-P2P README.markdown PCDN/README.markdown
+ucxn/Ban-PCDN_Anti-P2P License.md PCDN/License.md
+ucxn/Ban-PCDN_Anti-P2P %E5%AF%BC%E5%87%BA%E5%99%A8%20converter/exporter.go PCDN/exporter.go
 EOF
 
 curl "${curl_args[@]}"
