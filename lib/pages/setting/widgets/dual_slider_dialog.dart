@@ -95,7 +95,7 @@ class _DualSliderDialogState extends State<DualSliderDialog> {
                       ),
                     Slider(
                       value: widget.enableInput
-                          ? _tempValue1.clamp(widget.min, widget.max).toDouble()
+                          ? _tempValue1.clamp(widget.min, widget.max)
                           : _tempValue1,
                       min: widget.min,
                       max: widget.max,
@@ -136,7 +136,7 @@ class _DualSliderDialogState extends State<DualSliderDialog> {
                       ),
                     Slider(
                       value: widget.enableInput
-                          ? _tempValue2.clamp(widget.min, widget.max).toDouble()
+                          ? _tempValue2.clamp(widget.min, widget.max)
                           : _tempValue2,
                       min: widget.min,
                       max: widget.max,

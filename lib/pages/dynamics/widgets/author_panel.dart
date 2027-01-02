@@ -206,7 +206,7 @@ class AuthorPanel extends StatelessWidget {
               right: height,
               child: Center(
                 child: Text(
-                  moduleAuthor.decorate!.fan!.numStr!.toString(),
+                  moduleAuthor.decorate!.fan!.numStr!,
                   style: TextStyle(
                     height: 1,
                     fontSize: 11,
@@ -315,7 +315,7 @@ class AuthorPanel extends StatelessWidget {
                 },
                 minLeadingWidth: 0,
                 leading: const Icon(Icons.save_alt, size: 19),
-                title: Text('保存动态', style: theme.textTheme.titleSmall!),
+                title: Text('保存动态', style: theme.textTheme.titleSmall),
               ),
               ListTile(
                 title: Text(
@@ -403,7 +403,7 @@ class AuthorPanel extends StatelessWidget {
                   },
                   minLeadingWidth: 0,
                   leading: const Icon(CustomIcons.shield_published, size: 19),
-                  title: Text('检查动态', style: theme.textTheme.titleSmall!),
+                  title: Text('检查动态', style: theme.textTheme.titleSmall),
                 ),
                 if (onSetTop != null)
                   ListTile(
@@ -415,7 +415,7 @@ class AuthorPanel extends StatelessWidget {
                     leading: const Icon(Icons.vertical_align_top, size: 19),
                     title: Text(
                       '${moduleAuthor.isTop == true ? '取消' : ''}置顶',
-                      style: theme.textTheme.titleSmall!,
+                      style: theme.textTheme.titleSmall,
                     ),
                   ),
                 if (onSetReplySubject != null)
@@ -483,7 +483,7 @@ class AuthorPanel extends StatelessWidget {
                     ),
                     title: Text(
                       '互动设置',
-                      style: theme.textTheme.titleSmall!,
+                      style: theme.textTheme.titleSmall,
                     ),
                   ),
                 if (onSetPubSetting != null)
@@ -534,7 +534,7 @@ class AuthorPanel extends StatelessWidget {
                     },
                     minLeadingWidth: 0,
                     leading: const Icon(Icons.visibility, size: 19),
-                    title: Text('可见范围', style: theme.textTheme.titleSmall!),
+                    title: Text('可见范围', style: theme.textTheme.titleSmall),
                   ),
                 if (onEdit != null)
                   ListTile(
@@ -544,7 +544,7 @@ class AuthorPanel extends StatelessWidget {
                     },
                     minLeadingWidth: 0,
                     leading: const Icon(Icons.edit_note, size: 19),
-                    title: Text('编辑动态', style: theme.textTheme.titleSmall!),
+                    title: Text('编辑动态', style: theme.textTheme.titleSmall),
                   ),
                 if (onRemove != null)
                   ListTile(

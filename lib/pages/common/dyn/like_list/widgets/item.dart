@@ -66,7 +66,7 @@ class DynLikeItem extends StatelessWidget {
                               ),
                             ),
                             BiliUtils.levelPicture(
-                              author.level.toInt(),
+                              author.level,
                               isSeniorMember: author.isSeniorMember == 1,
                               height: 11,
                             ),

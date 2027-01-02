@@ -29,7 +29,7 @@ class FavArticleItem extends StatelessWidget {
             onTap: () => Get.toNamed(
               '/articlePage',
               parameters: {
-                'id': item.opusId!.toString(),
+                'id': item.opusId!,
                 'type': 'opus',
               },
             ),

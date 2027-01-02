@@ -33,6 +33,6 @@ class ComBtn extends StatelessWidget {
         child: icon,
       ),
     );
-    return tooltip == null ? child : Tooltip(message: tooltip!, child: child);
+    return tooltip == null ? child : Tooltip(message: tooltip, child: child);
   }
 }

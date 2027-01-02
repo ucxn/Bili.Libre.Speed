@@ -72,18 +72,17 @@ class _GeetestWebviewDialogState extends State<GeetestWebviewDialog> {
             userAgent: BrowserUa.mob,
             incognito: true,
             onWebMessageReceived: (msg) {
-              final msgStr = msg.toString();
-              if (msgStr.startsWith("success:")) {
-                final dataStr = msgStr.substring("success:".length);
+              if (msg.startsWith("success:")) {
+                final dataStr = msg.substring("success:".length);
                 try {
                   final data = jsonDecode(dataStr);
                   Get.back(result: data);
                 } catch (e) {
                   debugPrint('geetest decode error: $e');
                 }
-              } else if (msgStr.startsWith("error:")) {
-                debugPrint('geetest error: $msgStr');
-              } else if (msgStr.startsWith('close:')) {
+              } else if (msg.startsWith("error:")) {
+                debugPrint('geetest error: $msg');
+              } else if (msg.startsWith('close:')) {
                 Get.back();
               }
             },

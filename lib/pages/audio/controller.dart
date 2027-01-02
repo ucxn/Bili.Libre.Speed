@@ -563,7 +563,7 @@ class AudioController extends GetxController
       index = 0;
       _web = true;
       _updateCurrItem(item);
-      return await _queryWebPlayUrl(autoplay);
+      return _queryWebPlayUrl(autoplay);
     }
     return false;
   }
