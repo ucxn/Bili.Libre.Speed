@@ -1139,19 +1139,16 @@ class _LiveDanmakuState extends State<LiveDanmaku> {
   Widget build(BuildContext context) {
     final option = DanmakuOptions.get(notFullscreen: widget.notFullscreen);
     return Obx(
-      () => AnimatedOpacity(
+      () => DanmakuScreen<DanmakuExtra>(
+        createdController: (e) {
+          widget.liveRoomController.danmakuController =
+              plPlayerController.danmakuController = e;
+        },
+        option: option,
+        size: widget.size,
         opacity: plPlayerController.enableShowLiveDanmaku.value
             ? plPlayerController.danmakuOpacity.value
             : 0,
-        duration: const Duration(milliseconds: 100),
-        child: DanmakuScreen<DanmakuExtra>(
-          createdController: (e) {
-            widget.liveRoomController.danmakuController =
-                plPlayerController.danmakuController = e;
-          },
-          option: option,
-          size: widget.size,
-        ),
       ),
     );
   }

@@ -11,9 +11,13 @@ abstract final class DmUtils {
   static final Paint _selfSendPaint = Paint()
     ..style = PaintingStyle.stroke
     ..color = Colors.green;
+  static final Paint _strokePaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..color = Colors.black;
 
   static void updateSelfSendPaint(double strokeWidth) {
     _selfSendPaint.strokeWidth = strokeWidth;
+    _strokePaint.strokeWidth = strokeWidth;
   }
 
   static String? fontFamily;
@@ -81,8 +85,8 @@ abstract final class DmUtils {
     double h = contentParagraph.height + strokeWidth;
 
     final offset = Offset(
-      (strokeWidth / 2.0) + (content.selfSend ? 2.0 : 0.0),
-      strokeWidth / 2.0,
+      (strokeWidth * 0.5) + (content.selfSend ? 2.0 : 0.0),
+      strokeWidth * 0.5,
     );
 
     final rec = ui.PictureRecorder();
@@ -99,17 +103,16 @@ abstract final class DmUtils {
         fontFamily: fontFamily,
         maxLines: 1,
       ));
-      final Paint strokePaint = Paint()
-        ..shader = content.isColorful
-            ? const LinearGradient(
-                    colors: [Color(0xFFF2509E), Color(0xFF308BCD)])
-                .createShader(Rect.fromLTWH(0, 0, w, h))
-            : null
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeWidth;
-
-      if (!content.isColorful) {
-        strokePaint.color = Colors.black;
+      final Paint strokePaint;
+      if (content.isColorful) {
+        strokePaint = Paint()
+          ..shader = const LinearGradient(
+                  colors: [Color(0xFFF2509E), Color(0xFF308BCD)])
+              .createShader(Rect.fromLTWH(0, 0, w, h))
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = strokeWidth;
+      } else {
+        strokePaint = _strokePaint..strokeWidth = strokeWidth;
       }
 
       final size = content.fontSize ?? fontSize;
@@ -167,7 +170,7 @@ abstract final class DmUtils {
     final paragraph = builder.build()
       ..layout(const ui.ParagraphConstraints(width: double.infinity));
 
-    final strokeOffset = strokeWidth / 2;
+    final strokeOffset = strokeWidth * 0.5;
     final totalWidth = paragraph.maxIntrinsicWidth + strokeWidth;
     final totalHeight = paragraph.height + strokeWidth;
 

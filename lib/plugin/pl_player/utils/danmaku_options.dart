@@ -20,6 +20,7 @@ abstract final class DanmakuOptions {
   static bool danmakuStatic2Scroll = Pref.danmakuStatic2Scroll;
   static bool danmakuMassiveMode = Pref.danmakuMassiveMode;
   static double danmakuLineHeight = Pref.danmakuLineHeight;
+  static int danmakuMaxFps = Pref.danmakuMaxFps;
 
   static bool get sameFontScale => danmakuFontScale == danmakuFontScaleFS;
 
@@ -44,6 +45,7 @@ abstract final class DanmakuOptions {
       static2Scroll: danmakuStatic2Scroll,
       safeArea: true,
       lineHeight: danmakuLineHeight,
+      maxFps: danmakuMaxFps,
     );
   }
 
@@ -58,6 +60,7 @@ abstract final class DanmakuOptions {
       SettingBoxKey.danmakuStrokeWidth: danmakuStrokeWidth,
       SettingBoxKey.danmakuFontWeight: danmakuFontWeight,
       SettingBoxKey.danmakuLineHeight: danmakuLineHeight,
+      SettingBoxKey.danmakuMaxFps: danmakuMaxFps,
       SettingBoxKey.danmakuMassiveMode: danmakuMassiveMode,
       SettingBoxKey.danmakuStatic2Scroll: danmakuStatic2Scroll,
       SettingBoxKey.danmakuFixedV: danmakuFixedV,

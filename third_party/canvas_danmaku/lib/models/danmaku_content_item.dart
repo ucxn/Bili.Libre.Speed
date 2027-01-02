@@ -54,6 +54,7 @@ class DanmakuContentItem<T> {
 
 class SpecialDanmakuContentItem<T> extends DanmakuContentItem<T> {
   final int duration;
+  final double invDuration;
 
   final bool hasStroke;
   final Tween<double>? alphaTween;
@@ -61,6 +62,7 @@ class SpecialDanmakuContentItem<T> extends DanmakuContentItem<T> {
   final Tween<double> translateXTween; // 相对坐标
   final Tween<double> translateYTween; // 相对坐标
   final int translationDuration;
+  final double invTranslationDuration;
   final int translationStartDelay;
 
   final double rotateZ;
@@ -97,7 +99,11 @@ class SpecialDanmakuContentItem<T> extends DanmakuContentItem<T> {
     super.count,
     this.easingType = Curves.linear,
     super.extra,
-  }) : translationDuration = translationDuration ?? duration;
+  })  : invDuration = duration > 0 ? 1.0 / duration : 0.0,
+        translationDuration = translationDuration ?? duration,
+        invTranslationDuration = (translationDuration ?? duration) > 0
+            ? 1.0 / (translationDuration ?? duration)
+            : 0.0;
 
   factory SpecialDanmakuContentItem.fromList(
     Color color,
@@ -115,7 +121,7 @@ class SpecialDanmakuContentItem<T> extends DanmakuContentItem<T> {
     final endA = double.tryParse(alphaString[1]) ?? 1;
     Tween<double>? alphaTween;
     if (disableGradient || startA == endA) {
-      color = color.withValues(alpha: (startA + endA) / 2);
+      color = color.withValues(alpha: (startA + endA) * 0.5);
     } else {
       color = color.withValues(alpha: startA);
       alphaTween = Tween(begin: startA, end: endA);

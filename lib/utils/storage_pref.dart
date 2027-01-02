@@ -1528,6 +1528,9 @@ abstract final class Pref {
     defaultValue: PlatformUtils.isMobile ? 5 : 6,
   );
 
+  static int get danmakuMaxFps =>
+      _setting.get(SettingBoxKey.danmakuMaxFps, defaultValue: 0);
+
   static bool get enableLongShowControl =>
       _setting.get(SettingBoxKey.enableLongShowControl, defaultValue: false);
 

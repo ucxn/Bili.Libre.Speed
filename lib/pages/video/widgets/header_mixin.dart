@@ -93,6 +93,12 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
           setOptions();
         }
 
+        void updateMaxFps(double val) {
+          DanmakuOptions.danmakuMaxFps = val.round();
+          setState(() {});
+          setOptions();
+        }
+
         void updateDuration(double val) {
           DanmakuOptions.danmakuDuration = val.toPrecision(1);
           setState(() {});
@@ -448,6 +454,32 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                         max: 3.0,
                         value: DanmakuOptions.danmakuLineHeight,
                         onChanged: updateLineHeight,
+                      ),
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          DanmakuOptions.danmakuMaxFps == 0
+                              ? '弹幕帧率上限 不限'
+                              : '弹幕帧率上限 ${DanmakuOptions.danmakuMaxFps} fps',
+                        ),
+                        resetBtn(theme, '不限', () => updateMaxFps(0)),
+                      ],
+                    ),
+                    Padding(
+                      padding: sliderPadding,
+                      child: Slider(
+                        min: 0,
+                        max: 60,
+                        divisions: 12,
+                        value: DanmakuOptions.danmakuMaxFps
+                            .clamp(0, 60)
+                            .toDouble(),
+                        label: DanmakuOptions.danmakuMaxFps == 0
+                            ? '不限'
+                            : '${DanmakuOptions.danmakuMaxFps} fps',
+                        onChanged: updateMaxFps,
                       ),
                     ),
                   ],

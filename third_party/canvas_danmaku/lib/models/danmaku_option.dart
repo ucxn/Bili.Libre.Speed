@@ -50,6 +50,11 @@ class DanmakuOption {
   /// 弹幕行高
   final double lineHeight;
 
+  /// 弹幕帧率上限，0 为不限制（跟随屏幕刷新率）
+  final int maxFps;
+
+  final int frameIntervalUs;
+
   bool hideWhat(DanmakuItemType type) => switch (type) {
         DanmakuItemType.scroll => hideScroll,
         DanmakuItemType.top => hideTop,
@@ -73,8 +78,10 @@ class DanmakuOption {
     this.static2Scroll = false,
     this.safeArea = true,
     this.lineHeight = 1.6,
+    this.maxFps = 0,
   })  : durationInMilliseconds = duration * 1000,
-        staticDurationInMilliseconds = staticDuration * 1000;
+        staticDurationInMilliseconds = staticDuration * 1000,
+        frameIntervalUs = maxFps > 0 ? 950000 ~/ maxFps : 0;
 
   DanmakuOption copyWith({
     double? fontSize,
@@ -92,6 +99,7 @@ class DanmakuOption {
     bool? static2Scroll,
     bool? safeArea,
     double? lineHeight,
+    int? maxFps,
   }) {
     return DanmakuOption(
       area: area ?? this.area,
@@ -109,6 +117,7 @@ class DanmakuOption {
       static2Scroll: static2Scroll ?? this.static2Scroll,
       safeArea: safeArea ?? this.safeArea,
       lineHeight: lineHeight ?? this.lineHeight,
+      maxFps: maxFps ?? this.maxFps,
     );
   }
 }
