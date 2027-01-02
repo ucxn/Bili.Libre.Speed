@@ -1,5 +1,6 @@
 <resources>
-    <string name="app_name">PiliBro</string>
+    <string name="app_name">PiliBro·哥哥科技</string>
+    <string name="launcher_name">PiliBro·哥哥</string>
     <string name="search">搜索</string>
     <string name="offline_video">离线视频</string>
 </resources>

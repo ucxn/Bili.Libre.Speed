@@ -382,7 +382,7 @@ class MainActivity : AudioServiceActivity() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             @Suppress("DEPRECATION")
             sendBroadcast(Intent("com.android.launcher.action.INSTALL_SHORTCUT").apply {
-                putExtra(Intent.EXTRA_SHORTCUT_NAME, "PiliBro")
+                putExtra(Intent.EXTRA_SHORTCUT_NAME, "PiliBro·哥哥")
                 putExtra(Intent.EXTRA_SHORTCUT_ICON, bitmap)
                 putExtra(Intent.EXTRA_SHORTCUT_INTENT, shortcutIntent)
             })
@@ -393,7 +393,7 @@ class MainActivity : AudioServiceActivity() {
         if (!manager.isRequestPinShortcutSupported) return 0
 
         val shortcut = ShortcutInfo.Builder(this, "custom_desktop_icon")
-            .setShortLabel("PiliBro")
+            .setShortLabel("PiliBro·哥哥")
             .setIcon(Icon.createWithAdaptiveBitmap(bitmap))
             .setIntent(shortcutIntent)
             .build()

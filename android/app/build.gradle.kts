@@ -88,7 +88,7 @@ abstract class GenerateDesktopIconResources : DefaultTask() {
                             android:enabled="false"
                             android:exported="true"
                             android:icon="@drawable/$resourceName"
-                            android:label="@string/app_name"
+                            android:label="@string/launcher_name"
                             android:targetActivity=".MainActivity">
                             <intent-filter>
                                 <action android:name="android.intent.action.MAIN" />
@@ -191,7 +191,7 @@ android {
                 resValue(
                     type = "string",
                     name = "app_name",
-                    value = "PiliBro",
+                    value = "PiliBro·哥哥科技",
                 )
             }
             proguardFiles(

@@ -85,6 +85,9 @@ $\color{red}{\textsf{Windows 媒体控制与软硬解分离：}}$ Windows 10/11 
 $\color{blue}{\textsf{树状楼中楼评论：}}$ 二级评论支持按父子回复关系展开为树状对话，可自定义缩进折叠层数，也支持按评论条数范围（缺省 10~40 条，默认关闭）自动展开。\
 $\color{red}{\textsf{创作中心：}}$ 内置的浏览器允许自定义 User Agent，使得可以使用网页版投稿之类，方便将其作为主力 APP 使用。
 
+$\color{blue}{\textsf{硬件级直通到底（双端贴地飞行）：}}$ Windows 自编魔改 `libmpv` 内核直通 `ID3D11VideoProcessor` 固定功能硬件电路与 DirectComposition 直出，支持 NV12 硬件叠加层与字幕硬件叠加，老核显看 4K 直接绕开 3D 着色器；Android 打通独立 `SurfaceView` 原生0拷贝直通、自动按倍速匹配屏幕刷新率，并完整支持直通下的画面翻转与自由缩放，画质不降直接显示控制器上屏。\
+$\color{red}{\textsf{高倍速极限压榨与高性能评论区正则：}}$ 新增轻量变速算法、解码环节丢帧与高倍速主动跳帧，高倍速播放效率搞到极限；重构弹幕绘制路径，弹幕面板11项参数直接点数字自由输入。
+
 ## 适配平台具体说明
 Android 手机、平板、TV（Arm/×86-64）、iOS（含iPad）、MacOS、Windows（AMD64 安装/绿色）+ x86 32位+ WoA（Arm）、Linux。
 

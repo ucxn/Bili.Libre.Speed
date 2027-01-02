@@ -516,6 +516,10 @@ class _TitleWithIconDelegate extends MultiChildLayoutDelegate {
   static final instance = _TitleWithIconDelegate();
 
   @override
+  Size getSize(BoxConstraints constraints) =>
+      Size(constraints.maxWidth, constraints.constrainHeight(kToolbarHeight));
+
+  @override
   void performLayout(Size size) {
     final textSize = layoutChild(0, BoxConstraints.loose(size));
     final iconSize = layoutChild(1, BoxConstraints.loose(size));
